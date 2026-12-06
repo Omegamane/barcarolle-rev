@@ -387,7 +387,10 @@ Verified on the emulator 2026-12-06 12:52: two 10-pulls (pickup 13982), animatio
 - `LoginBonusCheck` → `{loginBonusIds, passportIds, passportDayses}` (three arrays). `LoginBonusCheckTask` then
   refetches LoginBonusProgressList + GeneralPresentList, so **login bonus rewards go to the present box**. Open now
   (2026): only 通常ログインボーナス (id 1, Loop 7 days) and 初心者ログインボーナス (id 2, Once 7 days); the 23 others are
-  dated 2022–23 campaigns (Phase 6, event rotation). LoginBonusKind 1 Once / 2 Loop; DaysCalculation 1 Continuation /
+  dated 2022–23 campaigns, which follow the event rotation (Phase 6): campaign 22 (アップデート記念, 100 stones × 7 days)
+  progressed on the emulator 2026-12-06 21:55 with its visual (`loginbonus_visual_05`) and voice. A campaign's progress last
+  updated before the row's current openStartTime is from an earlier run and starts again at day 1
+  (`TestCampaignLoginBonusRotation`). Visuals 03/04 (campaigns 3–5) were never cached. LoginBonusKind 1 Once / 2 Loop; DaysCalculation 1 Continuation /
   2 Total (all rows use Total); TargetCondition 1 = ComebackRights (skipped).
 - `PresentListFetch {presentBoxKind}` (1 = General, the only kind) → `{header, datas, historyHeader, historyDatas}`;
   PresentUserData has no box-kind field. `PresentReceive {presentBoxKind, presentUniqueIds}` →
@@ -471,6 +474,9 @@ device never opened the ExShop. So the ExShop handlers are covered only by `Test
   `lineupDay` field); 8 different items by weight (all 61 have weight 100), items already shown today are avoided first,
   and they are recorded in `selectedItemIdCsv` (the client's ExShopItemSelectedRecordTable); an ExShop good can be
   bought only while it is in the lineup. Stones are free stones.
+- **Paid-stone goods cost free stones** (user's choice 2026-12-06, `internal/master/overrides.go`): the 172 stone-shop
+  ShopGoods priced in ChargedPaymentStone (6) are served as PaymentStone (1), same amount (490–9,800), so `payPrice` takes
+  free stones. Most are 2022–23 timed sales that the event rotation brings back. PaymentItem (gem packs) is unchanged.
 - **Real money stays hidden and fails cleanly.** All 39 PaymentItems ended in 2022–23 and are `notBuyableShowWay` Hidden,
   so the gem purchase list is empty and `ShopPaymentFlowTask` (age check → `PaymentDmmAndroidTask.requestPaymentItem`, a
   DMM REST call through the SDK the dex patches skip) never starts. No APK patch needed. The payment endpoints used to get
@@ -694,9 +700,49 @@ player retired: Finish returned `clearFloorIds [4001, 4002]` and progress showed
   and records it in the session (server-only `towerClearedFloorIds`).
 - **Finish** `{battleSessionToken}` → `{clearFloorIds}`: the client builds the result from those floors' reward groups.
 
-### Boss quests (in progress)
+### Event rotation (`internal/master/rotation.go`, `TestRotation`; `internal/server/events.go`)
 
-**Built 2026-12-06, not yet seen on the emulator** (`internal/server/boss.go`, `TestBossQuest`; the file header has the
+Decided with the user 2026-12-06: past events come back on a **rotation** (default); an option to open any event on demand
+comes later (not built yet). Every event ran between 2022-04-07 and 2023-03-23: a raid week (box gacha and shop open two
+weeks), then a ranking week (results the week after), some ranking-only weeks and reopened raids (1001–1009). That is exactly
+50 weeks, so `master.Rotate` replays it forever: each dated row of RaidEvent, RaidEventStory, RankingEvent, BoxGacha,
+LoginBonus, MyPageBanner (the 27 event banners; gacha banners are outside the timeline), Expedition (【期間限定】),
+ExchangeItemReset and ShopPeriod moves by whole 50-week cycles to its next instance that hasn't ended (rows with any time outside
+the timeline never move). Rotate runs at start-up and on every MasterDataVersionCheck; a table's versionCode = base + 1e6 ×
+`rotationRevision` + Σ cycle counts, so it only rises and changes exactly when a row moves. The server's decoded rows are
+dropped then (`dropRows`). Not rotated on purpose: Information and InformationVisual (they would bring back 「感謝のラストキャンペーン」
+and similar), the authored Mission table. On 2026-12-06 (cycle 4, day 304): ranking event 21, box gacha 1004 and login bonus 22
+are on; raid event 1009 starts 12-10 12:30. Per-instance state (a returning event must not see the previous run's progress):
+ranking progress, box gacha records and raid boss records keep `instanceStart`; login bonus progress compares lastUpdateTime
+with openStartTime; raid story progress is kept on purpose (Memories).
+
+**ShopGoods** rotates too (2026-12-06, after the user saw the エンドエルピス period shop open but empty): its sale term is
+`buyableTermValue1/2`, times only for `buyableTermKind` 1 Absolute (`rowTimeFields`). In the timeline: the 12 period-shop goods
+(area 9), 1 free-stone sale and 153 ChargedPaymentStone (paid-stone) goods, which come back greyed out (the client and `payPrice`
+refuse paid stones; PaymentItem gem packs are not rotated and stay ended). A purchase record last bought before its goods' current
+term start is from an earlier run: its counts go back to 0 (`resetShopGoodsRun`, at ShopBuyRecordFetch and ShopGoodsBuy), so e.g.
+the one ★5ユニット交換券 per period applies afresh. **ExchangeItemReset** (server-only; the client never reads it) is applied at
+the day change in `counters()`: every reset in (previous daily update, now] clears the item, checking the row's time and one
+period before it (the row may already name its next run). Resets, all at 05:00: raid currencies 101–112 a week after their event's
+shop closes (金のハート 104: 2026-12-17), A/D memory tickets (2/3) most months, ★5ユニット交換券 (1) and エンドエルピス (17) at the
+first period's end. `TestEventShopRotation`, `TestRotation` (ShopGoods part).
+Verified on the emulator 2026-12-07 00:02: the second エンドエルピス period shop listed its 6 goods (open to 01/21), ShopGoodsBuy
+90143 (★5ユニット交換券) for 40 エンドエルピス (40 from a users.json edit; the real source is ranking placing rewards, 10 for 1st),
+boughtCount 1 of 1; the gem shop showed the old paid packs at free-stone prices. 新ユニット育成特別パック【風】 has a blank card
+(its `ui/card/item/…` bundle was never cached).
+
+### Boss quests (`internal/server/boss.go`, `TestBossQuest`)
+
+Verified on the emulator 2026-12-06 21:34–21:37: clearing main chapter 3 completed mission 4003 (the client reported it with
+MissionProgressUpdate), which opened the three ウィング groups. BossQuestStart 4001 (VS ボルケーノウィング Battle 1, party 8),
+BossQuestSucceed in 81 s (`partyCharacterFlags` 2 sent; no `dropBonusBinary`), then the client claimed all four time challenges
+(101–104, all ≤ 150 s) in one BossQuestChallengeRewardReceive and refetched ChallengeProgress, Progress, PersonalRecordList and
+OverallPersonalInfo (week wins 1). Boss enemies have no drop group and no money (Enemy 3301), so a clear pays only the first
+clear reward (500 free stones) and the challenges. The world ranking screen (21:39) sent BossQuestWorldRankingFetch {bossQuestId: 4001} without authentication and showed
+Guest 1st at 1m21s, with the personal best and its party from PersonalRecordList. Also seen (21:43–21:46): Battle 2 won in 201 s (challenges 203/204 only, by time) and Battle 3 lost: BossQuestFail
+{battleSessionToken} answered, then the client refetched BattleSession. Not seen yet: the weekly bonus claim (needs a week change).
+
+**Implementation notes** (`internal/server/boss.go`, `TestBossQuest`; the file header has the
 details). Start/Succeed/Fail follow the special-quest pattern (`bossQuestId` in the session, challengeCount at Start, AP 0
 for every cached quest); the first clear reward and the time-challenge rewards go to the presents. The client picks the
 challenges a clear time earns (`collectRewardReceivableChallenge`) and calls ChallengeRewardReceive itself, also at scene
@@ -834,3 +880,72 @@ groups at level + [0, pickedMaterialLevelRange); market = other owners' unexpire
 MaterialCollect; unused picked materials become the owner's listings for `marketMaterialKeepMinutes`; first bonus = the
 character hadn't made the menu; level bonus `characterRankPlus` is added to `UnitCharacterUserData.characterRank` at level up;
 bonus rewards go to the present box. `TestCookingPlay` plays one round.
+
+### Ranking events (`internal/server/ranking.go`, `TestRankingEvent`)
+
+Verified on the emulator 2026-12-06: entry, Easy challenge (243,720 damage → 2,437 points → 747 medals), Normal
+challenge below the high score (no change), both free quests (16/24 AP; 50 and 75 medals dropped), score rewards
+2101–2103 and medal rewards 201/202 claimed by the client, snapshot ranking with 1 entry. Not seen yet: results,
+order rewards and progress clean (results open 2026-12-10 16:00), the 05:00 medal reset.
+The 報酬一覧 (score reward list) button loads `ui/quest/event/ranking/popup/reward_list`, never cached (404): Phase 7. Entry creates RankingEventProgressUserData (the client's
+entry judge is `getSelfTargetData(eventId)`; without a handler the event button did nothing). Challenge quests
+(battleMode 1, levels 1–4, AP 0) score `round(scoreAdjustmentRate/1000 × damageValue × bonusRate/100)` capped at
+the level's scoreLimit (client `calculateObtainedScore`; round = +1e-6 away from zero, half to even). Daily medals
+(デイリーメダル, exchange item 16) = `round(obtainedRate/100 × dailyHighScore + baseCount)` capped at
+challengeObtainedCountLimit (`calculateDailyMedalObtainedCount`, never called by the client, so the server's);
+free quests also drop item 16 from their waves. Score and medal rewards (open term) and order rewards (result
+term, highScore > 0) go to the presents. Snapshot binary = base64 text of [count][owner, score]… (s32 LE);
+penaltyBinary has 12-byte entries, sent empty. Ranking = local players. Guessed: the 05:00 reset of the daily
+fields, the medal item and the received medal rewards; a progress record from an earlier rotation instance starts over.
+
+### Box gacha イベント限定ガチャ (`internal/server/boxgacha.go`, `TestBoxGacha`)
+
+Verified on the emulator 2026-12-06 (box gacha 1004 with 500 金のハート from a users.json edit: box 1 drawn out in tens,
+the client offered the reset once the featured prizes were gone, reset to box 2, draws there). Bulk buy not seen yet.
+Personal cores show a blank card for 27 of 113 units: `ui/card/unit_core/cor_uni_cad_NNNN` never cached (e.g. 0067).
+18 BoxGacha rows (one per raid event, rotated with it), price
+exchange item 101–113 (the raid's currency, e.g. 104 金のハート) × 2–4 per draw. Boxes: BoxGachaTable rows by box
+number (1004: boxes 1–4, 5, 6+), 100 prizes each, 5 of them featured. BoxGachaBuy (≤ 50 draws, reply datas of
+RewardResult), BoxGachaBulkBuy (draws all that is left; no reply, the client predicts the result from the previous
+record), BoxGachaReset (offered by the client once no featured prize is left). Record: boxNumber = resetCount + 1,
+emissionCountJson = {"emissionId": drawn} for the current box. Guessed: draw odds remaining × weight (all weights 100),
+prizes straight to the inventory, a new instance of a rotated event starts again from box 1.
+
+### Raid events レイドイベント (`internal/server/raid.go`, `TestRaidEvent`)
+
+Built and unit-tested 2026-12-06; **not seen on the emulator yet**. No raid is open on 2026-12-06 in the rotation: 1004
+ended 12-03, **1009 (クリスマス reopen) opens 2026-12-10 12:30 – 12-17 16:00 JST**, 12 on 12-23. Single-server approximation of
+a multiplayer feature: every local player can join another's boss by relief, a solo player beats the boss alone
+(contribution SS). 14 handlers; RaidEventPremiumTemporarySaveInfoUpdate stays with `handleSaveInfoUpdate`.
+
+- Map: RaidEventStory nodes. Adventure parts (kind 2) open by `openRequiredStoryId` (read) and
+  `openRequiredBossId/DefeatedCount` (1009: Episode1–3 after 5/10/20 defeats, 100 stones first read each, to the presents).
+  Battle nodes (kind 1, EASY/NORMAL/HARD) name the boss and difficulty that RaidQuestBossRegister summons.
+- RaidQuestBossRegister {raidQuestKind, raidQuestBossId, raidQuestDifficulty, appearanceNumber, raidEventStoryId}:
+  the client (RaidQuestFightableBossSelectTask) summons a boss when it has none to fight and finds the new one as the
+  boss missing from its previous RaidQuestBossListFetch. Unique id = owner × 10000 + n. Daily entry limit per difficulty
+  (−1 = none, all of 1009).
+- Boss max HP = Enemy.hp via difficulty wave → WaveBoss group (BOSS_INDEX 0) → WaveEnemy → Enemy (1009: 120,000 /
+  500,000 / 1,600,000). States 1 Appearing, 2 Defeated, 3 Escaped (`escapeSeconds` after appearing, 86,400 for 1009).
+- RaidQuestStart / ReliefStart {raidQuestKind, raidQuestBossUniqueId, partyUniqueId, freeChallengeRequired}: free while
+  the day's challenge count of that boss (all difficulties) < `dailyFreeChallengeableCount` (3); otherwise
+  RaidQuestBattleSettings `consumedAp` (20), charged at the finish. 70-second fights (`timeLimitSeconds`); a finish more than
+  70 + 600 s after the start gets 32354 FightExpired.
+- RaidQuestFinish {battleSessionToken, damageValue, partyRecordBinary, freeChallengeRequired}: damage clamped to the HP
+  left, appended to the damage log, Defeated at 0 HP. User/unit exp by difficulty. No drops (the boss waves have none).
+- RaidQuestRewardReceive {raidQuestKind, raidQuestBossUniqueId, dropBonusBinary} → {datas: [rewardKind, rewardId,
+  rewardAmount, treasureBoxId]}: contribution rate = trunc(damage × 10000 / maxHp), level = the highest
+  RaidQuestContributionLevel reached (id 2 C 0, 3 B 500, 4 A 1000, 5 S 2000, 6 SS 3000); entry group + the level's
+  RaidQuestRewardTable group, each row by appearanceRate/10000 (1009 EASY SS: クリスマスカード item 109 ×10). The first
+  receive counts defeatedCount (oneFightDefeatedCount if one damage entry) and the battle node's clearCount.
+- Logs (`damageLogBinary`, `rewardReceiveLogBinary`, `defeatAccumulationLogBinary`, byte[]): hex text (either case) of
+  entries [u16 LE length][msgpack array]: damage [s32 owner (0xd2), s64 damage (0xd3), float64 time (0xcb)], the others
+  [s32 owner]. The server keeps them as JSON in `damageLogJson`/`rewardLogJson`/`defeatLogJson` too.
+- Relief: RaidQuestReliefRequest (once per boss), ReliefRequestLotteryDraw (other local players' open requests),
+  ReliefRecordUpdate (`OwnerRecordUserData.reliefRaidEventBossUniqueIdCsv`). RaidQuestBossListFetch lists own bosses and
+  bosses the player has damaged.
+- Guessed: the challenge counts at the start, AP at the finish; rewards straight to the inventory; bosses dropped a day
+  after defeat/escape or after the event's buyable end; daily counts reset at 05:00 (`resetRaidDaily` in `counters`). A new
+  rotation instance starts the boss records over (instanceStart), but **not story progress**: Memories
+  (MemoriesEventScenarioOpen) reads the same records, and in the original a reopen had its own story ids, so a story read
+  once stays read and its first reward is paid once ever.

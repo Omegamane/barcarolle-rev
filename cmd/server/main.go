@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"barcarolle-rev/internal/apicodec"
 	"barcarolle-rev/internal/gamedata"
@@ -54,6 +55,11 @@ func main() {
 	}
 	for _, n := range notes {
 		log.Printf("master override: %s", n)
+	}
+	if moved, err := ms.Rotate(time.Now().Unix()); err != nil {
+		log.Fatalf("event rotation: %v", err)
+	} else {
+		log.Printf("event rotation (50-week timeline from 2022-04-07, replayed): %s", strings.Join(moved, ", "))
 	}
 
 	tables, err := server.LoadTables(gamedata.UserData, gamedata.Responses, gamedata.Endpoints)

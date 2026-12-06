@@ -94,6 +94,21 @@ func (s *Set) ApplyOverrides() ([]string, error) {
 		}
 		notes = append(notes, e.name+": served empty (device cache holds another table's rows)")
 	}
+	// ShopGoods: the 172 stone-shop goods priced in ChargedPaymentStone (6, paid stones: real money,
+	// which this server never sells) cost the same amount of PaymentStone (1, free stones) instead,
+	// so they can be bought (the user's choice, 2026-12-06). PaymentItem gem packs stay ended.
+	if s.Get("ShopGoods") != nil {
+		n := 0
+		if err := s.Override("ShopGoods", func(r map[string]any) {
+			if k, _ := toInt64(r["priceKind"]); k == priceKindChargedStone {
+				r["priceKind"] = int64(priceKindStone)
+				n++
+			}
+		}); err != nil {
+			return notes, err
+		}
+		notes = append(notes, fmt.Sprintf("ShopGoods: %d paid-stone goods priced in free stones", n))
+	}
 	// TowerQuestSchedule: the tower rotated weekly through its five elements (Monday 05:00 JST) and
 	// the last row ended 2023-08-07, so no tower would ever open. Continue the rotation.
 	if s.Get("TowerQuestSchedule") != nil {
@@ -107,6 +122,9 @@ func (s *Set) ApplyOverrides() ([]string, error) {
 }
 
 const (
+	priceKindStone        = 1 // PriceKind PaymentStone (free stones)
+	priceKindChargedStone = 6 // PriceKind ChargedPaymentStone (paid stones)
+
 	towerScheduleUntil = 2208956400 // 2040-01-01 00:00 JST
 	towerScheduleWeek  = 7 * 24 * 3600
 	// towerScheduleRevision raises the table's versionCode; bump it whenever the generated rows change

@@ -5,6 +5,8 @@ package server
 // - LoginBonusCheck progresses every open login bonus once per game day and sends the day's
 //   rewards to the present box; the client then refetches LoginBonusProgressList and
 //   GeneralPresentList and shows the login bonus screens for the returned loginBonusIds.
+//   Campaign bonuses (ids 3–25, 2022–23) follow the event rotation; progress last updated
+//   before a row's current openStartTime is from an earlier run and starts again at day 1.
 // - PresentReceive moves presents into the history and gives their rewards; the client refetches
 //   the lists the rewards touch (RewardObtainingRefreshTask.createTaskAtPresentReceiveResult).
 // - DailyCheck resets the daily/weekly counters (DailyUserData, WeeklyUserData) and daily/weekly
@@ -17,6 +19,7 @@ import (
 	"fmt"
 	"time"
 
+	"barcarolle-rev/internal/master"
 	"barcarolle-rev/internal/msgpack"
 	"barcarolle-rev/internal/store"
 )
@@ -133,11 +136,15 @@ func (s *Server) counters(u *store.User, now time.Time) (daily, weekly store.Rec
 	daily, _ = get("DailyUserData", "dailyUniqueId")
 	weekly, _ = get("WeeklyUserData", "weeklyUniqueId")
 	if d0, _, _ := gameDay(timeField(daily, "lastUpdateTime")); !d0.Equal(day) {
+		if prev := int64(toFloat(daily["lastUpdateTime"])); prev > 0 {
+			s.applyExchangeItemResets(u, prev, now.Unix())
+		}
 		for _, k := range []string{"specialQuestClearCount", "equipmentEnhancementCount", "gachaBoughtCount", "expeditionReservedCount"} {
 			daily[k] = 0
 		}
 		s.resetMissions(u, missionDaily)
 		resetSpecialQuestDaily(u)
+		resetRaidDaily(u)
 	}
 	if _, w0, _ := gameDay(timeField(weekly, "lastUpdateTime")); !w0.Equal(week) {
 		weekly["specialQuestClearCount"], weekly["equipmentEnhancementCount"] = 0, 0
@@ -145,6 +152,25 @@ func (s *Server) counters(u *store.User, now time.Time) (daily, weekly store.Rec
 	}
 	daily["lastUpdateTime"], weekly["lastUpdateTime"] = float64(now.Unix()), float64(now.Unix())
 	return daily, weekly
+}
+
+// applyExchangeItemResets clears the exchange items whose ExchangeItemReset time fell in
+// (prev, now]: event currencies a week after their event's shop closed, the A/D memory tickets
+// monthly, the first エンドエルピス period's items at its end. All resets are at 05:00, the day
+// change, so counters() runs this on a player's first action of a new game day; the client
+// refetches ExchangeItemList after DailyCheck. The table follows the event rotation, so a row may
+// already name its next run: the run before it (one period earlier) is checked too.
+func (s *Server) applyExchangeItemResets(u *store.User, prev, now int64) {
+	for _, r := range s.rows("ExchangeItemReset") {
+		t := int64(toFloat(r["resetTime"]))
+		for _, at := range []int64{t, t - master.RotationPeriod} {
+			if prev < at && at <= now {
+				if it := find(u, "ExchangeItemUserData", "exchangeItemId", num(r["exchangeItemId"])); it != nil {
+					it["havingCount"] = 0
+				}
+			}
+		}
+	}
 }
 
 // countDaily adds n to a daily counter (and the weekly one of the same name, if any).
@@ -229,6 +255,9 @@ func handleLoginBonusCheck(s *Server, c *call) (any, int) {
 				continue // already today
 			}
 			days := num(p["days"])
+			if toFloat(p["lastUpdateTime"]) != 0 && toFloat(p["lastUpdateTime"]) < toFloat(lb["openStartTime"]) {
+				days = 0 // progress from an earlier run of a rotated campaign
+			}
 			if num(lb["loginBonusKind"]) == loginBonusOnce && days >= total {
 				continue // finished
 			}

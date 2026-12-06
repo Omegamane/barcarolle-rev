@@ -21,8 +21,10 @@ The client gets from launch to the home screen and plays most of the game offlin
 | Gacha, shop and exchanges, presents, login bonus, missions, profile | works |
 | Cooking minigame, special quests, character stories, onmyo skills | works |
 | Expedition, forging, tower | works |
-| Boss quests | built, being tested |
-| Raid, ranking and box-gacha events; turning past events back on | not started |
+| Boss quests, ranking events | works |
+| Past events back on a replayed 50-week calendar | works |
+| Box gacha | works |
+| Raid events | built and unit-tested, not yet tried in the game |
 
 Some things can't come back as they were:
 
@@ -32,10 +34,11 @@ Some things can't come back as they were:
 - **Lost master tables.** The device cache never held the Mission and Gacha tables. Gacha is rebuilt from
   the cached banner art (the pull rates are the original ones; prices are guesses). Missions are new
   content that keeps the original numbering.
-- **Some screens are blank.** Seven UI bundles were never downloaded by the device the data came from
-  (ExShop; the name, comment, title and party-name dialogs; unit auto-edit; the forging recipe sale).
+- **Some screens are blank.** Nine UI bundles were never downloaded by the device the data came from
+  (ExShop; the name, comment, title and party-name dialogs; unit auto-edit; the forging recipe sale; the
+  ranking event reward list; the item list).
 - **Real-money purchases** stay unreachable. Every gem pack's sale period has ended, and the payment
-  endpoints refuse.
+  endpoints refuse. Shop goods that were sold for paid gems cost the same number of free gems instead.
 
 ## What you need
 

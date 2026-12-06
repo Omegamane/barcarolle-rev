@@ -65,3 +65,81 @@ func TestLoadMatchesDecryptedJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRotation(t *testing.T) {
+	dir := filepath.Join("..", "..", "raw", "w.dgs.rel.mas")
+	if _, err := os.Stat(dir); err != nil {
+		t.Skip("raw/w.dgs.rel.mas not present")
+	}
+	types, _ := LoadTypes(gamedata.MasterTypes)
+	s, err := Load(dir, types)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyOverrides(); err != nil {
+		t.Fatal(err)
+	}
+	ev := s.Get("RaidEvent")
+	v0 := ev.VersionCode
+	// Raid event 1 opened 2022-04-07 16:00 JST and ran to 2022-04-21 16:00, its shop to 04-28 12:00.
+	// Five periods later (250 weeks) plus a day it is on again.
+	now := int64(1649314800 + 5*RotationPeriod + 86400)
+	moved, err := s.Rotate(now)
+	if err != nil || len(moved) == 0 {
+		t.Fatalf("Rotate: %v %v", moved, err)
+	}
+	rows, _ := s.Get("RaidEvent").RowMaps()
+	open := 0
+	for _, r := range rows {
+		st, _ := toInt64(r["openStartTime"])
+		en, _ := toInt64(r["openEndTime"])
+		if st <= now && now <= en {
+			open++
+			if id, _ := toInt64(r["raidEventId"]); id != 1 {
+				t.Errorf("open raid event %d, want 1", id)
+			}
+		}
+		if bt, _ := toInt64(r["buyableEndTime"]); bt < now {
+			t.Errorf("raid event %v ended before now: rows must move to their next instance", r["raidEventId"])
+		}
+	}
+	if open != 1 {
+		t.Errorf("%d raid events open", open)
+	}
+	if v := s.Get("RaidEvent").VersionCode; v <= v0 {
+		t.Errorf("versionCode %d -> %d", v0, v)
+	}
+	// Same time again: nothing moves. A week later: something does, and the version goes up again.
+	if moved, _ := s.Rotate(now); len(moved) != 0 {
+		t.Errorf("moved again: %v", moved)
+	}
+	v1 := s.Get("RaidEvent").VersionCode
+	if moved, _ := s.Rotate(now + 21*86400); len(moved) == 0 || s.Get("RaidEvent").VersionCode <= v1 {
+		t.Errorf("3 weeks later: moved %v, version %d -> %d", moved, v1, s.Get("RaidEvent").VersionCode)
+	}
+
+	// ShopGoods: absolute sale terms move with the timeline. On 2026-12-06 12:00 JST the second
+	// エンドエルピス period (2022-10-27 – 2023-03-23) is on again, so its goods (90143–90148) are on sale,
+	// and the first period's goods are not.
+	now = 1796526000
+	s.Rotate(now)
+	goods, _ := s.Get("ShopGoods").RowMaps()
+	onSale := map[int64]bool{}
+	for _, r := range goods {
+		id, _ := toInt64(r["shopGoodsId"])
+		kind, _ := toInt64(r["buyableTermKind"])
+		a, _ := toInt64(r["buyableTermValue1"])
+		b, _ := toInt64(r["buyableTermValue2"])
+		if kind == shopTermAbsolute && a <= now && now <= b {
+			onSale[id] = true
+		}
+	}
+	for id := int64(90143); id <= 90148; id++ {
+		if !onSale[id] {
+			t.Errorf("period goods %d not on sale", id)
+		}
+	}
+	if onSale[90001] {
+		t.Error("first-period goods 90001 on sale with the second period")
+	}
+}

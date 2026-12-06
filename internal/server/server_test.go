@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -968,7 +969,11 @@ func TestShop(t *testing.T) {
 		having("ApPotionListFetch", "apPotionId", 3) < 2 {
 		t.Errorf("AP potions: %v, stones %d", d, stones())
 	}
-	buy(1012, 1, "20503")  // charged stones: real money
+	// スタミナ回復薬セット was 490 paid stones; the override prices it in free stones.
+	s490 := stones()
+	if d := buy(1012, 1, "0"); n(get(d, "rewardId")) != 213 || stones() != s490-490 {
+		t.Errorf("paid-stone goods for free stones: %v, stones %d -> %d", d, s490, stones())
+	}
 	buy(1000, 1, "20502")  // term ended 2022
 	buy(99999, 1, "20500") // unknown goods
 	// Exchange shop: unit 1 for one ★5 unit ticket (exchange item 1).
@@ -2017,4 +2022,477 @@ func TestBossQuest(t *testing.T) {
 	if d, _ := get(r, "datas").([]any); len(d) != 1 {
 		t.Errorf("ranking datas %v", d)
 	}
+}
+
+func TestRankingEvent(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	// Ranking event 21 (冽氷の破壊竜 vol.3) is open 2026-12-03 16:00 → 12-10 05:00 in the rotation.
+	clock := time.Date(2026, 12, 6, 10, 0, 0, 0, jst)
+	srv.cfg.Now = func() time.Time { return clock }
+	srv.rotateEvents(nil)
+	c := login(t, ts)
+	party := c.fetchRows("PartyListFetch", "")[0]["partyUniqueId"]
+	call := func(ep string, args msgpack.Map, want string) msgpack.Map {
+		t.Helper()
+		r, code := c.call("POST", ep, args)
+		if code != want {
+			t.Fatalf("%s: code %s, want %s", ep, code, want)
+		}
+		return r
+	}
+	ev := msgpack.KV{Key: "eventId", Value: 21}
+	start := func(q int, want string) {
+		t.Helper()
+		call("RankingEventQuestStart", msgpack.Map{{Key: "questId", Value: q}, {Key: "partyUniqueId", Value: party}}, want)
+	}
+	succeed := func(damage int64) {
+		t.Helper()
+		r, _ := c.call("POST", "BattleSessionFetch", msgpack.Map{})
+		call("RankingEventQuestSucceed", msgpack.Map{{Key: "battleSessionToken", Value: get(get(r, "data").(msgpack.Map), "battleSessionToken")},
+			{Key: "resultBinary", Value: []byte("x")}, {Key: "dropBonusBinary", Value: []byte{}},
+			{Key: "damageValue", Value: damage}, {Key: "partyRecordBinary", Value: []byte("party")}}, "0")
+	}
+	progress := func() map[string]any {
+		for _, r := range c.fetchRows("RankingEventProgressFetch", "") {
+			if n(r["eventId"]) == 21 {
+				return r
+			}
+		}
+		return nil
+	}
+	medals := func() int64 {
+		for _, r := range c.fetchRows("ExchangeItemListFetch", "") {
+			if n(r["exchangeItemId"]) == 16 {
+				return n(r["havingCount"])
+			}
+		}
+		return 0
+	}
+	presents := func() int { return len(c.fetchRows("PresentListFetch", "")) }
+
+	start(2111, "49310") // not entered
+	call("RankingEventEntry", msgpack.Map{ev}, "0")
+	if p := progress(); p == nil || n(p["highScore"]) != 0 {
+		t.Fatalf("after entry: %v", p)
+	}
+	// Easy (bonus 100%, limit 3000): 10/1000 × 1,000,000 = 10,000 → 3000; medals 4% × 3000 + 650 = 770.
+	start(2111, "0")
+	succeed(1_000_000)
+	if p := progress(); n(p["highScore"]) != 3000 || n(p["dailyHighScore"]) != 3000 || n(p["dailyMedalChallengeObtainedCount"]) != 770 {
+		t.Fatalf("after easy: %v", p)
+	}
+	// Hard (bonus 200%, no limit): 10/1000 × 400,000 × 2 = 8000; medals 970 (+200).
+	start(2113, "0")
+	succeed(400_000)
+	if p := progress(); n(p["highScore"]) != 8000 || string(p["partyRecordBinary"].([]byte)) != "party" {
+		t.Fatalf("after hard: %v", p)
+	}
+	if m := medals(); m != 970 {
+		t.Fatalf("medals %d, want 970", m)
+	}
+	p0 := presents()
+	r := call("RankingEventScoreRewardReceive", msgpack.Map{ev, {Key: "scoreRewardIds", Value: []any{2101, 2112}}}, "0")
+	if ids, _ := get(r, "scoreRewardIds").([]any); len(ids) != 1 || n(ids[0]) != 2101 {
+		t.Fatalf("score rewards: %v", ids)
+	}
+	r = call("RankingEventMedalRewardReceive", msgpack.Map{ev, {Key: "medalRewardIds", Value: []any{201, 202, 203}}}, "0")
+	if ids, _ := get(r, "medalRewardIds").([]any); len(ids) != 2 {
+		t.Fatalf("medal rewards: %v", ids)
+	}
+	if got := presents(); got != p0+3 {
+		t.Fatalf("presents %d → %d", p0, got)
+	}
+	call("RankingEventScoreRewardReceive", msgpack.Map{ev, {Key: "scoreRewardIds", Value: []any{2101}}}, "49340")
+	// Free quest: AP, drops (its waves drop daily medals too), no score.
+	start(2121, "0")
+	succeed(9_999_999)
+	if p := progress(); n(p["highScore"]) != 8000 {
+		t.Fatalf("free quest scored: %v", p)
+	}
+
+	// Snapshot: one entry (this player, 8000).
+	r = call("RankingEventSnapshotFetch", msgpack.Map{ev, {Key: "fetchedDataUpdateTime", Value: 0}}, "0")
+	bin, _ := get(get(r, "data").(msgpack.Map), "unsortedRecordBinary").([]byte)
+	raw, err := base64.StdEncoding.DecodeString(string(bin))
+	if err != nil || len(raw) != 12 || binary.LittleEndian.Uint32(raw) != 1 || binary.LittleEndian.Uint32(raw[8:]) != 8000 {
+		t.Fatalf("snapshot %q", bin)
+	}
+
+	// Next day (05:00): the daily fields and the medals start over, the high score stays.
+	clock = clock.Add(24 * time.Hour)
+	if p := progress(); n(p["dailyHighScore"]) != 0 || n(p["dailyMedalChallengeObtainedCount"]) != 0 ||
+		p["receivedMedalRewardIdCsv"] != "" || n(p["highScore"]) != 8000 {
+		t.Fatalf("next day: %v", p)
+	}
+	if m := medals(); m != 0 {
+		t.Fatalf("medals next day %d", m)
+	}
+
+	// Results: 2026-12-10 16:00 → 12-17 05:00.
+	call("RankingEventOrderRewardReceive", msgpack.Map{ev}, "49361")
+	clock = time.Date(2026, 12, 10, 17, 0, 0, 0, jst)
+	r = call("RankingEventResultFetch", msgpack.Map{ev}, "0")
+	if d := get(r, "data").(msgpack.Map); n(get(d, "orderNumber")) != 1 || n(get(d, "score")) != 8000 {
+		t.Fatalf("result %v", d)
+	}
+	p0 = presents()
+	call("RankingEventOrderRewardReceive", msgpack.Map{ev}, "0")
+	if got := presents(); got <= p0 {
+		t.Fatalf("order rewards: presents %d → %d", p0, got)
+	}
+	call("RankingEventOrderRewardReceive", msgpack.Map{ev}, "49360")
+	pid := progress()["progressUniqueId"]
+	call("RankingEventProgressClean", msgpack.Map{{Key: "progressUniqueId", Value: pid}}, "49370")
+	clock = time.Date(2026, 12, 17, 6, 0, 0, 0, jst)
+	call("RankingEventProgressClean", msgpack.Map{{Key: "progressUniqueId", Value: pid}}, "0")
+	if p := progress(); p != nil {
+		t.Fatalf("progress not cleaned: %v", p)
+	}
+}
+
+func TestBoxGacha(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	// Box gacha 1004 (raid 1004 reopened) is buyable until 2026-12-10 12:00 in the rotation; 4 × item 104 a draw.
+	clock := time.Date(2026, 12, 6, 12, 0, 0, 0, jst)
+	srv.cfg.Now = func() time.Time { return clock }
+	srv.rotateEvents(nil)
+	c := login(t, ts)
+	oid := int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId")))
+	owner := srv.store.ByOwner(oid)
+	give := func(k int) {
+		srv.store.Update(func() error { _, err := srv.grant(owner, rewardExchangeItem, 104, k, 0); return err })
+	}
+	call := func(ep string, args msgpack.Map, want string) msgpack.Map {
+		t.Helper()
+		r, code := c.call("POST", ep, args)
+		if code != want {
+			t.Fatalf("%s: code %s, want %s", ep, code, want)
+		}
+		return r
+	}
+	args := func(box int, kv ...msgpack.KV) msgpack.Map {
+		return append(msgpack.Map{{Key: "boxGachaId", Value: 1004}, {Key: "boxNumber", Value: box}}, kv...)
+	}
+	record := func() map[string]any {
+		for _, r := range c.fetchRows("BoxGachaBuyRecordFetch", "") {
+			if n(r["boxGachaId"]) == 1004 {
+				return r
+			}
+		}
+		return nil
+	}
+	coins := func() int64 {
+		for _, r := range c.fetchRows("ExchangeItemListFetch", "") {
+			if n(r["exchangeItemId"]) == 104 {
+				return n(r["havingCount"])
+			}
+		}
+		return 0
+	}
+
+	call("BoxGachaBuy", args(1, msgpack.KV{Key: "buyCount", Value: 1}), "20102") // no coins
+	give(1000)
+	call("BoxGachaBuy", args(2, msgpack.KV{Key: "buyCount", Value: 1}), "20100") // not the current box
+	call("BoxGachaBuy", args(1, msgpack.KV{Key: "buyCount", Value: 51}), "20100")
+	r := call("BoxGachaBuy", args(1, msgpack.KV{Key: "buyCount", Value: 10}), "0")
+	if d, _ := get(r, "datas").([]any); len(d) != 10 {
+		t.Fatalf("datas %v", r)
+	}
+	rec := record()
+	var counts map[string]int
+	json.Unmarshal([]byte(rec["emissionCountJson"].(string)), &counts)
+	sum := 0
+	for _, v := range counts {
+		sum += v
+	}
+	if sum != 10 || n(rec["boughtCount"]) != 10 || n(rec["resetCount"]) != 0 || coins() != 960 {
+		t.Fatalf("after 10 draws: %v, coins %d", rec, coins())
+	}
+	call("BoxGachaReset", args(1), "20150") // featured prizes left (unless all 5 came out in 10 draws)
+	call("BoxGachaBulkBuy", args(1, msgpack.KV{Key: "expectedBuyCount", Value: 89}), "20110")
+	call("BoxGachaBulkBuy", args(1, msgpack.KV{Key: "expectedBuyCount", Value: 90}), "0")
+	if rec := record(); n(rec["boughtCount"]) != 100 || coins() != 600 {
+		t.Fatalf("after bulk: %v, coins %d", rec, coins())
+	}
+	call("BoxGachaBuy", args(1, msgpack.KV{Key: "buyCount", Value: 1}), "20100") // empty
+	call("BoxGachaReset", args(1), "0")
+	if rec := record(); n(rec["resetCount"]) != 1 || rec["emissionCountJson"] != "{}" {
+		t.Fatalf("after reset: %v", rec)
+	}
+	call("BoxGachaBuy", args(2, msgpack.KV{Key: "buyCount", Value: 1}), "0")
+
+	// After the term the gacha closes; the next instance (50 weeks on) starts from box 1.
+	clock = time.Date(2026, 12, 10, 13, 0, 0, 0, jst)
+	call("BoxGachaBuy", args(2, msgpack.KV{Key: "buyCount", Value: 1}), "20101")
+	clock = clock.AddDate(0, 0, 350)
+	srv.rotateEvents(nil)
+	if rec := record(); n(rec["resetCount"]) != 0 || n(rec["boughtCount"]) != 0 {
+		t.Fatalf("next instance: %v", rec)
+	}
+}
+
+func TestRaidEvent(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	// Raid 1009 (クリスマス, reopened) opens 2026-12-10 12:30 JST in the rotation.
+	clock := time.Date(2026, 12, 10, 13, 0, 0, 0, jst)
+	srv.cfg.Now = func() time.Time { return clock }
+	srv.rotateEvents(nil)
+	c := login(t, ts)
+	oid := int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId")))
+	u := srv.store.ByOwner(oid)
+	party := c.fetchRows("PartyListFetch", "")[0]["partyUniqueId"]
+	call := func(ep string, args msgpack.Map, want string) msgpack.Map {
+		t.Helper()
+		r, code := c.call("POST", ep, args)
+		if code != want {
+			t.Fatalf("%s: code %s, want %s", ep, code, want)
+		}
+		return r
+	}
+	kv := func(k string, v any) msgpack.KV { return msgpack.KV{Key: k, Value: v} }
+	register := func(story, diff int, want string) {
+		t.Helper()
+		call("RaidQuestBossRegister", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossId", 1009),
+			kv("raidQuestDifficulty", diff), kv("appearanceNumber", 1), kv("raidEventStoryId", story)}, want)
+	}
+	bosses := func() []map[string]any {
+		t.Helper()
+		r := call("RaidQuestBossListFetch", msgpack.Map{kv("raidQuestKind", 2)}, "0")
+		h, _ := get(r, "header").([]any)
+		var out []map[string]any
+		for _, row := range get(r, "datas").([]any) {
+			m := map[string]any{}
+			for i, v := range row.([]any) {
+				m[h[i].(string)] = v
+			}
+			out = append(out, m)
+		}
+		return out
+	}
+	fight := func(uid any, damage int64, wantStart string) {
+		t.Helper()
+		call("RaidQuestStart", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid),
+			kv("partyUniqueId", party), kv("freeChallengeRequired", true)}, wantStart)
+		if wantStart != "0" {
+			return
+		}
+		token := get(get(call("BattleSessionFetch", msgpack.Map{}, "0"), "data").(msgpack.Map), "battleSessionToken")
+		call("RaidQuestFinish", msgpack.Map{kv("battleSessionToken", token), kv("damageValue", damage),
+			kv("partyRecordBinary", []byte("party")), kv("freeChallengeRequired", true)}, "0")
+	}
+	sessionFree := func() bool {
+		for _, s := range u.Records["BattleSessionUserData"] {
+			return truthy(s[raidSessionFree])
+		}
+		return false
+	}
+
+	register(100903, 1, "32000")                                                     // prologue not read yet
+	call("RaidEventStoryRead", msgpack.Map{kv("raidEventStoryId", 100906)}, "30700") // 5 defeats needed
+	call("RaidEventStoryRead", msgpack.Map{kv("raidEventStoryId", 100901)}, "0")
+	register(100903, 2, "32000") // EASY node, NORMAL difficulty
+	register(100903, 1, "0")
+	bs := bosses()
+	if len(bs) != 1 || n(bs[0]["remainingHp"]) != 120000 || n(bs[0]["raidQuestBossState"]) != raidBossAppearing {
+		t.Fatalf("bosses %v", bs)
+	}
+	uid := bs[0]["raidQuestBossUniqueId"]
+	call("RaidQuestRewardReceive", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid)}, "32600") // alive
+
+	fight(uid, 50000, "0")
+	if n(bosses()[0]["remainingHp"]) != 70000 {
+		t.Fatalf("after 50000 damage: %v", bosses())
+	}
+	fight(uid, 999999, "0") // clamped to the HP left
+	b := bosses()[0]
+	if n(b["remainingHp"]) != 0 || n(b["raidQuestBossState"]) != raidBossDefeated {
+		t.Fatalf("not defeated: %v", b)
+	}
+	fight(uid, 1, "32103") // defeated bosses can't be fought
+
+	r := call("RaidQuestRewardReceive", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid)}, "0")
+	d, _ := get(r, "datas").([]any)
+	if len(d) != 1 || n(get(d[0].(msgpack.Map), "rewardId")) != 109 || n(get(d[0].(msgpack.Map), "rewardAmount")) != 10 {
+		t.Fatalf("reward %v", r) // SS: クリスマスカード ×10
+	}
+	call("RaidQuestRewardReceive", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid)}, "32601")
+	rec := srv.raidRecord(u, 1009, 1)
+	if num(rec["defeatedCount"]) != 1 || num(rec["oneFightDefeatedCount"]) != 0 || num(rec["dailyChallengeCount"]) != 2 {
+		t.Fatalf("record %v", rec)
+	}
+	if p := srv.raidStory(u, 100903); num(p["clearCount"]) != 1 {
+		t.Fatalf("EASY node %v", p)
+	}
+	for _, r := range c.fetchRows("ExchangeItemListFetch", "") {
+		if n(r["exchangeItemId"]) == 109 && n(r["havingCount"]) != 10 {
+			t.Fatalf("cards %v", r)
+		}
+	}
+
+	// Third fight is the last free one today; the fourth costs 20 AP.
+	register(100904, 2, "0")
+	var uid2 any
+	for _, b := range bosses() {
+		if n(b["raidQuestBossState"]) == raidBossAppearing {
+			uid2 = b["raidQuestBossUniqueId"]
+		}
+	}
+	call("RaidQuestStart", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid2),
+		kv("partyUniqueId", party), kv("freeChallengeRequired", true)}, "0")
+	if !sessionFree() {
+		t.Fatal("third challenge not free")
+	}
+	call("RaidQuestStart", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid2),
+		kv("partyUniqueId", party), kv("freeChallengeRequired", true)}, "0")
+	if sessionFree() {
+		t.Fatal("fourth challenge free")
+	}
+	o := srv.store.ByOwner(oid)
+	ap0 := srv.nowAp(owner(o), clock.Unix())
+	token := get(get(call("BattleSessionFetch", msgpack.Map{}, "0"), "data").(msgpack.Map), "battleSessionToken")
+	call("RaidQuestFinish", msgpack.Map{kv("battleSessionToken", token), kv("damageValue", 1000),
+		kv("partyRecordBinary", []byte("party"))}, "0")
+	if ap := srv.nowAp(owner(o), clock.Unix()); ap != ap0-20 && ap < ap0 { // a level-up refills AP
+		t.Errorf("AP %d -> %d", ap0, ap)
+	}
+
+	// After the 05:00 day change the free challenges are back (the boss escapes at 13:00).
+	clock = clock.Add(18 * time.Hour)
+	call("RaidQuestStart", msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid2),
+		kv("partyUniqueId", party), kv("freeChallengeRequired", true)}, "0")
+	if !sessionFree() {
+		t.Error("free challenge not reset the next day")
+	}
+	// The defeated boss is dropped a day after its defeat.
+	clock = clock.Add(7 * time.Hour)
+	for _, b := range bosses() {
+		if b["raidQuestBossUniqueId"] == uid {
+			t.Error("defeated boss still listed after a day")
+		}
+	}
+
+	// Damage log: the client gets hex text of [u16 len][msgpack [owner, damage, time]]; the store keeps
+	// that text as hex too.
+	_, boss := raidFindBoss([]*store.User{u}, int(n(uid2)))
+	text, _ := hex.DecodeString(boss["damageLogBinary"].(string))
+	log, _ := hex.DecodeString(string(text))
+	if len(log) != 26 || binary.LittleEndian.Uint16(log) != 24 || log[2] != 0x93 ||
+		int32(binary.BigEndian.Uint32(log[4:])) != int32(oid) || int64(binary.BigEndian.Uint64(log[9:])) != 1000 {
+		t.Errorf("damage log %x", log)
+	}
+}
+
+func TestCampaignLoginBonusRotation(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	clock := time.Date(2026, 12, 6, 12, 0, 0, 0, jst) // campaign 22 (アップデート記念) is open in the rotation
+	srv.cfg.Now = func() time.Time { return clock }
+	srv.rotateEvents(nil)
+	start := time.Unix(int64(toFloat(srv.byID("LoginBonus", 22)["openStartTime"])), 0).In(jst)
+	clock = start.Add(time.Hour)
+	c := login(t, ts)
+	check := func() (got bool) {
+		t.Helper()
+		r, code := c.call("POST", "LoginBonusCheck", msgpack.Map{})
+		if code != "0" {
+			t.Fatalf("LoginBonusCheck: %s", code)
+		}
+		for _, id := range get(r, "loginBonusIds").([]any) {
+			got = got || n(id) == 22
+		}
+		return got
+	}
+	days := func() int64 {
+		for _, r := range c.fetchRows("LoginBonusProgressListFetch", "") {
+			if n(r["loginBonusId"]) == 22 {
+				return n(r["days"])
+			}
+		}
+		return -1
+	}
+	for d := 1; d <= 7; d++ {
+		if !check() || days() != int64(d) {
+			t.Fatalf("day %d: progress %d", d, days())
+		}
+		clock = clock.Add(24 * time.Hour)
+	}
+	if check() || days() != 7 { // finished (Once), though the campaign is still open
+		t.Fatalf("day 8: progress %d", days())
+	}
+
+	// 50 weeks later the campaign runs again and starts over.
+	clock = start.Add(50*7*24*time.Hour + time.Hour)
+	srv.rotateEvents(nil)
+	if s := toFloat(srv.byID("LoginBonus", 22)["openStartTime"]); int64(s) != start.Add(50*7*24*time.Hour).Unix() {
+		t.Fatalf("campaign 22 not rotated: %v", s)
+	}
+	if !check() || days() != 1 {
+		t.Fatalf("next run: progress %d", days())
+	}
+}
+
+func TestEventShopRotation(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	clock := time.Date(2026, 12, 6, 12, 0, 0, 0, jst) // second エンドエルピス period on again (to 2027-01-21)
+	srv.cfg.Now = func() time.Time { return clock }
+	srv.rotateEvents(nil)
+	c := login(t, ts)
+	oid := int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId")))
+	owner := srv.store.ByOwner(oid)
+	give := func(item, k int) {
+		srv.store.Update(func() error { _, err := srv.grant(owner, rewardExchangeItem, item, k, 0); return err })
+	}
+	having := func(item int64) int64 {
+		for _, r := range c.fetchRows("ExchangeItemListFetch", "") {
+			if n(r["exchangeItemId"]) == item {
+				return n(r["havingCount"])
+			}
+		}
+		return 0
+	}
+	buy := func(goods int, want int) {
+		t.Helper()
+		if _, code := c.call("POST", "ShopGoodsBuy", msgpack.Map{{Key: "shopGoodsId", Value: goods}, {Key: "buyCount", Value: 1}}); code != strconv.Itoa(want) {
+			t.Fatalf("ShopGoodsBuy %d: code %s, want %d", goods, code, want)
+		}
+	}
+
+	give(19, 200)                     // エンドエルピス (second period)
+	buy(90001, ErrShopGoodsBuyTermNg) // first period's goods: not on sale
+	buy(90143, ErrNone)               // ★5ユニット交換券, one per period
+	buy(90143, ErrShopGoodsBuyLimitCount)
+	if having(1) != 1 || having(19) != 160 {
+		t.Fatalf("after the buy: tickets %d, エンドエルピス %d", having(1), having(19))
+	}
+	c.fetchRows("ShopBuyRecordFetch", "")
+
+	// 金のハート (raid 1004's currency) is cleared at 2026-12-17 05:00, a week after its shop closed.
+	clock = time.Date(2026, 12, 16, 12, 0, 0, 0, jst)
+	c.call("POST", "DailyCheck", msgpack.Map{})
+	give(104, 50)
+	clock = time.Date(2026, 12, 17, 4, 0, 0, 0, jst) // same game day
+	c.call("POST", "DailyCheck", msgpack.Map{})
+	if having(104) != 50 {
+		t.Fatalf("hearts cleared early: %d", having(104))
+	}
+	clock = time.Date(2026, 12, 17, 6, 0, 0, 0, jst)
+	c.call("POST", "DailyCheck", msgpack.Map{})
+	if having(104) != 0 || having(19) != 160 {
+		t.Fatalf("after the reset: hearts %d, エンドエルピス %d", having(104), having(19))
+	}
+
+	// 50 weeks later the period runs again and its limit applies afresh.
+	clock = time.Date(2026, 12, 6, 12, 0, 0, 0, jst).Add(50 * 7 * 24 * time.Hour)
+	srv.rotateEvents(nil)
+	c.fetchRows("ShopBuyRecordFetch", "")
+	buy(90143, ErrNone)
 }

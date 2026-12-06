@@ -102,6 +102,9 @@ func buyRecordFetch(class string) handler {
 		if code := s.update(c, func() int {
 			for _, r := range u.Records[class] {
 				resetBuyCycles(r, now)
+				if class == "ShopBuyRecordUserData" {
+					s.resetShopGoodsRun(r)
+				}
 			}
 			return ErrNone
 		}); code != ErrNone {
@@ -110,6 +113,19 @@ func buyRecordFetch(class string) handler {
 		m, note := s.shapeResponse(c.ep, u)
 		c.note = note
 		return m, ErrNone
+	}
+}
+
+// resetShopGoodsRun zeroes a purchase record bought before its goods' current sale term: the
+// goods' Absolute term follows the event rotation, so that purchase was in an earlier run (and the
+// limit, e.g. one ★5ユニット交換券 per エンドエルピス period, applies afresh).
+func (s *Server) resetShopGoodsRun(r store.Record) {
+	g := s.byID("ShopGoods", num(r["shopGoodsId"]))
+	if g == nil || num(g["buyableTermKind"]) != termAbsolute {
+		return
+	}
+	if last := toFloat(r["lastBuyTime"]); last != 0 && last < toFloat(g["buyableTermValue1"]) {
+		r["boughtCount"], r["dailyBoughtCount"], r["weeklyBoughtCount"], r["monthlyBoughtCount"] = 0, 0, 0, 0
 	}
 }
 
@@ -185,6 +201,7 @@ func handleShopGoodsBuy(s *Server, c *call) (any, int) {
 			return ErrShopGoodsBuyConditionNg
 		}
 		rec := buyRecord(u, "ShopBuyRecordUserData", "shopBuyRecordUniqueId", "shopGoodsId", gid, now)
+		s.resetShopGoodsRun(rec)
 		if !limitOk(boughtInCycle(rec, num(g["buyableCycleKind"])), num(g["buyableLimitCount"]), count) {
 			return ErrShopGoodsBuyLimitCount
 		}

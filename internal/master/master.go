@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"barcarolle-rev/internal/msgpack"
 )
@@ -133,6 +134,11 @@ type Set struct {
 	Types  map[int]string // every MasterDataType the client (v1.23.0) knows
 	// Skipped lists cache files whose type the client doesn't know (newer build).
 	Skipped []string
+
+	// mu guards Tables once the server runs: Rotate swaps in new *Table values (a published Table is
+	// never modified). Load and ApplyOverrides run before serving and don't lock.
+	mu  sync.RWMutex
+	rot map[int]*rotState // event rotation state (rotation.go)
 }
 
 // LoadTypes reads internal/gamedata/master_types.json ({"id": "name"}).
@@ -233,6 +239,8 @@ func parseCache(blk cipher.Block, iv, enc []byte) (*Table, error) {
 
 // Get returns a table by name.
 func (s *Set) Get(name string) *Table {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	for _, t := range s.Tables {
 		if t.Name == name {
 			return t
@@ -244,6 +252,8 @@ func (s *Set) Get(name string) *Table {
 // VersionCheckResponse builds the MasterDataVersionCheck reply: {header, datas} of PublicMasterData.
 // GameRedirect (114) is always listed: the server always provides it (empty).
 func (s *Set) VersionCheckResponse() msgpack.Map {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	return msgpack.Map{{Key: "header", Value: PublicFields}, {Key: "datas", Value: s.publicRows()}}
 }
 
@@ -267,8 +277,18 @@ func (s *Set) publicRows() []any {
 	return rows
 }
 
+// TableByType returns the published table of a MasterDataType.
+func (s *Set) TableByType(typ int) (*Table, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	t, ok := s.Tables[typ]
+	return t, ok
+}
+
 // Records returns the records array for MasterDataDownload, or nil if the type isn't offered.
 func (s *Set) Records(typ int) any {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	switch typ {
 	case TypeGameRedirect:
 		return []any{GameRedirectFields} // header only, always: no active row means no redirect
