@@ -2496,3 +2496,59 @@ func TestEventShopRotation(t *testing.T) {
 	c.fetchRows("ShopBuyRecordFetch", "")
 	buy(90143, ErrNone)
 }
+
+func TestGachaPoints(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	c := login(t, ts)
+	oid := int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId")))
+	owner := srv.store.ByOwner(oid)
+	srv.store.Update(func() error { _, err := srv.grant(owner, rewardFreePaymentStone, 0, 50000, 0); return err })
+	points := func(id int64) int64 {
+		for _, r := range c.fetchRows("GachaPointListFetch", "") {
+			if n(r["gachaPointId"]) == id {
+				return n(r["havingCount"])
+			}
+		}
+		return 0
+	}
+	gacha := func(id int) {
+		t.Helper()
+		if _, code := c.call("POST", "GachaBuy", msgpack.Map{{Key: "gachaId", Value: id}}); code != "0" {
+			t.Fatalf("GachaBuy %d: %s", id, code)
+		}
+	}
+	exchange := func(goods int, want string) {
+		t.Helper()
+		if _, code := c.call("POST", "ShopGoodsBuy", msgpack.Map{{Key: "shopGoodsId", Value: goods}, {Key: "buyCount", Value: 1}}); code != want {
+			t.Fatalf("ShopGoodsBuy %d: %s, want %s", goods, code, want)
+		}
+	}
+	// ビーストスレイヤー 小嶺 幸 pickup (group 1234) -> point shop 70, the featured unit 79 for 150 points.
+	if p := num(srv.byID("Gacha", 12342)["gachaPointId"]); p != 70 {
+		t.Fatalf("gacha 12342 point id %d, want 70", p)
+	}
+	gacha(12341) // single: 1 point
+	for range 14 {
+		gacha(12342) // ten: 10 points
+	}
+	if p := points(70); p != 141 {
+		t.Fatalf("points after 141 draws: %d", p)
+	}
+	exchange(90068, "20503") // 150 needed
+	for range 9 {
+		gacha(12341)
+	}
+	exchange(90068, "0")
+	if p := points(70); p != 0 {
+		t.Errorf("points after the exchange: %d", p)
+	}
+	if u := find(owner, "UnitUserData", "unitId", 79); u == nil {
+		t.Error("unit 79 not given by the point exchange")
+	}
+	// Ticket and daily gachas earn no points.
+	if p := num(srv.byID("Gacha", 21)["gachaPointId"]); p != 0 {
+		t.Errorf("ticket gacha has point id %d", p)
+	}
+}

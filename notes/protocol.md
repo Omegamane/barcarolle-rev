@@ -365,7 +365,7 @@ group ~1350 n = gachaGroupId, later n drifts below it. Pickup banners are matche
 101 = 1日1回 ボーナスガチャ (visual 84, bonus group 10), 111 = 未所持確定★5 (extraProcessKind 1). Built: 41 banners
 (36 pickups, 感謝ガチャ = tables 14851/2, PAC, bonus, 3 ticket gachas); 105 cached visuals (★5確定, element,
 step-up, raid/ranking support) left out because their table isn't certain. **Guesses:** prices 300 / 3000 stones,
-PAC free once a day, bonus 10-pull 1500 once a day; no gacha points, reels, cautions or sales.
+PAC free once a day, bonus 10-pull 1500 once a day; 1 gacha point per draw (below); no reels, cautions or sales.
 
 Client rules used: `GachaMasterData.isBuyableData` = `isBuyableConditionOk` (None passes) && `isBuyableLimitCountOk
 (bought, limit, 1)` (**negative limit = unlimited, 0 = never**) && `isBuyableTermOk` (Absolute: start ≤ now ≤ end).
@@ -381,6 +381,22 @@ NewObtained, 4 LimitOverRewardChanged. `GachaResultScene.createView` shows a uni
 existing UnitUserData (one record per unit; `grant` does the same now). Errors: 20000 condition, 20001 limit count,
 20002 term, 20003 price shortage. Then `GachaBuyTask` runs RewardBuyRefreshTask + OwnerStatusUpdateTask (refetches).
 Verified on the emulator 2026-12-06 12:52: two 10-pulls (pickup 13982), animation, results, duplicates shown as cores.
+
+**Gacha points** (2026-12-07, `TestGachaPoints`): `GachaMasterData.gachaPointId` names a point shop, ShopGoods area 8
+(GachaPoint) with `shopAreaId` = `priceId` = gachaPointId (PriceKind 10, RewardKind 19, GachaPointUserData
+{gachaPointUniqueId, ownerUniqueId, gachaPointId, havingCount}). 169 shops, 502 goods, all units, permanent, unlimited:
+150 points for a pickup's featured unit(s), 40 for ★4s, shop 169 every ★5 at 100. `gen_gacha.py` links a pickup to the shop
+whose units are exactly its table's rateUp units (all 35 matched; a banner and its 復刻 match two shops, the rerun takes the
+later one, e.g. 1247 → 74), and 感謝ガチャ to 169 (its banner: 「100連引いて欲しいユニット」); ticket, PAC and bonus gachas
+have none. No table grants points, so the amount was server-side: **guessed 1 per draw** (`gachaPointPerDraw`; 10 for a
+10-pull, 150 pulls = a pickup unit), granted in GachaBuy (GachaBuyTask refetches GachaPointList); not in the reply's
+bonuses. The gacha screen's 交換 button opens GachaPointShopScene; exchanges are ShopGoodsBuy (units owned already become
+personal cores). Not built: GachaPoint.changeReward (leftover points → master core ×1 each, presumably when a point shop
+closed; the shops never close here). gacha.json now carries a `revision` (minutes since 1970), so its versionCode only
+goes up and clients download the new rows.
+Verified on the emulator 2026-12-07 00:14–00:17 (45,000 stones from a users.json edit): a 10-pull on pickup 1452 (+10 in
+shop 124), ten 10-pulls on 感謝ガチャ (+100 in shop 169), GachaPointList refetched after each; ShopGoodsBuy 90326 exchanged
+100 points for ハイエンドスーツ 入巣 蒔菜 (unit 11, new), shop 169 back to 0, shop 124 kept its 10.
 
 ### Presents, login bonus, daily check, missions (milestone 4)
 
@@ -484,7 +500,8 @@ device never opened the ExShop. So the ExShop handlers are covered only by `Test
   39001 (only 39000/39001 avoid a retry), PaymentItemPaidDecide 40100, PaymentItemLiquidate 40000 (any other code
   retries), PaymentItemSettlementStateRefer 39101 (ErrorIgnore). The list fetches (ChargedPaymentStone,
   UnliquidatedPaymentItem) stay empty.
-- Not built: ExchangeItemReset (ticket expiry; the rows are 2022 dates), ShopPeriod/ShopPrice (closed), gacha points.
+- Built later (Phase 6): ExchangeItemReset and ShopPeriod via the event rotation ("Event rotation"), gacha points ("Gacha").
+  ShopPrice still not used.
 
 ### Profile (milestone 6)
 

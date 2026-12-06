@@ -122,6 +122,10 @@ func countPurchase(r store.Record, count int, now time.Time) {
 	r["lastBuyTime"] = float64(now.Unix())
 }
 
+// gachaPointPerDraw: points per drawn card (a 10-pull gives 10); pickup units cost 150 in their
+// point shop, 感謝ガチャ units 100. A guess: the rule was server-side only.
+const gachaPointPerDraw = 1
+
 func handleGachaBuy(s *Server, c *call) (any, int) {
 	u, code := c.reqUser()
 	if code != ErrNone {
@@ -176,6 +180,16 @@ func handleGachaBuy(s *Server, c *call) (any, int) {
 		}
 		countPurchase(rec, 1, now)
 		s.countDaily(u, "gachaBoughtCount", 1, now)
+		// Gacha points: the banner's gachaPointId (tools/gen_gacha.py matched it to its point shop,
+		// ShopGoods area 8), gachaPointPerDraw per draw. The client refetches GachaPointList
+		// (GachaBuyTask); the amount per draw is a guess (no table gives it).
+		if pid := num(g["gachaPointId"]); pid != 0 {
+			if _, err := s.grant(u, rewardGachaPoint, pid, gachaPointPerDraw*len(draws), now.Unix()); err != nil {
+				c.note += " points: " + err.Error()
+			} else {
+				c.note += fmt.Sprintf(" +%d points (shop %d)", gachaPointPerDraw*len(draws), pid)
+			}
+		}
 		if bg := num(g["tenTimesGachaBonusGroupId"]); bg != 0 && num(g["gachaBuyKind"]) == gachaBuyTenTimes {
 			for _, b := range s.where("GachaBonus", "gachaBonusGroupId", bg) {
 				if num(b["buyCount"]) == num(rec["boughtCount"]) {
