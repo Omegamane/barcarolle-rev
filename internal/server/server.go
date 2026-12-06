@@ -1,0 +1,297 @@
+// Package server is the replacement game server: the app API under /api/, the asset bundle CDN
+// under /AssetBundles/DmmAndroid/, and a JSONL log of every request (like tools/logserver.py).
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"barcarolle-rev/internal/master"
+	"barcarolle-rev/internal/msgpack"
+	"barcarolle-rev/internal/store"
+)
+
+// Config holds the server's inputs.
+type Config struct {
+	LogDir       string
+	ManifestPath string            // generated DmmAndroid manifest bundle (tools/make_manifest.py)
+	CacheDir     string            // raw/UnityCache/Shared
+	Bundles      map[string]Bundle // CDN path -> cached bundle
+	// UnknownErrorCode is the X-Error-Code for endpoints the server doesn't know (13000 DbConnectFailed).
+	UnknownErrorCode int
+	// Strict disables the generic (shape-only) replies for endpoints without a handler.
+	Strict bool
+	// Now is the clock (tests).
+	Now func() time.Time
+}
+
+// Bundle is one cached asset bundle version.
+type Bundle struct {
+	Name    string `json:"name"`
+	Hash128 string `json:"hash128"`
+}
+
+// Server implements http.Handler.
+type Server struct {
+	cfg       Config
+	master    *master.Set
+	store     *store.Store
+	schemas   Schemas
+	responses map[string]RespSpec
+	endpoints map[string]Endpoint
+	logMu     sync.Mutex
+	gd        gameData                   // decoded master tables (game.go)
+	lastUser  atomic.Pointer[store.User] // owner of the latest signed-in call (see unitOwner)
+}
+
+// Endpoint says how the client sends an endpoint (internal/gamedata/endpoints.json).
+type Endpoint struct {
+	Auth    bool `json:"auth"`    // sealed with the owner's cipherToken
+	Extract bool `json:"extract"` // the client reads the reply body
+}
+
+// Tables are the generated client tables (internal/gamedata).
+type Tables struct {
+	Schemas   Schemas
+	Responses map[string]RespSpec
+	Endpoints map[string]Endpoint
+}
+
+// LoadTables parses the embedded gamedata JSON.
+func LoadTables(userdata, responses, endpoints []byte) (Tables, error) {
+	var t Tables
+	var err error
+	if t.Schemas, err = LoadSchemas(userdata); err != nil {
+		return t, fmt.Errorf("userdata.json: %w", err)
+	}
+	if t.Responses, err = LoadResponses(responses); err != nil {
+		return t, fmt.Errorf("responses.json: %w", err)
+	}
+	if err = json.Unmarshal(endpoints, &t.Endpoints); err != nil {
+		return t, fmt.Errorf("endpoints.json: %w", err)
+	}
+	return t, nil
+}
+
+// New builds a server.
+func New(cfg Config, m *master.Set, st *store.Store, t Tables) *Server {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.UnknownErrorCode == 0 {
+		cfg.UnknownErrorCode = ErrDbConnectFailed
+	}
+	return &Server{cfg: cfg, master: m, store: st, schemas: t.Schemas, responses: t.Responses, endpoints: t.Endpoints}
+}
+
+// logRecord is one JSONL line (same layout as tools/logserver.py, plus "handler").
+type logRecord struct {
+	TS       string            `json:"ts"`
+	Client   string            `json:"client"`
+	Method   string            `json:"method"`
+	Path     string            `json:"path"`
+	Query    map[string]any    `json:"query,omitempty"`
+	Headers  map[string]string `json:"headers"`
+	BodyLen  int               `json:"body_len"`
+	Body     string            `json:"body,omitempty"`
+	Decoded  *decodedLog       `json:"decoded,omitempty"`
+	Handler  string            `json:"handler,omitempty"`
+	Response responseLog       `json:"response"`
+	Note     string            `json:"note,omitempty"`
+	MS       float64           `json:"ms"`
+}
+
+type decodedLog struct {
+	Token string `json:"token"`
+	OK    bool   `json:"ok"`
+	Data  any    `json:"data,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+type responseLog struct {
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	Data    any               `json:"data,omitempty"`
+	Size    int               `json:"size,omitempty"`
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	t0 := s.cfg.Now()
+	body, _ := io.ReadAll(io.LimitReader(r.Body, 16<<20))
+	rec := &logRecord{
+		TS:      t0.Format("2006-01-02T15:04:05.000"),
+		Client:  clientIP(r),
+		Method:  r.Method,
+		Path:    r.URL.Path,
+		Headers: map[string]string{},
+		BodyLen: len(body),
+	}
+	if q := r.URL.Query(); len(q) > 0 {
+		rec.Query = map[string]any{}
+		for k, v := range q {
+			if len(v) == 1 {
+				rec.Query[k] = v[0]
+			} else {
+				rec.Query[k] = v
+			}
+		}
+	}
+	for k, v := range r.Header {
+		rec.Headers[k] = strings.Join(v, ", ")
+	}
+
+	switch {
+	case strings.HasPrefix(r.URL.Path, "/api/"):
+		s.serveAPI(w, r, body, rec)
+	case strings.HasPrefix(r.URL.Path, "/AssetBundles/"):
+		s.serveAsset(w, r, rec)
+	default:
+		rec.Note = "no route"
+		s.writePlain(w, rec, http.StatusNotFound, "not found\n")
+	}
+	rec.MS = float64(s.cfg.Now().Sub(t0).Microseconds()) / 1000
+	s.writeLog(rec)
+}
+
+func clientIP(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return h
+}
+
+func (s *Server) writePlain(w http.ResponseWriter, rec *logRecord, status int, text string) {
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(status)
+	io.WriteString(w, text)
+	rec.Response = responseLog{Status: status, Headers: map[string]string{"Content-Type": "text/plain"}}
+}
+
+// serveAsset serves the generated manifest and cached bundles by their hashed CDN path.
+// ?param (manifest: hourly ticks; bundle: Hash128) is ignored but logged.
+func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logRecord) {
+	prefix := "/AssetBundles/DmmAndroid/"
+	if !strings.HasPrefix(r.URL.Path, prefix) {
+		rec.Note = "unknown platform"
+		s.writePlain(w, rec, http.StatusNotFound, "not found\n")
+		return
+	}
+	rel := strings.TrimPrefix(r.URL.Path, prefix)
+	var file string
+	if rel == "DmmAndroid" {
+		file = s.cfg.ManifestPath
+		rec.Note = "manifest"
+	} else if b, ok := s.cfg.Bundles[rel]; ok {
+		file = filepath.Join(s.cfg.CacheDir, filepath.FromSlash(b.Name), b.Hash128, "__data")
+		rec.Note = b.Name + " " + b.Hash128
+		if p := r.URL.Query().Get("param"); p != "" && p != b.Hash128 {
+			rec.Note += " (client param " + p + " differs)"
+		}
+	}
+	f, err := os.Open(file)
+	if file == "" || err != nil {
+		if rec.Note == "" {
+			rec.Note = "bundle not cached"
+		} else {
+			rec.Note += ": " + fmt.Sprint(err)
+		}
+		s.writePlain(w, rec, http.StatusNotFound, "not found\n")
+		return
+	}
+	defer f.Close()
+	st, _ := f.Stat()
+	w.Header().Set("Content-Type", "application/octet-stream")
+	http.ServeContent(w, r, "", st.ModTime(), f)
+	rec.Response = responseLog{Status: http.StatusOK, Headers: map[string]string{"Content-Type": "application/octet-stream"},
+		Size: int(st.Size())}
+}
+
+func (s *Server) writeLog(rec *logRecord) {
+	line, err := json.Marshal(rec)
+	if err != nil {
+		line, _ = json.Marshal(map[string]any{"ts": rec.TS, "path": rec.Path, "log_error": err.Error()})
+	}
+	summary := fmt.Sprintf("%s %s %s %s -> %d", rec.TS[11:], rec.Client, rec.Method, rec.Path, rec.Response.Status)
+	if ec, ok := rec.Response.Headers["X-Error-Code"]; ok {
+		summary += " X-Error-Code=" + ec
+	}
+	if rec.Handler != "" {
+		summary += " [" + rec.Handler + "]"
+	}
+	if rec.Note != "" {
+		summary += " " + rec.Note
+	}
+	s.logMu.Lock()
+	defer s.logMu.Unlock()
+	if s.cfg.LogDir != "" {
+		path := filepath.Join(s.cfg.LogDir, "server-"+rec.TS[:10]+".jsonl")
+		if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			f.Write(append(line, '\n'))
+			f.Close()
+		} else {
+			log.Printf("log: %v", err)
+		}
+	}
+	log.Print(summary)
+	if rec.Decoded != nil {
+		var shown any = rec.Decoded.Error
+		if rec.Decoded.OK {
+			shown = rec.Decoded.Data
+		}
+		b, _ := json.Marshal(shown)
+		log.Printf("    request (%s): %s", rec.Decoded.Token, truncate(string(b), 1500))
+	} else if rec.Body != "" {
+		log.Printf("    raw body: %s", truncate(rec.Body, 300))
+	}
+	if rec.Response.Data != nil {
+		b, _ := json.Marshal(rec.Response.Data)
+		log.Printf("    response: %s", truncate(string(b), 1500))
+	}
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + fmt.Sprintf("…(+%d)", len(s)-n)
+}
+
+// formFields reads d/h from a POST body or, for GET MasterDataDownload, the query string.
+func formFields(r *http.Request, body []byte) (d, h string, ok bool) {
+	try := func(q url.Values) bool {
+		if _, okd := q["d"]; !okd {
+			return false
+		}
+		if _, okh := q["h"]; !okh {
+			return false
+		}
+		d, h = q.Get("d"), q.Get("h")
+		return true
+	}
+	if len(body) > 0 {
+		if q, err := url.ParseQuery(string(body)); err == nil && try(q) {
+			return d, h, true
+		}
+	}
+	return d, h, try(r.URL.Query())
+}
+
+// jsonData converts a value for the log.
+func jsonData(v any) any {
+	if m, ok := v.(msgpack.Map); ok {
+		return m
+	}
+	return msgpack.JSONable(v)
+}

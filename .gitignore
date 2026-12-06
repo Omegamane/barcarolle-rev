@@ -1,0 +1,28 @@
+# Large or regenerable data: keep out of git
+raw/
+extracted/
+.pydeps/
+re/il2cpp-v1.0.5/libil2cpp.so
+re/il2cpp-v1.0.5/DummyDll/
+*.pkl
+__pycache__/
+# Patched/built client artifacts
+*.apk
+*.keystore
+# Request logs from tools/logserver.py
+logs/
+# patch_client.py output and throwaway signing key
+build/
+# The game's own files and data derived from them: never publish
+re/
+data/
+# Third-party binaries (Il2CppDumper, .NET runtime): install them yourself
+.tools/
+# Player data written by the server (includes login tokens)
+state/
+# Private working notes
+CLAUDE.md
+notes/prompts/
+notes/phase*_prompt.md
+notes/phase*_continue_prompt.md
+.claude/

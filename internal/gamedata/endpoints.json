@@ -1,0 +1,838 @@
+{
+"AliasChange": {
+"auth": true,
+"extract": false
+},
+"AliasListFetch": {
+"auth": true,
+"extract": true
+},
+"ApPotionListFetch": {
+"auth": true,
+"extract": true
+},
+"ApPotionUse": {
+"auth": true,
+"extract": false
+},
+"BattleSessionFetch": {
+"auth": true,
+"extract": true
+},
+"BirthdayRegister": {
+"auth": true,
+"extract": false
+},
+"BoostItemListFetch": {
+"auth": true,
+"extract": true
+},
+"BossQuestChallengeProgressFetch": {
+"auth": true,
+"extract": true
+},
+"BossQuestChallengeRewardReceive": {
+"auth": true,
+"extract": true
+},
+"BossQuestFail": {
+"auth": true,
+"extract": false
+},
+"BossQuestOverallBonusRewardReceive": {
+"auth": true,
+"extract": true
+},
+"BossQuestOverallPersonalEntry": {
+"auth": true,
+"extract": false
+},
+"BossQuestOverallPersonalInfoFetch": {
+"auth": true,
+"extract": true
+},
+"BossQuestPersonalRecordListFetch": {
+"auth": true,
+"extract": true
+},
+"BossQuestProgressFetch": {
+"auth": true,
+"extract": true
+},
+"BossQuestStart": {
+"auth": true,
+"extract": false
+},
+"BossQuestSucceed": {
+"auth": true,
+"extract": false
+},
+"BossQuestWorldRankingFetch": {
+"auth": false,
+"extract": true
+},
+"BoxGachaBulkBuy": {
+"auth": true,
+"extract": false
+},
+"BoxGachaBuy": {
+"auth": true,
+"extract": true
+},
+"BoxGachaBuyRecordFetch": {
+"auth": true,
+"extract": true
+},
+"BoxGachaReset": {
+"auth": true,
+"extract": false
+},
+"ChargedPaymentStoneListFetch": {
+"auth": true,
+"extract": true
+},
+"ComebackPersonalInfoFetch": {
+"auth": true,
+"extract": true
+},
+"CookingCharacterEntry": {
+"auth": true,
+"extract": false
+},
+"CookingCharacterListFetch": {
+"auth": true,
+"extract": true
+},
+"CookingCharacterSelect": {
+"auth": true,
+"extract": false
+},
+"CookingDiscoveryBonusNotify": {
+"auth": true,
+"extract": false
+},
+"CookingLevelBonusRewardReceive": {
+"auth": true,
+"extract": true
+},
+"CookingLevelUpNotify": {
+"auth": true,
+"extract": false
+},
+"CookingMarketMaterialClean": {
+"auth": true,
+"extract": false
+},
+"CookingMarketMaterialListFetch": {
+"auth": true,
+"extract": true
+},
+"CookingMaterialCollect": {
+"auth": true,
+"extract": false
+},
+"CookingMenuComplete": {
+"auth": true,
+"extract": false
+},
+"CookingMenuDecide": {
+"auth": true,
+"extract": false
+},
+"CookingMenuDiscoveryBonusRewardReceive": {
+"auth": true,
+"extract": true
+},
+"CookingPersonalEntry": {
+"auth": true,
+"extract": false
+},
+"CookingPersonalInfoFetch": {
+"auth": true,
+"extract": true
+},
+"CookingPlayFinish": {
+"auth": true,
+"extract": false
+},
+"CoreLevelGeneralCoreRecordListFetch": {
+"auth": true,
+"extract": true
+},
+"DailyCheck": {
+"auth": true,
+"extract": false
+},
+"DailyInfoFetch": {
+"auth": true,
+"extract": true
+},
+"EquipmentComposite": {
+"auth": true,
+"extract": true
+},
+"EquipmentLimitBreak": {
+"auth": true,
+"extract": true
+},
+"EquipmentListFetch": {
+"auth": true,
+"extract": true
+},
+"EquipmentLockChange": {
+"auth": true,
+"extract": false
+},
+"EquipmentRecordListFetch": {
+"auth": true,
+"extract": true
+},
+"EquipmentSell": {
+"auth": true,
+"extract": false
+},
+"EventUserIconListFetch": {
+"auth": true,
+"extract": true
+},
+"ExShopEntry": {
+"auth": true,
+"extract": false
+},
+"ExShopLineupDecide": {
+"auth": true,
+"extract": false
+},
+"ExShopLineupRenew": {
+"auth": true,
+"extract": false
+},
+"ExShopPersonalInfoFetch": {
+"auth": true,
+"extract": true
+},
+"ExchangeItemListFetch": {
+"auth": true,
+"extract": true
+},
+"ExpeditionEntry": {
+"auth": true,
+"extract": false
+},
+"ExpeditionPersonalInfoFetch": {
+"auth": true,
+"extract": true
+},
+"ExpeditionPlanExpire": {
+"auth": true,
+"extract": false
+},
+"ExpeditionPlanListFetch": {
+"auth": true,
+"extract": true
+},
+"ExpeditionPlanRenew": {
+"auth": true,
+"extract": false
+},
+"ExpeditionPlanRenewableHeal": {
+"auth": true,
+"extract": false
+},
+"ExpeditionPlanSelect": {
+"auth": true,
+"extract": false
+},
+"ExpeditionPlanSupply": {
+"auth": true,
+"extract": false
+},
+"ExpeditionReservedDecide": {
+"auth": true,
+"extract": false
+},
+"ExpeditionReservedFinishCheck": {
+"auth": true,
+"extract": false
+},
+"ExpeditionReservedListFetch": {
+"auth": true,
+"extract": true
+},
+"ExpeditionReservedShorten": {
+"auth": true,
+"extract": false
+},
+"ExpeditionRewardReceive": {
+"auth": true,
+"extract": true
+},
+"ForgingEntry": {
+"auth": true,
+"extract": false
+},
+"ForgingPersonalInfoFetch": {
+"auth": true,
+"extract": true
+},
+"ForgingRecipeListFetch": {
+"auth": true,
+"extract": true
+},
+"ForgingRecipeLockChange": {
+"auth": true,
+"extract": false
+},
+"ForgingRecipeSell": {
+"auth": true,
+"extract": false
+},
+"ForgingSkillEnchant": {
+"auth": true,
+"extract": false
+},
+"ForgingSlateAnalyze": {
+"auth": true,
+"extract": true
+},
+"GachaBuy": {
+"auth": true,
+"extract": true
+},
+"GachaBuyRecordFetch": {
+"auth": true,
+"extract": true
+},
+"GachaPointListFetch": {
+"auth": true,
+"extract": true
+},
+"GachaSituationSaveInfoFetch": {
+"auth": true,
+"extract": true
+},
+"GachaSituationSaveInfoUpdate": {
+"auth": true,
+"extract": false
+},
+"GachaTicketListFetch": {
+"auth": true,
+"extract": true
+},
+"GameStartup": {
+"auth": false,
+"extract": true
+},
+"GameTermsRead": {
+"auth": true,
+"extract": false
+},
+"GameTermsReadListFetch": {
+"auth": true,
+"extract": true
+},
+"HaremBrowse": {
+"auth": true,
+"extract": false
+},
+"HaremBrowseListFetch": {
+"auth": true,
+"extract": true
+},
+"InformationRead": {
+"auth": true,
+"extract": false
+},
+"InformationReadListFetch": {
+"auth": true,
+"extract": true
+},
+"InformationVisualSkipTargetsUpdate": {
+"auth": true,
+"extract": false
+},
+"LoginBonusCheck": {
+"auth": true,
+"extract": true
+},
+"LoginBonusProgressListFetch": {
+"auth": true,
+"extract": true
+},
+"MainQuestFail": {
+"auth": true,
+"extract": false
+},
+"MainQuestProgressFetch": {
+"auth": true,
+"extract": true
+},
+"MainQuestRead": {
+"auth": true,
+"extract": false
+},
+"MainQuestStart": {
+"auth": true,
+"extract": false
+},
+"MainQuestSucceed": {
+"auth": true,
+"extract": false
+},
+"MasterDataDownload": {
+"auth": false,
+"extract": true
+},
+"MasterDataVersionCheck": {
+"auth": false,
+"extract": true
+},
+"MemoriesEventScenarioOpen": {
+"auth": true,
+"extract": false
+},
+"MenuSituationSaveInfoFetch": {
+"auth": true,
+"extract": true
+},
+"MenuSituationSaveInfoUpdate": {
+"auth": true,
+"extract": false
+},
+"MissionProgressClean": {
+"auth": true,
+"extract": false
+},
+"MissionProgressListFetch": {
+"auth": true,
+"extract": true
+},
+"MissionProgressUpdate": {
+"auth": true,
+"extract": false
+},
+"MissionRewardReceive": {
+"auth": true,
+"extract": true
+},
+"MissionSituationSaveInfoFetch": {
+"auth": true,
+"extract": true
+},
+"MissionSituationSaveInfoUpdate": {
+"auth": true,
+"extract": false
+},
+"MonthlyInfoFetch": {
+"auth": true,
+"extract": true
+},
+"MyPageBackgroundChange": {
+"auth": true,
+"extract": false
+},
+"MyPageBackgroundListFetch": {
+"auth": true,
+"extract": true
+},
+"MyPagePartyInfoFetch": {
+"auth": true,
+"extract": true
+},
+"MyPagePartyOrganize": {
+"auth": true,
+"extract": false
+},
+"OnmyoSkillGrow": {
+"auth": true,
+"extract": false
+},
+"OnmyoSkillListFetch": {
+"auth": true,
+"extract": true
+},
+"OnmyoSkillOpen": {
+"auth": true,
+"extract": false
+},
+"OtherOwnerInfoFetch": {
+"auth": false,
+"extract": true
+},
+"OwnerActiveNotify": {
+"auth": true,
+"extract": false
+},
+"OwnerInfoFetch": {
+"auth": true,
+"extract": true
+},
+"OwnerRecordInfoFetch": {
+"auth": true,
+"extract": true
+},
+"OwnerResetDone": {
+"auth": false,
+"extract": false
+},
+"OwnerResetPrepare": {
+"auth": true,
+"extract": false
+},
+"OwnerResetVerify": {
+"auth": false,
+"extract": true
+},
+"OwnerStartup": {
+"auth": false,
+"extract": true
+},
+"OwnerStatusUpdate": {
+"auth": true,
+"extract": false
+},
+"PartyListFetch": {
+"auth": true,
+"extract": true
+},
+"PartyNameChange": {
+"auth": true,
+"extract": false
+},
+"PartyOrganize": {
+"auth": true,
+"extract": false
+},
+"PassportListFetch": {
+"auth": true,
+"extract": true
+},
+"PaymentItemBuyRecordFetch": {
+"auth": true,
+"extract": true
+},
+"PaymentItemLiquidate": {
+"auth": true,
+"extract": true
+},
+"PaymentItemPaidDecide": {
+"auth": true,
+"extract": false
+},
+"PaymentItemSettlementApply": {
+"auth": true,
+"extract": false
+},
+"PaymentItemSettlementStateRefer": {
+"auth": false,
+"extract": true
+},
+"PlayedMainQuestUpdate": {
+"auth": true,
+"extract": false
+},
+"PotentialOpen": {
+"auth": true,
+"extract": false
+},
+"PotentialOpenListFetch": {
+"auth": false,
+"extract": true
+},
+"PresentListFetch": {
+"auth": true,
+"extract": true
+},
+"PresentReceive": {
+"auth": true,
+"extract": true
+},
+"RaidEventPremiumTemporarySaveInfoFetch": {
+"auth": true,
+"extract": true
+},
+"RaidEventPremiumTemporarySaveInfoUpdate": {
+"auth": true,
+"extract": false
+},
+"RaidEventStoryProgressFetch": {
+"auth": true,
+"extract": true
+},
+"RaidEventStoryRead": {
+"auth": true,
+"extract": false
+},
+"RaidQuestBossListFetch": {
+"auth": true,
+"extract": true
+},
+"RaidQuestBossRecordClean": {
+"auth": true,
+"extract": false
+},
+"RaidQuestBossRecordListFetch": {
+"auth": true,
+"extract": true
+},
+"RaidQuestBossRegister": {
+"auth": true,
+"extract": false
+},
+"RaidQuestBossUnregister": {
+"auth": true,
+"extract": false
+},
+"RaidQuestFinish": {
+"auth": true,
+"extract": false
+},
+"RaidQuestReliefRecordUpdate": {
+"auth": true,
+"extract": false
+},
+"RaidQuestReliefRequest": {
+"auth": true,
+"extract": false
+},
+"RaidQuestReliefRequestLotteryDraw": {
+"auth": false,
+"extract": true
+},
+"RaidQuestReliefStart": {
+"auth": true,
+"extract": false
+},
+"RaidQuestRewardReceive": {
+"auth": true,
+"extract": true
+},
+"RaidQuestStart": {
+"auth": true,
+"extract": false
+},
+"RankingEventEntry": {
+"auth": true,
+"extract": false
+},
+"RankingEventMedalRewardReceive": {
+"auth": true,
+"extract": true
+},
+"RankingEventOrderRewardReceive": {
+"auth": true,
+"extract": false
+},
+"RankingEventOtherProgressFetch": {
+"auth": false,
+"extract": true
+},
+"RankingEventProgressClean": {
+"auth": true,
+"extract": false
+},
+"RankingEventProgressFetch": {
+"auth": true,
+"extract": true
+},
+"RankingEventQuestFail": {
+"auth": true,
+"extract": false
+},
+"RankingEventQuestStart": {
+"auth": true,
+"extract": false
+},
+"RankingEventQuestSucceed": {
+"auth": true,
+"extract": false
+},
+"RankingEventResultFetch": {
+"auth": true,
+"extract": true
+},
+"RankingEventScoreRewardReceive": {
+"auth": true,
+"extract": true
+},
+"RankingEventSnapshotFetch": {
+"auth": false,
+"extract": true
+},
+"RuneListFetch": {
+"auth": true,
+"extract": true
+},
+"ScenarioRead": {
+"auth": true,
+"extract": false
+},
+"ScenarioReadRecordFetch": {
+"auth": true,
+"extract": true
+},
+"SettingsChange": {
+"auth": true,
+"extract": false
+},
+"SettingsFetch": {
+"auth": true,
+"extract": true
+},
+"ShopBuyRecordFetch": {
+"auth": true,
+"extract": true
+},
+"ShopGoodsBuy": {
+"auth": true,
+"extract": true
+},
+"SortSettingsSaveInfoFetch": {
+"auth": true,
+"extract": true
+},
+"SortSettingsSaveInfoUpdate": {
+"auth": true,
+"extract": false
+},
+"SpecialQuestChallengeRecovery": {
+"auth": true,
+"extract": false
+},
+"SpecialQuestFail": {
+"auth": true,
+"extract": false
+},
+"SpecialQuestProgressFetch": {
+"auth": true,
+"extract": true
+},
+"SpecialQuestStart": {
+"auth": true,
+"extract": false
+},
+"SpecialQuestSucceed": {
+"auth": true,
+"extract": false
+},
+"SubTutorialRead": {
+"auth": true,
+"extract": false
+},
+"TargetRaidQuestBossInfoFetch": {
+"auth": false,
+"extract": true
+},
+"TowerQuestEntry": {
+"auth": true,
+"extract": false
+},
+"TowerQuestFinish": {
+"auth": true,
+"extract": true
+},
+"TowerQuestMove": {
+"auth": true,
+"extract": false
+},
+"TowerQuestProgressFetch": {
+"auth": true,
+"extract": true
+},
+"TowerQuestStart": {
+"auth": true,
+"extract": false
+},
+"TransferCodeConsume": {
+"auth": true,
+"extract": false
+},
+"TransferCodeIssue": {
+"auth": false,
+"extract": false
+},
+"TransferCodeVerify": {
+"auth": false,
+"extract": true
+},
+"TransferInfoFetch": {
+"auth": true,
+"extract": true
+},
+"TransferOwnerFetch": {
+"auth": false,
+"extract": true
+},
+"TutorialProgressUpdate": {
+"auth": true,
+"extract": false
+},
+"UnitBuildUp": {
+"auth": true,
+"extract": false
+},
+"UnitCharacterListFetch": {
+"auth": true,
+"extract": true
+},
+"UnitCharacterOtherListFetch": {
+"auth": false,
+"extract": true
+},
+"UnitCharacterRankRecalculation": {
+"auth": true,
+"extract": false
+},
+"UnitCoreLevelGrow": {
+"auth": true,
+"extract": false
+},
+"UnitCoreLevelProgressFetch": {
+"auth": true,
+"extract": true
+},
+"UnitCoreLevelRewardReceive": {
+"auth": true,
+"extract": true
+},
+"UnitLevelBreakGrow": {
+"auth": true,
+"extract": false
+},
+"UnitListFetch": {
+"auth": true,
+"extract": true
+},
+"UnitPersonalCoreListFetch": {
+"auth": true,
+"extract": true
+},
+"UnitSpiritRise": {
+"auth": true,
+"extract": false
+},
+"UnliquidatedPaymentItemListFetch": {
+"auth": true,
+"extract": true
+},
+"UsedPartyUpdate": {
+"auth": true,
+"extract": false
+},
+"UserCommentChange": {
+"auth": true,
+"extract": false
+},
+"UserIconChange": {
+"auth": true,
+"extract": false
+},
+"UserNameChange": {
+"auth": true,
+"extract": false
+},
+"WeeklyInfoFetch": {
+"auth": true,
+"extract": true
+}
+}

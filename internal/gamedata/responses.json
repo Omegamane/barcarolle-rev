@@ -1,0 +1,1271 @@
+{
+"AliasListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"AliasUserData[]",
+"aliasUserDatas"
+]
+]
+},
+"ApPotionListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ApPotionUserData[]",
+"apPotionUserDatas"
+]
+]
+},
+"BattleSessionFetch": {
+"keys": [
+"started",
+"data"
+],
+"outs": [
+[
+"BattleSessionUserData",
+"battleSessionUserData"
+]
+]
+},
+"BoostItemListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"BoostItemUserData[]",
+"boostItemUserDatas"
+]
+]
+},
+"BossQuestChallengeProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"BossQuestChallengeProgressUserData[]",
+"progressUserDatas"
+]
+]
+},
+"BossQuestChallengeRewardReceive": {
+"keys": [
+"challengeIds"
+],
+"outs": [
+[
+"BossQuestChallengeRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"BossQuestOverallBonusRewardReceive": {
+"keys": [
+"bonusIds"
+],
+"outs": [
+[
+"BossQuestOverallBonusRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"BossQuestOverallPersonalInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"BossQuestOverallPersonalUserData",
+"personalUserData"
+]
+]
+},
+"BossQuestPersonalRecordListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"BossQuestPersonalFastTimeUserData[]",
+"fastTimeUserDatas"
+]
+]
+},
+"BossQuestProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"BossQuestProgressUserData[]",
+"bossQuestProgressUserDatas"
+]
+]
+},
+"BossQuestWorldRankingFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"BossQuestWorldFastTimeUserData[]",
+"fastTimeUserDatas"
+]
+]
+},
+"BoxGachaBuy": {
+"keys": [
+"datas",
+"rewardAmount",
+"rewardStatus",
+"rewardKind",
+"rewardId"
+],
+"outs": [
+[
+"BoxGachaResult",
+"boxGachaResult"
+]
+]
+},
+"BoxGachaBuyRecordFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"BoxGachaBuyRecordUserData[]",
+"boxGachaBuyRecordUserDatas"
+]
+]
+},
+"ChargedPaymentStoneListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ChargedPaymentStoneUserData[]",
+"chargedPaymentStoneUserDatas"
+]
+]
+},
+"ComebackPersonalInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"ComebackPersonalUserData",
+"personalUserData"
+]
+]
+},
+"CookingCharacterListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"CookingCharacterUserData[]",
+"characterUserDatas"
+]
+]
+},
+"CookingLevelBonusRewardReceive": {
+"keys": [
+"bonusIds"
+],
+"outs": [
+[
+"CookingLevelBonusRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"CookingMarketMaterialListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"CookingMarketMaterialUserData[]",
+"materialUserDatas"
+]
+]
+},
+"CookingMenuDiscoveryBonusRewardReceive": {
+"keys": [
+"bonusIds"
+],
+"outs": [
+[
+"CookingMenuDiscoveryBonusRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"CookingPersonalInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"CookingPersonalUserData",
+"personalUserData"
+]
+]
+},
+"CoreLevelGeneralCoreRecordListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"CoreLevelGeneralCoreRecordUserData[]",
+"recordUserDatas"
+]
+]
+},
+"DailyInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"DailyUserData",
+"dailyUserData"
+]
+]
+},
+"EquipmentComposite": {
+"keys": [
+"result"
+],
+"outs": [
+[
+"EquipmentCompositeResult",
+"equipmentCompositeResult"
+]
+]
+},
+"EquipmentLimitBreak": {
+"keys": [
+"result"
+],
+"outs": [
+[
+"EquipmentCompositeResult",
+"equipmentCompositeResult"
+]
+]
+},
+"EquipmentListFetch": {
+"keys": [
+"enchantHeader",
+"header",
+"enchantDatas",
+"weaponDatas",
+"armorDatas"
+],
+"outs": [
+[
+"EquipmentUserData[]",
+"equipmentWeaponUserDatas"
+],
+[
+"EquipmentUserData[]",
+"equipmentArmorUserDatas"
+],
+[
+"EquipmentForgingEnchantUserData[]",
+"enchantUserDatas"
+]
+]
+},
+"EquipmentRecordListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"EquipmentRecordUserData[]",
+"equipmentRecordUserDatas"
+]
+]
+},
+"EventUserIconListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"EventUserIconUserData[]",
+"iconUserDatas"
+]
+]
+},
+"ExShopPersonalInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"ExShopPersonalUserData",
+"personalUserData"
+]
+]
+},
+"ExchangeItemListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ExchangeItemUserData[]",
+"exchangeItemUserDatas"
+]
+]
+},
+"ExpeditionPersonalInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"ExpeditionPersonalUserData",
+"personalUserData"
+]
+]
+},
+"ExpeditionPlanListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ExpeditionPlanUserData[]",
+"planUserDatas"
+]
+]
+},
+"ExpeditionReservedListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ExpeditionReservedUserData[]",
+"reservedUserDatas"
+]
+]
+},
+"ExpeditionRewardReceive": {
+"keys": [
+"reservedUniqueIds"
+],
+"outs": [
+[
+"ExpeditionRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"ForgingPersonalInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"ForgingPersonalUserData",
+"personalUserData"
+]
+]
+},
+"ForgingRecipeListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ForgingRecipeUserData[]",
+"recipeUserDatas"
+]
+]
+},
+"ForgingSlateAnalyze": {
+"keys": [
+"recipeUniqueIds"
+],
+"outs": [
+[
+"ForgingSlateAnalysisResult",
+"slateAnalysisResult"
+]
+]
+},
+"GachaBuy": {
+"keys": [
+"datas",
+"rewardAmount",
+"rewardStatus",
+"rewardKind",
+"rewardId",
+"bonuses"
+],
+"outs": [
+[
+"GachaResult",
+"gachaResult"
+]
+]
+},
+"GachaBuyRecordFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"GachaBuyRecordUserData[]",
+"gachaBuyRecordUserDatas"
+]
+]
+},
+"GachaPointListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"GachaPointUserData[]",
+"gachaPointUserDatas"
+]
+]
+},
+"GachaSituationSaveInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"GachaSituationSaveUserData",
+"saveUserData"
+]
+]
+},
+"GachaTicketListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"GachaTicketUserData[]",
+"gachaTicketUserDatas"
+]
+]
+},
+"GameStartup": {
+"keys": [
+"token"
+],
+"outs": [
+[
+"string",
+"ipAddress"
+],
+[
+"string",
+"echoToken"
+]
+]
+},
+"GameTermsReadListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"GameTermsReadUserData[]",
+"gameTermsReadUserDatas"
+]
+]
+},
+"HaremBrowseListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"HaremBrowseUserData[]",
+"haremBrowseUserDatas"
+]
+]
+},
+"InformationReadListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"InformationReadUserData[]",
+"informationReadUserDatas"
+]
+]
+},
+"LoginBonusCheck": {
+"keys": [
+"loginBonusIds",
+"passportIds",
+"passportDayses"
+],
+"outs": [
+[
+"LoginBonusResult",
+"loginBonusResult"
+]
+]
+},
+"LoginBonusProgressListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"LoginBonusProgressUserData[]",
+"loginBonusProgressUserDatas"
+]
+]
+},
+"MainQuestProgressFetch": {
+"keys": [
+"episodeHeader",
+"episodeDatas"
+],
+"outs": [
+[
+"MainQuestEpisodeProgressUserData[]",
+"mainQuestEpisodeProgressUserDatas"
+]
+]
+},
+"MasterDataDownload": {
+"keys": [
+"records"
+],
+"outs": [
+[
+"MessagePackElement",
+"recordsMessagePackElement"
+]
+]
+},
+"MasterDataVersionCheck": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"PublicMasterData[]",
+"publicMasterDatas"
+]
+]
+},
+"MenuSituationSaveInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"MenuSituationSaveUserData",
+"menuSituationSaveUserData"
+]
+]
+},
+"MissionProgressListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"MissionProgressUserData[]",
+"missionProgressUserDatas"
+]
+]
+},
+"MissionRewardReceive": {
+"keys": [
+"missionIds"
+],
+"outs": [
+[
+"MissionRewardReceiveResult",
+"missionRewardReceiveResult"
+]
+]
+},
+"MissionSituationSaveInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"MissionSituationSaveUserData",
+"saveUserData"
+]
+]
+},
+"MonthlyInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"MonthlyUserData",
+"monthlyUserData"
+]
+]
+},
+"MyPageBackgroundListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"MyPageBackgroundUserData[]",
+"myPageBackgroundUserDatas"
+]
+]
+},
+"MyPagePartyInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"MyPagePartyUserData",
+"myPagePartyUserData"
+]
+]
+},
+"OnmyoSkillListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"OnmyoSkillUserData[]",
+"onmyoSkillUserDatas"
+]
+]
+},
+"OtherOwnerInfoFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"OwnerUserData[]",
+"ownerUserDatas"
+]
+]
+},
+"OwnerInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"OwnerUserData",
+"ownerUserData"
+]
+]
+},
+"OwnerRecordInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"OwnerRecordUserData",
+"ownerRecordUserData"
+]
+]
+},
+"OwnerResetVerify": {
+"keys": [
+"cipherToken",
+"data"
+],
+"outs": [
+[
+"OwnerAuthenticationUserData",
+"ownerAuthenticationUserData"
+]
+]
+},
+"OwnerStartup": {
+"keys": [
+"cipherToken",
+"data"
+],
+"outs": [
+[
+"OwnerAuthenticationUserData",
+"ownerAuthenticationUserData"
+]
+]
+},
+"PartyListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"PartyUserData[]",
+"partyUserDatas"
+]
+]
+},
+"PassportListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"PassportUserData[]",
+"passportUserDatas"
+]
+]
+},
+"PaymentItemBuyRecordFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"PaymentItemBuyRecordUserData[]",
+"paymentItemBuyRecordUserDatas"
+]
+]
+},
+"PaymentItemLiquidate": {
+"keys": [
+"rewardAmount",
+"chargedPaymentStoneCount",
+"rewardStatus",
+"rewardKind",
+"passportId",
+"rewardId",
+"bonus"
+],
+"outs": [
+[
+"PaymentItemLiquidatedResult",
+"paymentItemLiquidatedResult"
+]
+]
+},
+"PaymentItemSettlementStateRefer": {
+"keys": [
+"state"
+],
+"outs": [
+[
+"PaymentItemSettlementState",
+"settlementState"
+]
+]
+},
+"PotentialOpenListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"PotentialOpenUserData[]",
+"potentialOpenUserDatas"
+]
+]
+},
+"PresentListFetch": {
+"keys": [
+"datas",
+"historyDatas",
+"historyHeader",
+"header"
+],
+"outs": [
+[
+"PresentUserData[]",
+"presentUserDatas"
+],
+[
+"PresentHistoryUserData[]",
+"presentHistoryUserDatas"
+]
+]
+},
+"PresentReceive": {
+"keys": [
+"presentHistoryUniqueIds"
+],
+"outs": [
+[
+"PresentReceiveResult",
+"presentReceiveResult"
+]
+]
+},
+"RaidEventPremiumTemporarySaveInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"RaidEventPremiumTemporarySaveUserData",
+"saveUserData"
+]
+]
+},
+"RaidEventStoryProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RaidEventStoryProgressUserData[]",
+"raidEventStoryProgressUserDatas"
+]
+]
+},
+"RaidQuestBossListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RaidQuestBossUserData[]",
+"raidQuestBossUserDatas"
+]
+]
+},
+"RaidQuestBossRecordListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RaidQuestBossRecordUserData[]",
+"raidQuestBossRecordUserDatas"
+]
+]
+},
+"RaidQuestReliefRequestLotteryDraw": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RaidQuestReliefRequestUserData[]",
+"raidQuestReliefRequestUserDatas"
+]
+]
+},
+"RaidQuestRewardReceive": {
+"keys": [
+"datas",
+"rewardAmount",
+"treasureBoxId",
+"rewardKind",
+"rewardId"
+],
+"outs": [
+[
+"bool",
+"enabled"
+],
+[
+"RaidQuestDefeatResultContents[]",
+"defeatResultContentsArray"
+]
+]
+},
+"RankingEventMedalRewardReceive": {
+"keys": [
+"medalRewardIds"
+],
+"outs": [
+[
+"RankingEventMedalRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"RankingEventOtherProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RankingEventProgressUserData[]",
+"progressUserDatas"
+]
+]
+},
+"RankingEventProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RankingEventProgressUserData[]",
+"progressUserDatas"
+]
+]
+},
+"RankingEventResultFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"RankingEventResultUserData",
+"resultUserData"
+]
+]
+},
+"RankingEventScoreRewardReceive": {
+"keys": [
+"scoreRewardIds"
+],
+"outs": [
+[
+"RankingEventScoreRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"RankingEventSnapshotFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"RankingEventSnapshotUserData",
+"snapshotUserData"
+]
+]
+},
+"RuneListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RuneUserData[]",
+"runeUserDatas"
+]
+]
+},
+"ScenarioReadRecordFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ScenarioReadRecordUserData[]",
+"recordUserDatas"
+]
+]
+},
+"SettingsFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"SettingsUserData",
+"settingsUserData"
+]
+]
+},
+"ShopBuyRecordFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"ShopBuyRecordUserData[]",
+"shopBuyRecordUserDatas"
+]
+]
+},
+"ShopGoodsBuy": {
+"keys": [
+"rewardAmount",
+"rewardStatus",
+"rewardKind",
+"rewardId",
+"data"
+],
+"outs": [
+[
+"ShopGoodsBuyResult",
+"shopGoodsBuyResult"
+]
+]
+},
+"SortSettingsSaveInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"SortSettingsSaveUserData",
+"sortSettingsSaveUserData"
+]
+]
+},
+"SpecialQuestProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"SpecialQuestProgressUserData[]",
+"specialQuestProgressUserDatas"
+]
+]
+},
+"TargetRaidQuestBossInfoFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"RaidQuestBossUserData[]",
+"raidQuestBossUserDatas"
+]
+]
+},
+"TowerQuestFinish": {
+"keys": [
+"clearFloorIds"
+],
+"outs": [
+[
+"TowerQuestFinishResult",
+"finishResult"
+]
+]
+},
+"TowerQuestProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"TowerQuestProgressUserData[]",
+"towerQuestProgressUserDatas"
+]
+]
+},
+"TransferCodeVerify": {
+"keys": [
+"cipherToken",
+"data"
+],
+"outs": [
+[
+"OwnerAuthenticationUserData",
+"ownerAuthenticationUserData"
+]
+]
+},
+"TransferInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"TransferUserData",
+"transferUserData"
+]
+]
+},
+"TransferOwnerFetch": {
+"keys": [
+"originPlatformType",
+"originOwnerUniqueId",
+"dmmAccountLinkCount",
+"originDmmOwnerId",
+"signViewer"
+],
+"outs": [
+[
+"OwnerUniqueId",
+"originOwnerUniqueId"
+],
+[
+"PlatformType",
+"originPlatformType"
+],
+[
+"string",
+"originDmmOwnerId"
+],
+[
+"int",
+"dmmAccountLinkCount"
+]
+]
+},
+"UnitCharacterListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"UnitCharacterUserData[]",
+"characterUserDatas"
+]
+]
+},
+"UnitCharacterOtherListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"UnitCharacterUserData[]",
+"characterUserDatas"
+]
+]
+},
+"UnitCoreLevelProgressFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"UnitCoreLevelProgressUserData[]",
+"progressUserDatas"
+]
+]
+},
+"UnitCoreLevelRewardReceive": {
+"keys": [
+"coreLevelIds"
+],
+"outs": [
+[
+"UnitCoreLevelRewardReceiveResult",
+"rewardReceiveResult"
+]
+]
+},
+"UnitListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"UnitUserData[]",
+"unitUserDatas"
+]
+]
+},
+"UnitPersonalCoreListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"UnitPersonalCoreUserData[]",
+"coreUserDatas"
+]
+]
+},
+"UnliquidatedPaymentItemListFetch": {
+"keys": [
+"datas",
+"header"
+],
+"outs": [
+[
+"PaymentItemSettlementUserData[]",
+"paymentItemSettlementUserDatas"
+]
+]
+},
+"WeeklyInfoFetch": {
+"keys": [
+"data"
+],
+"outs": [
+[
+"WeeklyUserData",
+"weeklyUserData"
+]
+]
+}
+}

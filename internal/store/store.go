@@ -1,0 +1,194 @@
+// Package store keeps per-player data in one JSON file (rewritten atomically on every change).
+//
+// Player data is stored generically: Records maps a client UserData class name
+// (e.g. "UnitUserData") to its rows, each a field-name map. The server encodes rows with the
+// field list and kinds from internal/gamedata/userdata.json, so a new kind of user data
+// needs no schema change here. Fine for a personal server; swap for SQLite if it grows.
+package store
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+// Record is one user data row (field name -> value). Numbers come back from JSON as float64;
+// the encoder converts them by field kind.
+type Record map[string]any
+
+// User is one guest account.
+type User struct {
+	OwnerUniqueID     int                 `json:"ownerUniqueId"`
+	UserSignatureID   string              `json:"userSignatureId"`
+	CipherToken       string              `json:"cipherToken"` // hex, 48 bytes
+	LoginSessionToken string              `json:"loginSessionToken"`
+	CreatedAt         int64               `json:"createdAt"`
+	Records           map[string][]Record `json:"records"`
+	NextID            map[string]int      `json:"nextId"`
+}
+
+// Token returns the decoded cipherToken.
+func (u *User) Token() []byte {
+	b, _ := hex.DecodeString(u.CipherToken)
+	return b
+}
+
+// NewID allocates the next unique id for a class (starting at 1).
+func (u *User) NewID(class string) int {
+	if u.NextID == nil {
+		u.NextID = map[string]int{}
+	}
+	u.NextID[class]++
+	return u.NextID[class]
+}
+
+// Add appends a record to a class.
+func (u *User) Add(class string, r Record) {
+	if u.Records == nil {
+		u.Records = map[string][]Record{}
+	}
+	u.Records[class] = append(u.Records[class], r)
+}
+
+// First returns the first record of a class, or nil.
+func (u *User) First(class string) Record {
+	if rs := u.Records[class]; len(rs) > 0 {
+		return rs[0]
+	}
+	return nil
+}
+
+type fileData struct {
+	NextOwnerID int     `json:"nextOwnerId"`
+	Users       []*User `json:"users"`
+}
+
+// Store is the user database.
+type Store struct {
+	mu   sync.Mutex
+	path string
+	data fileData
+}
+
+// Open loads (or creates) the store at path.
+func Open(path string) (*Store, error) {
+	s := &Store{path: path, data: fileData{NextOwnerID: 100001}}
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, os.MkdirAll(filepath.Dir(path), 0o755)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(b, &s.data); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return s, nil
+}
+
+func (s *Store) save() error {
+	b, err := json.MarshalIndent(&s.data, "", " ")
+	if err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}
+
+// BySignature finds a user by userSignatureId.
+func (s *Store) BySignature(id string) *User {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.data.Users {
+		if u.UserSignatureID == id {
+			return u
+		}
+	}
+	return nil
+}
+
+// BySession finds a user by loginSessionToken.
+func (s *Store) BySession(tok string) *User {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.data.Users {
+		if u.LoginSessionToken == tok {
+			return u
+		}
+	}
+	return nil
+}
+
+// ByOwner finds a user by ownerUniqueId.
+func (s *Store) ByOwner(id int) *User {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.data.Users {
+		if u.OwnerUniqueID == id {
+			return u
+		}
+	}
+	return nil
+}
+
+func randHex(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// Create makes a new guest with fresh credentials; seed fills its starter data.
+func (s *Store) Create(now int64, seed func(*User)) (*User, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := &User{
+		OwnerUniqueID:     s.data.NextOwnerID,
+		UserSignatureID:   randHex(16),
+		CipherToken:       randHex(48),
+		LoginSessionToken: randHex(16),
+		CreatedAt:         now,
+		Records:           map[string][]Record{},
+		NextID:            map[string]int{},
+	}
+	s.data.NextOwnerID++
+	if seed != nil {
+		seed(u)
+	}
+	s.data.Users = append(s.data.Users, u)
+	return u, s.save()
+}
+
+// Users returns every stored user (a snapshot of the list; the users themselves are shared).
+func (s *Store) Users() []*User {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]*User(nil), s.data.Users...)
+}
+
+// Update runs fn under the store lock and saves.
+func (s *Store) Update(fn func() error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := fn(); err != nil {
+		return err
+	}
+	return s.save()
+}
+
+// NewSessionToken issues a new loginSessionToken for u and saves.
+func (s *Store) NewSessionToken(u *User) error {
+	return s.Update(func() error {
+		u.LoginSessionToken = randHex(16)
+		return nil
+	})
+}
