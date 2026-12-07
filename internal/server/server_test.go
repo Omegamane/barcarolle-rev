@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -82,6 +83,10 @@ func (c *client) call(method, ep string, req msgpack.Map) (msgpack.Map, string) 
 func get(m msgpack.Map, k string) any { v, _ := m.Get(k); return v }
 
 func newTestServer(t *testing.T) (*httptest.Server, string) {
+	return newTestServerWith(t, func(c *Config) { c.SkipTutorial = true }) // most tests start past the tutorial
+}
+
+func newTestServerWith(t *testing.T, opt func(*Config)) (*httptest.Server, string) {
 	if _, err := os.Stat(filepath.Join(repo, "raw", "w.dgs.rel.mas")); err != nil {
 		t.Skip("raw/w.dgs.rel.mas not present")
 	}
@@ -91,6 +96,9 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	if _, err := ms.ApplyOverrides(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ms.HelpPages(testPublicURL); err != nil {
 		t.Fatal(err)
 	}
 	tables, err := LoadTables(gamedata.UserData, gamedata.Responses, gamedata.Endpoints)
@@ -110,12 +118,17 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 			bundles[apicodec.AssetBundleFilePath(n)] = Bundle{Name: n, Hash128: v.Hash128}
 		}
 	}
-	srv := New(Config{
+	cfg := Config{
 		LogDir:       dir,
 		ManifestPath: filepath.Join(repo, "build", "assetbundles", "DmmAndroid"),
 		CacheDir:     filepath.Join(repo, "raw", "UnityCache", "Shared"),
 		Bundles:      bundles,
-	}, ms, st, tables)
+		HelpDir:      filepath.Join(dir, "help"),
+	}
+	if opt != nil {
+		opt(&cfg)
+	}
+	srv := New(cfg, ms, st, tables)
 	return httptest.NewServer(srv), dir
 }
 
@@ -2308,6 +2321,21 @@ func TestRaidEvent(t *testing.T) {
 	fight(uid, 50000, "0")
 	if n(bosses()[0]["remainingHp"]) != 70000 {
 		t.Fatalf("after 50000 damage: %v", bosses())
+	}
+	// The boss list popup and the battle result fetch the boss by id without a session (fetchPolicy 1,
+	// auth false), and so does the relief lottery (seen on the emulator 2026-12-07: E19000, 0 damage).
+	anon := &client{t: t, base: c.base, token: apicodec.DefaultToken} // built-in token, no signature, no session
+	tr, code := anon.call("POST", "TargetRaidQuestBossInfoFetch", msgpack.Map{kv("raidQuestKind", 2),
+		kv("raidQuestBossUniqueIds", []any{uid, 999})})
+	if code != "0" || len(get(tr, "datas").([]any)) != 1 {
+		t.Fatalf("TargetRaidQuestBossInfoFetch: %s %v", code, tr)
+	}
+	if row := get(tr, "datas").([]any)[0].([]any); n(row[slices.Index(get(tr, "header").([]any), any("remainingHp"))]) != 70000 {
+		t.Errorf("TargetRaidQuestBossInfoFetch row %v", row)
+	}
+	if _, code := anon.call("POST", "RaidQuestReliefRequestLotteryDraw", msgpack.Map{kv("raidQuestKind", 2),
+		kv("lotteryUnitCount", 5), kv("bossFilterId", 100903)}); code != "0" {
+		t.Errorf("RaidQuestReliefRequestLotteryDraw without a session: code %s", code)
 	}
 	fight(uid, 999999, "0") // clamped to the HP left
 	b := bosses()[0]

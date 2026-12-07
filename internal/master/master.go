@@ -139,6 +139,7 @@ type Set struct {
 	// never modified). Load and ApplyOverrides run before serving and don't lock.
 	mu  sync.RWMutex
 	rot map[int]*rotState // event rotation state (rotation.go)
+	cal Calendar          // calendar shift for opening an event on demand (rotation.go)
 }
 
 // LoadTypes reads internal/gamedata/master_types.json ({"id": "name"}).

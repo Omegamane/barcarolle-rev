@@ -32,6 +32,14 @@ type Config struct {
 	UnknownErrorCode int
 	// Strict disables the generic (shape-only) replies for endpoints without a handler.
 	Strict bool
+	// CalendarPath keeps the event calendar chosen in the admin page (state/calendar.json).
+	CalendarPath string
+	// HelpDir holds help pages written to replace the official site's (see help.go); may be empty.
+	HelpDir string
+	// SkipTutorial creates new guests with the tutorial done (tutorialStep 10000), as before the
+	// prologue was restored. By default a new guest starts at step 0 and plays the prologue
+	// (adventures 91-94), which needs the patched client's tutorial-battle skip (tools/patch_client.py).
+	SkipTutorial bool
 	// Now is the clock (tests).
 	Now func() time.Time
 }
@@ -40,6 +48,9 @@ type Config struct {
 type Bundle struct {
 	Name    string `json:"name"`
 	Hash128 string `json:"hash128"`
+	// Dir is the folder holding <Name>/<Hash128>/__data; empty means Config.CacheDir. Rebuilt UI
+	// bundles (tools/rebuild_ui.py) live in build/rebuilt.
+	Dir string `json:"-"`
 }
 
 // Server implements http.Handler.
@@ -156,6 +167,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveAPI(w, r, body, rec)
 	case strings.HasPrefix(r.URL.Path, "/AssetBundles/"):
 		s.serveAsset(w, r, rec)
+	case strings.HasPrefix(r.URL.Path, "/help/"):
+		s.serveHelp(w, r, rec)
 	default:
 		rec.Note = "no route"
 		s.writePlain(w, rec, http.StatusNotFound, "not found\n")
@@ -194,8 +207,15 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logReco
 		file = s.cfg.ManifestPath
 		rec.Note = "manifest"
 	} else if b, ok := s.cfg.Bundles[rel]; ok {
-		file = filepath.Join(s.cfg.CacheDir, filepath.FromSlash(b.Name), b.Hash128, "__data")
+		dir := s.cfg.CacheDir
+		if b.Dir != "" {
+			dir = b.Dir
+		}
+		file = filepath.Join(dir, filepath.FromSlash(b.Name), b.Hash128, "__data")
 		rec.Note = b.Name + " " + b.Hash128
+		if b.Dir != "" {
+			rec.Note += " (rebuilt)"
+		}
 		if p := r.URL.Query().Get("param"); p != "" && p != b.Hash128 {
 			rec.Note += " (client param " + p + " differs)"
 		}

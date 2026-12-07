@@ -12,6 +12,9 @@ Instruction numbers < 30 are EVSCSystemInstructionNo; >= 30 are AdvUserInstructi
 
 CLI: python3 evsc.py <file.evsc>         -> readable listing
      python3 evsc.py --json <file.evsc>  -> decoded commands as JSON
+
+encode() writes the format back (used for the stand-in tutorial guides, tools/rebuild_ui.py);
+encode(parse(b)) == b for the cached prologue scripts 91-94.
 """
 import json
 import struct
@@ -104,6 +107,50 @@ def parse(b: bytes):
             cmds.append({'index': i, 'op': 'OPERAND', 'no': -1, 'args': [x]})
         i = j
     return {'header': h, 'commands': cmds}
+
+
+def op_no(name):
+    if name in SYSTEM:
+        return SYSTEM.index(name)
+    return USER_BASE + USER.index(name)
+
+
+def encode(commands, request_stack_size=2048):
+    """commands: [(op name, [args])] or parse()'s command dicts. Args: int, float, str, Var, Expr
+    (prefix expressions, as parse() returns them). Like the game's compiler, every string operand
+    gets its own copy in the table (no sharing), NUL-terminated and zero-padded to 4 bytes."""
+    words, strtab = [], bytearray()
+
+    def put(x):
+        if isinstance(x, Expr):
+            words.append((0, op_no(x.op) | len(x.args) << 16))
+            for a in x.args:
+                put(a)
+        elif isinstance(x, Var):
+            words.append((4, x.n & 0xFFFFFFFF))
+        elif isinstance(x, bool) or not isinstance(x, (int, float, str)):
+            raise TypeError(f'EVSC operand {x!r}')
+        elif isinstance(x, int):
+            words.append((1, x & 0xFFFFFFFF))
+        elif isinstance(x, float):
+            words.append((2, struct.unpack('<I', struct.pack('<f', x))[0]))
+        else:
+            words.append((3, len(strtab)))
+            b = x.encode('utf-8') + b'\0'
+            strtab.extend(b + bytes(-len(b) % 4))
+
+    for c in commands:
+        op, args = (c['op'], c['args']) if isinstance(c, dict) else c
+        if op == 'OPERAND':
+            put(args[0])
+        else:
+            put(Expr(op, list(args)))
+    cmd_off = 0x2C
+    str_off = cmd_off + 8 * len(words)
+    end = str_off + len(strtab)
+    head = b'EVSC4.00' + struct.pack('<9I', cmd_off, len(words), str_off, len(strtab), end, 0, end, 0,
+                                     request_stack_size)
+    return head + b''.join(struct.pack('<B3sI', t, b'\xff\xff\xff', v) for t, v in words) + bytes(strtab)
 
 
 def message_text(s):

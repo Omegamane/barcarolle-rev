@@ -15,6 +15,9 @@ profile whose original bytes match the input APK is used (offsets below are v1.0
      store version check -> DMM login; offline it ends in the "通信環境をお確かめ..." dialog) or the
      Aiad ad-tracker boot, and calls complete() directly, which launches UnityPlayerProxyActivity.
      complete() no longer sends the DMM page-view ping. Dex SHA-1 and Adler-32 are recomputed.
+  v1.23.0 only (lib_extras_1230): the title screen's transfer button, transfer codes over HTTP, header menu entries
+     引き継ぎコード and タイトルへ, and with --skip-tutorial-battles the prologue without its two
+     training battles (otherwise their guide bundles come from tools/rebuild_ui.py).
 
 Then it rewrites the zip itself: untouched entries are copied as raw compressed bytes,
 patched ones are recompressed with their original method, stored entries are aligned
@@ -93,11 +96,209 @@ PROFILES = {
     "1.23.0": (0xEA4B6C, DEX_PATCHES_1230),
 }
 LIB_OFF, DEX_PATCHES = PROFILES["1.23.0"]  # set by use_profile()
+PROFILE = "1.23.0"  # set by use_profile()
+
+
+# ---------------------------------------------------------------------------- v1.23.0 extras
+# A small ARM64 encoder for the menu code below (its output was checked against capstone's
+# disassembly when written).
+def _imm(v, bits, what):
+    if not 0 <= v < (1 << bits):
+        raise PatchError(f"arm64: {what} {v:#x} out of range")
+    return v
+
+
+def a_movz_w(rd, imm):  # mov wd, #imm
+    return 0x52800000 | _imm(imm, 16, "movz") << 5 | rd
+
+
+def a_mov_wzr(rd):  # mov wd, wzr
+    return 0x2A1F03E0 | rd
+
+
+def a_mov_x(rd, rm):  # mov xd, xm (31 = xzr)
+    return 0xAA0003E0 | rm << 16 | rd
+
+
+def a_ldr_x(rt, rn, off):  # ldr xt, [xn, #off]
+    return 0xF9400000 | _imm(off // 8, 12, "ldr") << 10 | rn << 5 | rt
+
+
+def a_str_x(rt, rn, off):  # str xt, [xn|sp, #off]
+    return 0xF9000000 | _imm(off // 8, 12, "str") << 10 | rn << 5 | rt
+
+
+def a_str_w(rt, rn, off):  # str wt, [xn|sp, #off]
+    return 0xB9000000 | _imm(off // 4, 12, "str") << 10 | rn << 5 | rt
+
+
+def a_str_x_pre(rt, rn, off):  # str xt, [xn, #off]!
+    return 0xF8000C00 | _imm(off, 8, "str pre") << 12 | rn << 5 | rt
+
+
+def a_branch(pc, target, link):  # b / bl
+    d = (target - pc) >> 2
+    if not -(1 << 25) <= d < (1 << 25):
+        raise PatchError("arm64: branch out of range")
+    return (0x94000000 if link else 0x14000000) | (d & 0x3FFFFFF)
+
+
+def a_adrp(pc, rd, target):
+    d = (target >> 12) - (pc >> 12)
+    return 0x90000000 | (d & 3) << 29 | ((d >> 2) & 0x7FFFF) << 5 | rd
+
+
+# v1.23.0 functions and data used by the menu code (Il2CppDumper names; see notes/protocol.md,
+# "Client patches needed", 8-9).
+CONCAT = 0x18BE130            # System.String.Concat(string, string)
+OBJECT_NEW = 0x92D5B4         # il2cpp_codegen_object_new(Il2CppClass*)
+WRITE_BARRIER = 0x92D47C      # il2cpp_codegen_write_barrier(void**, void*)
+MENUDATA_CTOR = 0x9F1678      # HeaderMenuPopupTask.MenuData..ctor(uiStr, buttonType, icon, lockIcon, transition, id, option, optionParam, se)
+STR_MENU_M_HELP = (0x2A97000, 0xF18)     # GOT slot of the '/menu_m_help' literal (initialized by the .cctor's prologue)
+STR_MENU_M_PROFILE = (0x2AA0000, 0xE20)  # '/menu_m_profile'
+CCTOR_ARRAY_LEN = 0xCC6D9C    # HeaderMenuPopupTask..cctor: mov w1, #0xb (new MenuData[11])
+CCTOR_HOOK = 0xCC74C4         # after entry 10 (help) is stored: ldr x8, [x21]
+CAVE = 0x28F2450              # zero padding between the R-X and RW PT_LOAD segments (file offset = vaddr)
+TITLE_LINKAGE = 0x1E1EFC0     # TitleMainView.initialize: setButtonGameObjectActive(AccountLinkage, false)
+TUTORIAL_BATTLE = 0x1E032C8   # TutorialBattleScene.updateFrame, step TutorialQuestStartInit: bl initTutorialBattle
+TUTORIAL_BATTLE_EXIT = 0x1E032D4  # same function: restore the frame, tail-call changeNextTutorialScene (scene 44)
+TUTORIAL_DONE_EVENT = 0x1D9CEBC   # UITutorialManager.updateFrame: completed reloaded == 10000 -> AppsFlyer tutorial event
+NOT_TAP_ENABLE = 0x1D9D704        # UITutorialManager.setStepChangeNotTapTutorialUIMaskViewEnable(bool)
+APPSFLYER_TUTORIAL = 0x1F5506C    # AppsFlyerUtility.sendTutorialTrackEvent(step, bool)
+TUTORIAL_CREATE_EXISTING = 0x1D9BBD4  # UITutorialManager.createTask: the singleton exists (x8): class-init check, return it
+TUTORIAL_CREATE_RET = 0x1D9BC94       # same function: epilogue, returns x8
+TUTORIAL_INITIALIZE = 0x1D9C834       # UITutorialManager.initialize (reloads OwnerRecordUserData, now = completed)
+IS_DMM_ENV = 0xFB3010                 # PlatformTypeExtensions.isDmmEnvironment(PlatformType)
+TRANSFER_ISSUE_DMM = 0x1DFF82C        # TransferCodeIssueTask.initialize: bl isDmmEnvironment(current platform)
+TRANSFER_VERIFY_DMM = 0x1DFFF2C       # TransferCodeVerifyTask.initialize: same
+
+
+def menu_cave():
+    """Code run at the end of HeaderMenuPopupTask's static constructor: two more MenuData in the
+    (now 13-long) s_MenuDataArray. Registers as at CCTOR_HOOK: x19 the array, x23/x24 the
+    UIMenuHeaderFilePathUtility / MenuData type-info slots, x21 HeaderMenuPopupTask's (kept); x20 and
+    x22 are free. Icon paths are ASSET_DATA_BASE_PATH ('ui/common/header', static +0x8) plus a literal
+    the prologue already initialized; ui/common gets matching container entries (rebuild_ui.py)."""
+    words = []
+
+    def emit(w):
+        words.append(w)
+
+    def pc():
+        return CAVE + 4 * len(words)
+
+    def entry(lit, ui_str, transition, target, option, index):
+        emit(a_adrp(pc(), 22, lit[0]))
+        emit(a_ldr_x(22, 22, lit[1]))
+        emit(a_ldr_x(8, 23, 0))         # ldr x8, [x23]       UIMenuHeaderFilePathUtility class
+        emit(a_ldr_x(1, 22, 0))         # ldr x1, [x22]       the literal
+        emit(a_mov_x(2, 31))            # mov x2, xzr
+        emit(a_ldr_x(8, 8, 0xB8))       # static fields
+        emit(a_ldr_x(0, 8, 0x8))        # ASSET_DATA_BASE_PATH
+        emit(a_branch(pc(), CONCAT, True))
+        emit(a_mov_x(22, 0))            # x22 = icon path
+        emit(a_ldr_x(0, 24, 0))         # MenuData class
+        emit(a_branch(pc(), OBJECT_NEW, True))
+        emit(a_mov_x(20, 0))
+        emit(a_movz_w(8, 0x2AF9))       # click SE, as every entry
+        emit(a_str_x(31, 31, 0x10))     # str xzr, [sp, #0x10]  (method info)
+        emit(a_str_w(8, 31, 8))         # str w8, [sp, #8]      (SE)
+        emit(a_str_x(31, 31, 0))        # str xzr, [sp]         (optionParam)
+        emit(a_movz_w(1, ui_str))
+        emit(a_movz_w(2, 1))            # ButtonType.MButton
+        emit(a_mov_x(3, 22))
+        emit(a_mov_x(4, 31))            # no lock icon
+        emit(a_movz_w(5, transition) if transition else a_mov_wzr(5))
+        emit(a_movz_w(6, target))
+        emit(a_movz_w(7, option) if option else a_mov_wzr(7))
+        emit(a_branch(pc(), MENUDATA_CTOR, True))
+        emit(a_mov_x(0, 19))
+        emit(a_str_x_pre(20, 0, 0x20 + 8 * index))   # array element `index`
+        emit(a_mov_x(1, 20))
+        emit(a_branch(pc(), WRITE_BARRIER, True))
+
+    # 11: transfer code issue (HEADER_MENU_PASSING_CODE 174, TransitionType.Popup, PopupId.PassingCode):
+    #     HeaderMenuPopupTask.updateFrame already opens PassingCodePopupTask for it.
+    entry(STR_MENU_M_HELP, 174, 1, 1, 0, 11)
+    # 12: back to the title (BUTTON_CAPTION_TO_TITLE 47, TransitionType.Scene, SceneId.Title, mode 1 =
+    #     the mode MultipleLoginInterruptScene uses for its own return to the title).
+    entry(STR_MENU_M_PROFILE, 47, 0, 2, 1, 12)
+    emit(a_ldr_x(8, 21, 0))             # the instruction CCTOR_HOOK replaced
+    emit(a_branch(pc(), CCTOR_HOOK + 4, False))
+    return b"".join(struct.pack("<I", w) for w in words)
+
+
+def lib_extras_1230(b: bytearray, skip_battles: bool = False):
+    """v1.23.0 only: the title screen's transfer button, transfer codes over HTTP, two header menu entries, and (only with
+    --skip-tutorial-battles) the tutorial without its two training battles."""
+    def put(off, old, new, what):
+        if bytes(b[off:off + len(old)]) != old:
+            raise PatchError(f"{LIB} @{off:#x} ({what}): expected {old.hex()} got {bytes(b[off:off + len(old)]).hex()}")
+        b[off:off + len(new)] = new
+    w = lambda x: struct.pack("<I", x)  # noqa: E731
+    # TitleMainView.initialize hides AccountLinkageButton (アカウント連携) unconditionally; its click
+    # handler (TitleScene.checkButton -> UITitleConfirmTransferCodeTask) is intact.
+    put(TITLE_LINKAGE, w(a_mov_wzr(2)), w(a_movz_w(2, 1)), "title transfer button shown")
+    # The tutorial battles need bundles the device never cached (ui/tutorial/tutorial_mask_00-02, guide
+    # adventures 1-6); tools/rebuild_ui.py builds stand-ins. Without them (--skip-tutorial-battles), once
+    # the battle step's progress update is done, leave for the tutorial adventure scene at once: its
+    # resume path (completed 200 / 400 -> the next story) plays the following prologue scene.
+    if skip_battles:
+        put(TUTORIAL_BATTLE, w(a_branch(TUTORIAL_BATTLE, 0x1E03448, True)),
+            w(a_branch(TUTORIAL_BATTLE, TUTORIAL_BATTLE_EXIT, False)), "tutorial battles skipped")
+    # The server stores the prologue's last update (600) as 10000, so the step-700 mission guide (never
+    # cached) never starts. But _nextTutorialStep had already switched on the step-change "no tap" mask for
+    # step 700, and only turns it off when the client itself completes the tutorial: home stayed untappable.
+    # Where the manager reloads completed == 10000 from the server it sends an AppsFlyer event (dead
+    # offline); call setStepChangeNotTapTutorialUIMaskViewEnable(this, false) there instead.
+    put(TUTORIAL_DONE_EVENT,
+        w(a_movz_w(0, 10000)) + w(a_movz_w(1, 1)) + w(a_mov_x(2, 31)) + w(a_branch(TUTORIAL_DONE_EVENT + 12, APPSFLYER_TUTORIAL, True)),
+        w(a_mov_x(0, 19)) + w(a_mov_wzr(1)) + w(a_mov_x(2, 31)) + w(a_branch(TUTORIAL_DONE_EVENT + 12, NOT_TAP_ENABLE, True)),
+        "tutorial no-tap mask off when the server completes the tutorial")
+    # The manager is a singleton task that outlives an account: after the title's delete-data (owner reset)
+    # in the same app session, TutorialAdventureScene's createTask returned the old manager, still at
+    # completed 10000, and the new guest went home without the prologue. When the existing manager's
+    # tutorial is over, run initialize() on it again (it reloads the new account's record); mid-tutorial
+    # (scene 44 between the battles) it is returned untouched, as before.
+    # ldrb w9,[x0,#0x133]; tbz w9,#1,ret; ldr w9,[x0,#0xe0]; cbnz w9,ret; bl class_init; ldr x8,[x21];
+    # ldr x8,[x8,#0xb8]; ldr x8,[x8]; b ret
+    want_old = bytes.fromhex("09cc4439e905083609e040b9a90500356946ae97a80240f9085d40f9080140f928000014")
+    pc = TUTORIAL_CREATE_EXISTING
+    new = (w(0xB9400000 | (0x28 // 4) << 10 | 8 << 5 | 9)                     # ldr w9, [x8, #0x28] (completed)
+           + w(a_movz_w(10, 10000)) + w(0x6B0A013F)                            # mov w10, #10000; cmp w9, w10
+           + w(0x54000000 | (((TUTORIAL_CREATE_RET - (pc + 12)) >> 2) & 0x7FFFF) << 5 | 1)  # b.ne ret
+           + w(a_mov_x(19, 8)) + w(a_mov_x(0, 8))                              # x19 = x0 = manager
+           + w(a_branch(pc + 24, TUTORIAL_INITIALIZE, True))                   # bl initialize
+           + w(a_mov_x(8, 19)) + w(a_branch(pc + 32, TUTORIAL_CREATE_RET, False)))  # return it
+    put(TUTORIAL_CREATE_EXISTING, want_old, new, "tutorial manager reloaded for a new account")
+    # Transfer codes on a DMM client: TransferCodeIssueTask and TransferCodeVerifyTask pick their
+    # authentication from isDmmEnvironment(current platform), and DMM (1) sends the request through the
+    # DMM SDK's proxy, which fails offline before anything reaches the server (通信エラー after the title's
+    # confirmation popup). Answer "not DMM" there, as a Google build would: issue then goes as Guest,
+    # verify as None, and verify's success handler switches the device to Guest (not DMM) sign-in.
+    for site, what in ((TRANSFER_ISSUE_DMM, "transfer code issue over HTTP"),
+                       (TRANSFER_VERIFY_DMM, "transfer code verify over HTTP")):
+        put(site, w(a_branch(site, IS_DMM_ENV, True)), w(a_mov_wzr(0)), what)
+    put(CCTOR_ARRAY_LEN, w(a_movz_w(1, 11)), w(a_movz_w(1, 13)), "menu array 11 -> 13")
+    code = menu_cave()
+    put(CAVE, bytes(len(code)), code, "menu code")
+    put(CCTOR_HOOK, w(a_ldr_x(8, 21, 0)), w(a_branch(CCTOR_HOOK, CAVE, False)), "menu hook")
+    # Grow the first PT_LOAD (R-X, file offset = vaddr) over the code; the next segment starts at
+    # file 0x28F2C60 / vaddr 0x28F3C60, so nothing overlaps.
+    phoff, = struct.unpack_from("<Q", b, 0x20)
+    p_type, _, p_off, p_vaddr, _, p_filesz, p_memsz = struct.unpack_from("<IIQQQQQ", b, phoff)
+    end = CAVE + len(code)
+    if (p_type, p_off, p_vaddr, p_filesz, p_memsz) != (1, 0, 0, 0x28F2444, 0x28F2444):
+        raise PatchError(f"{LIB}: first PT_LOAD is not the expected one")
+    nxt_off, = struct.unpack_from("<Q", b, phoff + 56 + 8)
+    if end > nxt_off:
+        raise PatchError("menu code overruns the next segment")
+    struct.pack_into("<QQ", b, phoff + 32, end, end)
 
 
 def use_profile(zf: zipfile.ZipFile, patched: bool = False) -> str:
     """Selects the PROFILES entry whose original (or, if patched, replacement) bytes match."""
-    global LIB_OFF, DEX_PATCHES
+    global LIB_OFF, DEX_PATCHES, PROFILE
     lib, dex = zf.read(LIB), zf.read(DEX)
     for name, (lib_off, patches) in PROFILES.items():
         want = LIB_NEW if patched else LIB_OLD
@@ -105,7 +306,7 @@ def use_profile(zf: zipfile.ZipFile, patched: bool = False) -> str:
             continue
         if all(dex[o:o + len(bytes.fromhex(x))] == bytes.fromhex(x)
                for o, old, new, _ in patches for x in [new if patched else old]):
-            LIB_OFF, DEX_PATCHES = lib_off, patches
+            LIB_OFF, DEX_PATCHES, PROFILE = lib_off, patches, name
             print(f"  client profile: v{name}")
             return name
     raise PatchError("unknown APK build: no PROFILES entry matches its libil2cpp.so / classes.dex")
@@ -121,12 +322,14 @@ class PatchError(Exception):
 
 # ---------------------------------------------------------------------------- patches
 
-def patch_lib(data: bytes) -> bytes:
+def patch_lib(data: bytes, skip_battles: bool = False) -> bytes:
     cur = data[LIB_OFF:LIB_OFF + 4]
     if cur != LIB_OLD:
         raise PatchError(f"{LIB} @{LIB_OFF:#x}: expected {LIB_OLD.hex()} got {cur.hex()}")
     b = bytearray(data)
     b[LIB_OFF:LIB_OFF + 4] = LIB_NEW
+    if PROFILE == "1.23.0":
+        lib_extras_1230(b, skip_battles)
     return bytes(b)
 
 
@@ -448,7 +651,7 @@ def v2_verify(apk: bytes):
 
 # ---------------------------------------------------------------------------- build / verify
 
-PATCHERS = {LIB: lambda d, a: patch_lib(d),
+PATCHERS = {LIB: lambda d, a: patch_lib(d, a.skip_tutorial_battles),
             META: lambda d, a: patch_metadata(d, a.root.encode("ascii")),
             MANIFEST: lambda d, a: patch_manifest(d),
             DEX: lambda d, a: patch_dex(d)}
@@ -542,9 +745,11 @@ def verify(path, orig_path, root=None):
     print(f"  {len(old)} entries match the original (methods, CRCs); stored entries aligned")
     # Patched bytes: only the expected ranges may differ.
     d_lib = diff_ranges(zo.read(LIB), z.read(LIB))
-    if d_lib != [(LIB_OFF, LIB_OFF + 1)] or z.read(LIB)[LIB_OFF:LIB_OFF + 4] != LIB_NEW:
+    form = next((f for f, skip in (("", False), (", tutorial battles skipped", True))
+                 if z.read(LIB) == patch_lib(zo.read(LIB), skip)), None)
+    if form is None:
         raise PatchError(f"{LIB}: unexpected diff {d_lib}")
-    print(f"  {LIB}: only @{LIB_OFF:#x} differs, now {LIB_NEW.hex(' ')}")
+    print(f"  {LIB}: exactly the expected patches ({len(d_lib)} ranges; @{LIB_OFF:#x} now {LIB_NEW.hex(' ')}{form})")
     mo, mn = zo.read(META), z.read(META)
     _, _, str_off, ln = find_literals(mo, META_OLD)[0]
     idx = find_literals(mo, META_OLD)[0][0]
@@ -597,6 +802,9 @@ def main():
     ap.add_argument("--out", default=DEFAULT_OUT, help="patched APK path")
     ap.add_argument("--key-dir", default=DEFAULT_KEYDIR, help="where the throwaway signing key lives")
     ap.add_argument("--verify", metavar="APK", help="only verify an already patched APK")
+    ap.add_argument("--skip-tutorial-battles", action="store_true",
+                    help="v1.23.0: skip the prologue's two training battles (for a build without the "
+                         "stand-in guide bundles from tools/rebuild_ui.py)")
     args = ap.parse_args()
     try:
         if args.verify:

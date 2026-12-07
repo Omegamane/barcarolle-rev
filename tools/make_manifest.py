@@ -3,7 +3,8 @@
     PYTHONPATH=.pydeps python3 tools/make_manifest.py [--out build/assetbundles/DmmAndroid] [--nibble-swap]
 
 The real one was never cached on the device, so it is rebuilt from what we have:
-  - bundle names + Hash128 + direct dependencies: notes/bundle_deps.json (tools/bundle_deps.py)
+  - bundle names + Hash128 + direct dependencies: notes/bundle_deps.json (tools/bundle_deps.py),
+    plus build/rebuilt/bundles.json (tools/rebuild_ui.py: UI bundles the device never cached)
   - container: a small cached bundle used as a template (UnityFS 2021.1.28f1, SerializedFile v22,
     type trees on). Its TextAsset object becomes the AssetBundleManifest (class 290, type tree from
     UnityPy's TPK for 2021.1.28f1, path id 2); its AssetBundle object (path id 1) gets
@@ -60,12 +61,18 @@ def build_manifest_tree(deps: dict, nibble_swap: bool):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--deps", default=os.path.join(REPO, "notes", "bundle_deps.json"))
+    ap.add_argument("--rebuilt", default=os.path.join(REPO, "build", "rebuilt", "bundles.json"),
+                    help="rebuilt bundles (tools/rebuild_ui.py), merged over --deps if the file exists")
     ap.add_argument("--out", default=os.path.join(REPO, "build", "assetbundles", "DmmAndroid"))
     ap.add_argument("--name", default="DmmAndroid")
     ap.add_argument("--nibble-swap", action="store_true")
     a = ap.parse_args()
 
     deps = json.load(open(a.deps))
+    if os.path.exists(a.rebuilt):
+        extra = json.load(open(a.rebuilt))
+        deps.update(extra)
+        print(f"{len(extra)} rebuilt bundles from {a.rebuilt}")
     tree, names = build_manifest_tree(deps, a.nibble_swap)
 
     tpath = os.path.join(REPO, "raw", "UnityCache", "Shared", TEMPLATE[0], TEMPLATE[1], "__data")

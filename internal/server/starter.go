@@ -10,7 +10,11 @@ import (
 )
 
 // TutorialStep.Completed.
-const tutorialCompleted = 10000
+const (
+	tutorialInitial   = 0     // TutorialStep.Initial
+	tutorialAdv4      = 600   // TutorialStep.TutorialAdv4: sent after the last prologue scene (adventure 94)
+	tutorialCompleted = 10000 // TutorialStep.Completed
+)
 
 // RewardKind values used by InitialReward.
 const (
@@ -30,7 +34,9 @@ const (
 
 // seedStarter fills a new guest from the master data: the InitialSupplies reward group (units,
 // game money, AP potions) and background, level 1 with full AP, 10 parties per PartyCategory with
-// the starter units, and the tutorial marked complete (OwnerRecordUserData.tutorialStep = 10000).
+// the starter units, and the tutorial at its start (OwnerRecordUserData.tutorialStep 0: the client
+// plays the prologue, adventures 91-94, and reports 10000 at the end; see TutorialProgressUpdate),
+// or already done with Config.SkipTutorial.
 func (s *Server) seedStarter(u *store.User, now int64) {
 	oid := u.OwnerUniqueID
 	nowF := float64(now)
@@ -143,8 +149,12 @@ func (s *Server) seedStarter(u *store.User, now int64) {
 		"birthday": 0, "selectedMyPageBackgroundUniqueId": bgUID, "havingUnitCount": len(unitUIDs),
 		"selectedAliasId": 0,
 	})
+	step, doneAt := tutorialInitial, 0.0
+	if s.cfg.SkipTutorial {
+		step, doneAt = tutorialCompleted, nowF
+	}
 	u.Add("OwnerRecordUserData", store.Record{
-		"ownerUniqueId": oid, "tutorialStep": tutorialCompleted, "tutorialCompletedTime": nowF,
+		"ownerUniqueId": oid, "tutorialStep": step, "tutorialCompletedTime": doneAt,
 		"totalLoginDays": 1, "continuousLoginDays": 1, "bestContinuousLoginDays": 1,
 		"userNameChangeCount": 1, "ownerStatus": 0,
 	})

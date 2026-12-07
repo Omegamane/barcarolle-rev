@@ -128,6 +128,7 @@ func init() {
 	handlers["RaidQuestReliefRequestLotteryDraw"] = handleRaidQuestReliefRequestLotteryDraw
 	handlers["RaidQuestReliefRecordUpdate"] = handleRaidQuestReliefRecordUpdate
 	handlers["RaidQuestBossRecordClean"] = handleRaidQuestBossRecordClean
+	handlers["TargetRaidQuestBossInfoFetch"] = handleTargetRaidQuestBossInfoFetch
 }
 
 // ---- master data helpers
@@ -606,8 +607,8 @@ func handleRaidQuestStart(s *Server, c *call) (any, int) {
 			"raidQuestBossUniqueId": uid, "raidQuestKind": kind, "dropResultJson": "{}",
 			"sessionStartTime": float64(now.Unix()), raidSessionFree: free,
 		})
-		c.note = fmt.Sprintf("raid boss %d (%d difficulty %d, HP %d) wave %d, free %v (today %d)", uid, bossID, diff,
-			num(b["remainingHp"]), waveID, free, num(rec["dailyChallengeCount"]))
+		c.note = fmt.Sprintf("raid boss %d (%d difficulty %d, HP %d) wave %d, free %v (fights today, all difficulties: %d)",
+			uid, bossID, diff, num(b["remainingHp"]), waveID, free, raidDailyChallenges(u, bossID))
 		return ErrNone
 	})
 }
@@ -795,11 +796,12 @@ func handleRaidQuestReliefRequest(s *Server, c *call) (any, int) {
 	})
 }
 
-// RaidQuestReliefRequestLotteryDraw: the other local players' open relief requests.
+// RaidQuestReliefRequestLotteryDraw: the other local players' open relief requests. Sent without
+// a session (fetchPolicy 1, auth false), so "other" means other than the latest signed-in player.
 func handleRaidQuestReliefRequestLotteryDraw(s *Server, c *call) (any, int) {
-	u, code := c.reqUser()
+	u := c.user
 	if u == nil {
-		return nil, code
+		u = s.lastUser.Load()
 	}
 	limit, _ := c.int("lotteryUnitCount")
 	now := s.cfg.Now().Unix()
@@ -821,6 +823,27 @@ func handleRaidQuestReliefRequestLotteryDraw(s *Server, c *call) (any, int) {
 	})
 	c.note = fmt.Sprintf("%d relief requests", len(datas))
 	return msgpack.Map{{Key: "header", Value: s.schemas.Header(raidReliefClass)}, {Key: "datas", Value: datas}}, ErrNone
+}
+
+// TargetRaidQuestBossInfoFetch {raidQuestKind, raidQuestBossUniqueIds}: those bosses, whoever summoned
+// them (auth false, no session: a public read by id). The boss list popup and the battle result read
+// HP left and damage from here.
+func handleTargetRaidQuestBossInfoFetch(s *Server, c *call) (any, int) {
+	ids := c.ints("raidQuestBossUniqueIds")
+	now := s.cfg.Now().Unix()
+	users := s.store.Users()
+	datas := []any{}
+	s.update(c, func() int {
+		for _, id := range ids {
+			if _, b := raidFindBoss(users, id); b != nil {
+				raidRollBoss(b, now)
+				datas = append(datas, s.schemas.Row(raidBossClass, b))
+			}
+		}
+		return ErrNone
+	})
+	c.note = fmt.Sprintf("%d of %d bosses", len(datas), len(ids))
+	return msgpack.Map{{Key: "header", Value: s.schemas.Header(raidBossClass)}, {Key: "datas", Value: datas}}, ErrNone
 }
 
 func handleRaidQuestReliefRecordUpdate(s *Server, c *call) (any, int) {

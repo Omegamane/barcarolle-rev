@@ -803,6 +803,154 @@ world ranking = the local players' best times. `clearedGroupBinary` is base64 te
 - Name prefixes `r18/` / `r18not/` are stripped from asset data paths (`AssetBundlePlatformUtility`); still to check
   whether server paths use them.
 
+## Rebuilt UI bundles (Phase 7, `tools/rebuild_ui.py`)
+
+Nine UI bundles (ten with the recipe-sale confirm popup, twelve with the two account-transfer bundles, thirteen with the help screen) were never downloaded on the source device (their `UnityCache/Shared/<name>/` folders exist but are empty),
+so the screens that need them bounced to home or showed empty popups. The client finds a screen's children **by name**
+(`s_GameObjectNameArray` etc. in each View's `.cctor`); tab groups, list cells and buttons are separate cached parts loaded
+at run time. So a rebuilt prefab only needs the right names, layout components and a sensible layout.
+
+- `tools/rebuild_ui.py` opens a cached bundle with UnityPy, keeps one prefab (renamed, moved, children removed or cloned,
+  components swapped), drops whatever the new prefab doesn't reach (objects, types, script entries), renames the serialized
+  file to `CAB-md5(bundle name)` (the template may be loaded at the same time) and writes
+  `build/rebuilt/<name>/<md5 of file>/__data` plus `build/rebuilt/bundles.json`. Container path:
+  `assets/app/assetbundledatas/<asset path lower-cased>.prefab` (e.g. `ui/item/top/itemmainview.prefab` for the client's
+  `ui/item/top/ItemMainView`). Dependencies = the template's (`global`, `ui/common`).
+- `tools/make_manifest.py` merges bundles.json into the manifest; the server (`-rebuilt build/rebuilt`) serves those
+  bundles from there (log note "(rebuilt)"). After a rebuild: rerun make_manifest.py, restart the server, restart the app.
+- **No cached bundle contains an input field.** `Clone.add_input_field` adds a MonoScript `GameFrame.UIInputField`
+  (Assembly-CSharp.dll; `: UnityEngine.UI.InputField`) and a MonoBehaviour type whose type tree is UIButton's header and
+  Selectable fields plus InputField's serialized fields (dump.cs). Bundles carry type trees, so Unity reads the fields by
+  name; fields left out (m_AsteriskChar, the three events) keep their C# defaults. `m_PropertiesHash` = the type's
+  `old_type_hash` (true of every cached MonoScript); `script_id` is made up (it isn't a plain hash of the names).
+- The input popups set no limit in code (`UIViewInputFieldUtility.setCharacterLimit` is never called by them), so the
+  prefab's `m_CharacterLimit` is the only limit: 10 for user and party names (guess), 70 for the comment
+  (ProfileMainView COMMENT_ONE_ROW_MAX_NUM 14 × COMMENT_ROW_COUNT_NUM 5).
+
+| Bundle | View (names looked up) | Template | Seen on the emulator |
+|---|---|---|---|
+| `ui/item/top` | ItemMainView (ItemScrollView, ItemTabNode, ContentViewNode) | present screen, list widened, grid 110×134 ×8 | 2026-12-07: both tabs (アイテム, ユニットコア) list the cards |
+| `ui/partyedit/name_edit` | PartyNameEditPopupContentView (PartyNameInputField) | present receive-all popup + UIInputField | 2026-12-07: PartyNameChange {partyUniqueId, name} |
+| `ui/profile/user_name_edit` | UserNameEditPopupContentView (UserNameInputField) | same | 2026-12-07: UserNameChange {userName} |
+| `ui/profile/comment_edit` | ProfileCommentEditPopupContentView (CommentInputField, multi-line) | same | 2026-12-07: UserCommentChange {comment} |
+| `ui/profile/usertitle_select` | ProfileUserTitleSelectMainView + ProfileUserTitleSelectPlateView (2 columns) | present screen | 2026-12-07: titles listed, AliasChange, title shown on the profile |
+| `ui/partyedit/auto_edit` | AutoPartyEditPopupView (ManaButtonGroup ×6, StatusButtonGroup ×4, ToggleGroups) | ui/sort UIUnitSortPopupView | 2026-12-07: party filled by element + status, PartyOrganize |
+| `ui/tanzo/recipe_sale` | TanzoRecipeSaleMainView + TanzoRecipeInfoPlateListSaleView (Rare1..5NumText, GameMoneyNumText) | ui/equip/sale, recipe grid 235×160 ×4 | 2026-12-07: selection counts and gold, ForgingRecipeSell ×2 |
+| `ui/tanzo/popup/recipe_sale_confirm_popup` | TanzoRecipeSaleConfirmPopupContentView (PrevNumText, NextNumText, MessageText), a 10th never-cached bundle | ui/equip/sale | 2026-12-07: shown before each sale |
+| `ui/quest/event/ranking/popup/reward_list` | QuestRankingEventRewardListPopupMainView (two UIToggle tabs, SelfRankingOrderGroup/SelfScoreGroup) + PlateView + ItemView, none cached | ui/equip/sale; plate copies the cached cooking level-reward plate | 2026-12-07: tabs, own placing/score, brackets with reward cards (second build: card-sized node, close button; third: ToggleGroup) |
+| `ui/shop/ex_shop` | ShopExShopMainView (+ StoneRecoveryButtonViewNode) | ui/shop/limited_exchanges | not reachable (no entry point in v1.23.0) |
+| `ui/passing_code` | PassingCodePasswordPopupContentView (PasswordInputField, PasswordConfirmInputField) + PassingCodeIssuePopupContentView (CodeInputField, CopyButton) | global: PopupBaseMessageView, PopupBaseButtonView | not reachable (no header menu entry in v1.23.0; codes come from the admin page) |
+| `ui/title/transfer` | TitleInputTransferCodePopupContentView (a whole window: CloseButton, ButtonNode, TransferCodeInputField, PasswordInputField) + TitleConfirmTransferAccountPopupContentView (UserNameText, UserTitleNameText, LevelText, UnitPossessionText, UIUserIconViewNode) | global: PopupBaseView, PopupBaseMessageView | not yet |
+| `ui/help` | HelpListMainView (TitleText, ContentViewNode, WebViewNode) + HelpListPlateView (PlateButton, TitleText, HelpListSubPlateViewNode) + HelpListSubPlateView (SubPlateButton, TitleText) + sprites `help_list_button_01`/`02` | ui/information (plate list); sprites copied from ui/common | not yet |
+
+The two transfer bundles are built from `global.assetbundle`, which holds its own art: `Clone.externalize` points the prefabs'
+sprite, font and material references back at global (a new external + dependency), so no texture is copied. Their fixed
+texts (title, labels, hints) are written by the recipe; inputs accept letters and digits, passwords are masked (20 max,
+TransferConst), the code field 12. `Clone.clone_root` makes a second prefab root from one template root.
+
+Help screen (`ui/help`, menu → ヘルプ, HelpListScene 0xCC96A0): one plate per Help row with parentHelpId 0 (16 categories),
+one sub plate per child row (49 topics), `getCurrentShowDatasInGroup` (open time window). A plate tap toggles
+HelpListSubPlateViewNode and swaps PlateButton's sprite between `ui/help/help_list_button_01` (closed) and `_02` (open)
+(`UIHelpFilePathUtility.makeSelectPlateImageAssetDataPath`); nothing sets the node at start, so the prefab starts it hidden.
+A topic tap sets TitleText to the row's title and loads `bodyUrl` into a native WebView sized from WebViewNode.
+- The client keeps no "current topic" state (HelpListSubPlateView has only setTitle and the click). The open topic's row
+  is highlighted by its UIButton's Selected colour (gold 1.0/0.8/0.42 instead of the template's 0.96 grey): Unity
+  selects a Selectable on press and keeps it until a press elsewhere, so a scroll that starts on another row moves it.
+- Bundle sprites are container entries `…/<name>.png` → Sprite (cached ones list the Texture2D under the same key too;
+  `AssetDataManager.entryAssetData` goes by extension). `Clone.import_object` copies the two ui/common Sprite objects
+  (list_button_base, list_button_base_push) into the file with their texture left in ui/common (FileID 1), so no texture
+  is copied. Plates grow with their topic list: VerticalLayoutGroups down the tree and a ContentSizeFitter on the list
+  content (`Clone.add_builtin`, a synthesized UnityEngine.UI type like the ToggleGroup).
+- Pages: the bodies were pages on the official site (`https://www.grisaia-barcarolle.jp/html/help/…`), gone. `master.HelpPages`
+  (server flag `-public-url`, default `http://10.0.2.2:8080`, the address the device reaches the server at) rewrites
+  bodyUrl to `<public-url>/help/<same path>`; versionCode also moves with the URL. The server's `/help/` route
+  (`internal/server/help.go`) serves a file from `-help-dir` (default `help/`, none written yet) or a placeholder with
+  the topic's title and category saying the original page is no longer available (`TestHelpPages`).
+
+Reward list: `QuestRankingEventRewardListPlateView.addUIRewardCardView` parents each card under the item's CardViewNode but
+then rescales it to the **plate's** CardViewNode sizeDelta, so that node must be card-sized (a 0-wide node hid every card).
+達成済み (FinishFilter) is the client's call: score ≥ needScore, and on the ranking tab its own order comparison (with
+placing 1 every bracket shows it). Sprite references are per file: in the ui/equip/sale template FileID 1 = global
+(close button 4492642284071778589), 2 = ui/common.
+Tabs: the popup opens with setOn(ranking, true), setOn(score, false), and a UIToggle redraws only on a change (probably because its own
+Start replaces Toggle's), so with both tabs off in the prefab both looked selected. Fix: `Clone.add_toggle_group` (a
+synthesized UnityEngine.UI.ToggleGroup, like cached tab pairs such as ui/shop/stone_buy) with the score tab on in the
+prefab, so the group switches it off. Reward kind 17 is Alias (title): the 1st-place bracket shows title 353.
+
+The item screen also showed three cards whose art was never cached: `ui/card/item/itm_cad_0041`, `itm_cad_0042`,
+`ui/card/unit_core/cor_uni_cad_0067` (404s).
+
+## Admin tools (Phase 7, `internal/server/admin.go`)
+
+A second listener (`-admin`, default `127.0.0.1:8081`, loopback only) serves `/admin/` (the embedded `admin.html`) and a
+JSON API; the game port never serves it. Requests must name a loopback Host (no DNS rebinding) and POSTs must be
+`application/json` (a foreign page can't send that without a CORS preflight, which is never answered).
+
+- Players: list (name, rank, stones, gold, units); grant any reward kind through `Server.grant` (the catalog comes from
+  the master tables, gacha points named after their banner); the old `-dev-grant` pack; unlock `story` (every
+  MainQuestEpisode cleared, no first-clear rewards), `memories` (every raid story's clearCount 1, what
+  MemoriesEventScenarioOpen does), `units` (one of each), `profile` (every Alias, EventUserIcon, MyPageBackground);
+  reset (records wiped and `seedStarter` run again, same credentials, so the device stays signed in); delete
+  (`store.Delete`; that device's requests are sealed with the deleted cipherToken, so it can't sign in until its
+  app data is cleared, which makes a new guest).
+- **Open any event on demand:** `master.Calendar{Shift, Revision, Label}` (saved in `state/calendar.json`). Rotate runs at
+  `now - Shift` and adds Shift to every moved time, so the whole 50-week timeline moves by whole weeks and the chosen
+  event's window [openStart, openEnd) contains now (`master.ShiftFor`; for windows shorter than a week that already
+  ended this week, the next start). Its box gacha, shop, currency reset, login bonus and banners keep their places
+  around it. versionCode = base + (rotationRevision + Revision)·10⁶ + Σcycles, and Revision only goes up, so the client
+  downloads the moved tables at its next MasterDataVersionCheck. Per-instance state (ranking progress, box gacha, raid
+  boss records, login bonus) keys on the shifted start, so an opened event starts fresh. Event names: raids by their box
+  gacha currency (no name in the data), ranking events by their 1st-place title (Alias 「…vol.N 第1位」).
+- **Export / import** (save or restore): `GET /admin/api/export?owner=N` downloads one account's records and id counters as
+  JSON (format "barcarolle-rev account", version 1; no cipherToken, signature or session). `POST /admin/api/import
+  {owner, data}` replaces that account's records with the file's and keeps its login, owner id and display id
+  (userSearchId): every `ownerUniqueId`/`…OwnerUniqueId` field holding the exported owner id is rewritten, the transfer
+  record is dropped. So a backup goes back onto whatever account a device is signed in as (then restart the app).
+- The players list notes accounts deleted in the game (owner reset) and transfer codes issued, in progress or used.
+- Tests: `TestAdmin` (guard, grant, unlock, calendar open/back, export/import, reset, delete), `master.TestCalendarShift`.
+
+## Account transfer, owner reset, birthday (Phase 7, `internal/server/transfer.go`)
+
+| Endpoint | Sealed with | Request → reply | Server |
+|---|---|---|---|
+| TransferCodeIssue | owner's token (sendApiRequest with an authentication type, not WithAuthentication; endpoints.json says auth false) | `{password}` → `{}` | new 12-character code (A–Z, 2–9 without 0/O/1/I) replacing any earlier one; TransferUserData state Waiting (1), passwordHashBinary = sha256 of code + password (hex) |
+| TransferInfoFetch | owner | → `{data: TransferUserData}` | generic reply (stored record or state 0) |
+| TransferOwnerFetch | built-in | `{transferCode, password}` → `{originOwnerUniqueId, originPlatformType, originDmmOwnerId, dmmAccountLinkCount}` | 19100 for an unknown code, wrong password or used code; 19102 if that account was reset |
+| TransferCodeVerify | built-in (or the device's old owner) | `{transferCode, password, oldOwnerUniqueId?}` → `{data: OwnerAuthenticationUserData}` (as OwnerStartup) | **new cipherToken, signature and session** for the account (the old device is signed out: its next request gets 19001), state Verifying (2); a retry returns the same credentials |
+| TransferCodeConsume | the new token | `{transferCode}` → `{}` | state Completed (3); 19101 if it isn't the caller's code |
+| OwnerResetPrepare | owner | `{encodedToken}` → `{}` | token stored on the account (opaque; 49700 if another account holds it) |
+| OwnerResetVerify | built-in | `{encodedToken}` → `{data: OwnerAuthenticationUserData}` | a new starter guest (the same one on a retry); 49710 for an unknown token |
+| OwnerResetDone | built-in | `{encodedToken}` → `{}` | old account kept with `resetAt` (admin page shows and can delete it) |
+| BirthdayRegister | owner | `{birthday}` (App.Birthday rawValue) → `{}` | OwnerUserData.birthday once; 27000 on a second try |
+
+Client flows (v1.23.0):
+- **Issue** (old device): **unreachable in stock v1.23.0**: HeaderMenuPopupTask.s_MenuDataArray (.cctor 0xCC6C7C) lists 11 menus
+  (home, quest, unit, equipment, expedition, gacha, cooking, shop, item, profile, help) and no PopupId.PassingCode entry
+  (UI string 174 HEADER_MENU_PASSING_CODE is unused), so nothing opens PassingCodePopupTask. Client patch 8 ("Client patches
+  needed") adds the entry (2026-12-07). The admin page also issues codes (`POST /admin/api/transfercode {owner, password}`, same rules). The popup, had it been reachable: (bundle `ui/passing_code`): password twice
+  (TransferPasswordCheckUtility: 4–20 characters, `[^0-9A-Za-z]` refused; the server checks the same), TransferCodeIssue,
+  then TransferInfoFetch; `judgeCodeIssued` (0x1DFFB98) only checks that transferCode changed, and the popup shows it with
+  a copy button.
+- **Use** (new device): the title screen's transfer button アカウント連携 (TitleMainView ButtonKind AccountLinkage, hidden by
+  stock v1.23.0 and shown again by client patch 7; TitleScene.checkButton 0x1E21A68) → UITitleConfirmTransferCodeTask (bundle `ui/title/transfer`): steps
+  TransferOwnerFetch → ConfirmTransferAccountPopup → TransferCodeVerify → TransferCodeConsume → GuestAccountSave →
+  UserDataDownload. After TransferOwnerFetch, `UserInfoRefreshTask.createTaskWithOwner([origin])` sends
+  OtherOwnerInfoFetch (cooking.go), and `judgeFetchResult` (0x1E00B4C) needs that owner's OwnerUserData: 19100 → "input
+  wrong", other codes → unknown. A DMM origin platform on a DMM client sets the "DMM transfer prohibited" flag, a non-DMM
+  origin with dmmAccountLinkCount ≥ 1 another refusal, so the server reports GoogleAndroid (4) and 0.
+  **Verify never reached the server on the stock DMM client** (emulator, 2026-12-07: TransferOwnerFetch, confirmation
+  popup, データ引き継ぎ, then 通信エラー with no request logged). `TransferCodeVerifyTask.initialize` (0x1DFFE4C) sets
+  m_DmmEnvironment and m_AuthenticationType from `isDmmEnvironment(current platform)` (DMM 1, otherwise None 0), and a DMM
+  authentication sends the request through the DMM SDK's proxy, which fails offline. `TransferCodeIssueTask.initialize`
+  (0x1DFF760) does the same (DMM 1, otherwise Guest 2). Verify's success handler then sets the device's sign-in type to
+  DMM or Guest from m_DmmEnvironment. Client patch 10 answers "not DMM" at both calls.
+- **Owner reset**: the title screen's delete-data button (TitleMainView DeleteData → UITitleConfirmDeleteAccountTask → OwnerResetTask): OwnerResetTokenUtility.makeToken
+  (a GUID written with BinaryWriter) and encodeToken (standard Base64) give encodedToken; Prepare (retried with a new
+  token on 49700), Verify (the session is saved first, so InitialSetupScene can resume with Verify), GuestAccountSave
+  (the device switches to the new guest), Done.
+- **Birthday** is asked only in ShopPaymentFlowTask (real-money purchases), which stays unreachable.
+- Test: `TestTransferAndOwnerReset`.
+
 ## Client patches needed
 
 The server targets **APK v1.23.0** (versionCode 1230000) since 2026-12-06; v1.0.5 still patches. `tools/patch_client.py`
@@ -841,6 +989,100 @@ keeps one offset profile per build (`PROFILES`) and picks the one whose original
    `PORTAL_APP_ENDPOINTS`, `SOCIAL_API_ENDPOINTS` unset). The C# `catch` calls `NativePlugin.reboot`: an AlarmManager
    relaunch plus `System.exit(0)`, seen as a white screen, then the app closes (and restarts). Nothing is logged.
    `classes.dex` patch: each getter becomes `const-string v0, "{}"; return-object v0` (`DEX_PATCHES` in `tools/patch_client.py`).
+
+v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet seen on the emulator):
+
+7. **Title screen transfer button** (アカウント連携). `TitleMainView.initialize` ends with
+   `setButtonGameObjectActive(AccountLinkage, false)` (`mov w2, wzr` at `0x1E1EFC0` → `mov w2, #1`); `TitleScene.createView`
+   likewise hides InquiryButton (left as is). The click path (`TitleScene.checkButton` 0x1E21A68 →
+   `UITitleConfirmTransferCodeTask`) is intact, so the button opens the code entry.
+8. **Two header menu entries.** `HeaderMenuPopupTask..cctor` (0xCC6C7C) builds `s_MenuDataArray`, one button per entry
+   (`createView` → `UIHeaderMenuPopupView.addButtonView`). `MenuData(uiStr, buttonType, icon, lockIcon, transitionType,
+   id, option, optionParam, se)`: `option` is the SceneTransitionMode for `requestSceneChange` (OnClickMenuButton 0xCC6808),
+   `id` a SceneId or a PopupId. The array grows from 11 to 13 (`mov w1, #0xb` at `0xCC6D9C`), and the store of entry 10
+   (help) is followed by a branch (`0xCC74C4`) to new code in the zero padding between the two PT_LOAD segments (file
+   offset = vaddr `0x28F2450`, 232 bytes; the first PT_LOAD's p_filesz/p_memsz grow to `0x28F2538`; the RW segment starts at
+   file `0x28F2C60`, vaddr `0x28F3C60`). It adds:
+   - 引き継ぎコード (UI string 174 `HEADER_MENU_PASSING_CODE`, Popup, `PopupId.PassingCode`): `updateFrame` already opens
+     `PassingCodePopupTask` (bundle `ui/passing_code`, rebuilt) for it, so codes can be issued in the game again;
+   - タイトルへ (UI string 47 `BUTTON_CAPTION_TO_TITLE`, Scene `SceneId.Title` with mode 1, the mode
+     `MultipleLoginInterruptScene` uses for its own return to the title).
+   The metadata has no literal for a new icon name, so the code builds the icon paths from literals the prologue already
+   initialized on the other base path: `ASSET_DATA_BASE_PATH` (`ui/common/header`, static +0x8) + `/menu_m_help` and
+   `/menu_m_profile`, instead of `MENU_ASSET_DATA_BASE_PATH` (`ui/common/header/menu`, +0x40). `ui/common` is served
+   patched (`rebuild_ui.py` recipe `common_menu_icons`, same CAB and `.resS`) with those two keys: the cached but unused
+   `menu_m_code` (phone with arrows), and a new `menu_m_title` texture (RGBA32 234x56, inline) drawn from `menu_m_help`.
+9. **Prologue, training battles optional** (`--skip-tutorial-battles`; default since 2026-12-07: battles with stand-in guides, below). The tutorial (`TutorialStep` 0 → 100 adv 91 → 200 battle 1 → 300 adv 92 →
+   400 battle 2 → 500 adv 93 → 600 adv 94 → 700, sent as 10000) needs bundles the device never cached: guide adventures
+   1–8 (`UITutorialManager..cctor` ProgressData: Adv 1–8, TriWait masks 0–4) and `ui/tutorial/tutorial_mask_00`–`04`.
+   Only the prologue scripts 91–94 are cached. `TutorialBattleScene.updateFrame`, step TutorialQuestStartInit, waits for the
+   pending progress update and then calls `initTutorialBattle`; the patch (`0x1E032C8`: `bl 0x1E03448` → `b 0x1E032D4`)
+   jumps to the same function's tail call of `changeNextTutorialScene` (scene 44, TutorialAdventure) instead.
+   `TutorialAdventureScene.transitionCompletedTutorialStep` (0x1E029E4) then takes its resume path for the completed
+   step the manager reloaded from the refetched OwnerRecordUserData (`setOwnerRecordUserData` after each update):
+   200 → adv 92, 400 → adv 93. Seen on the emulator 2026-12-07 (guest 100004): 91, 92, 93, 94 played, updates 100, 200,
+   300, 400, 500, 600 (each sent after the scene's ScenarioRead), then DailyCheck → home. There the client ran the
+   tutorial's last part, step 700 (MyPageScene.updateFrame: `isTutorial()` = completed < 10000 →
+   `setProcTutorialStepIsTutorialStep(700)`), which asked for `eventdata0000007`, `adv_str_0000007` and
+   `ui/tutorial/tutorial_mask_03` (404) and waited for them; 10000 is only sent at that guide's end. Server side: new guests
+   start at `tutorialStep` 0 (`-skip-tutorial` restores the old start at 10000); **600 is stored as 10000** (with
+   `tutorialCompletedTime`): the 600 update returns before the scene change, the manager reloads completed = 10000 from the
+   refetched record, and MyPage skips the guide (`TestPrologueTutorial`). The prologue also
+   stays in Memories (思い出 → main story: `MemoriesTopScene.makeMainStoryNameDispList` lists chapter 0 =
+   `UITutorialUtility.getTutorialAdventureIds` for any account).
+
+   **Training battles with stand-in guides (2026-12-07, the default; the skip above is `--skip-tutorial-battles`).**
+   `tools/rebuild_ui.py` builds what the two battles load: guide adventures 1–6 (`adventure/eventdata/eventdata000000N`
+   + `adv_str_data/adv_str_000000N`, TextAssets cloned from prologue 92's bundles) and masks
+   `ui/tutorial/tutorial_mask_00`–`02` (a 1136x640 sprite cloned from `ui/memories/background/record_background_default`).
+   Steps 7/8 and masks 3/4 (the step-700 mission guide) stay unbuilt: 600 is still stored as 10000.
+   - Step table (`UITutorialManager..cctor`, ProgressData(type Adv 0 / TriWait 1, adventureId, maskIndex, waitTime,
+     isNextProcNow, isNextStepChangeNotTapViewEnable); now-step = base + sub index; names from `TutorialStep`):
+     200 adv 1 · 201 mask 0 (enemy group 1 appears) · 202 adv 2 · 203 mask 0 (group 1 defeated) · 204 mask 0 (group 2) ·
+     205 mask 1 (TriggerSkillButton) · 206 mask 0 (clear) · 207 adv 3 · 208 mask 0 (end); 400 mask 0 (boss appears) ·
+     401 adv 4 · 402 mask 0 (boss special attack ends) · 403 adv 5 · 404 mask 2 (TriggerBurstButton) · 405 mask 0 · 406 adv 6 ·
+     407 mask 0; 700 adv 7, mask 3, mask 4, adv 8, mask 0.
+   - The battle side is obfuscated class `ńq6QHh1gT` (`processBattleTutorial1Situation` 0xE9B764, `…2Situation`
+     0xE9C370; situation byte +0x1E, pause flags +0x24): it prohibits every special skill and the commander burst,
+     pauses and calls `setTutorialTriggerIsTutorialStep(step)` when a condition is met (enemies arrived, all defeated, a
+     skill used, win effect...), and resumes once the manager's now-step passes it. At 205 it allows only unit 37's special
+     skill (a new guest's party 1 is units 37, 48: 天音 in slot 1); at 404 it fills the commander EX gauge and allows the burst.
+   - A guide adventure runs as `AdventureTask.createTask(id, priority, false, false)` over a `PopupBackgroundView`; it
+     always loads the adv_str too (`startCommonResourceFileLoading`). The stand-ins: 一姫 (character 48, face 1, position 2,
+     as in 92) explains the simulation, auto attacks and HP, skills and their wait, the boss, the burst (Japanese, new text).
+   - Masks: `TutorialUIMaskView` (prefab `ui/common/tutorial/tutorialuimaskview`, cached) sets one sprite on MaskImage
+     (1136x640, centred) from bundle and data path `ui/tutorial/tutorial_mask_{0:D2}`; a missing one is retried forever
+     (`setLoadRetry(true, -1, 3 s)`). MaskImage has `UIImageAlphaCanvasRaycastFilter`: `Texture2D.GetPixel` alpha > 0 blocks
+     the tap (outside the sprite blocks too), so the texture is RGBA32 and readable. Mask 0: alpha 1/255 everywhere
+     (invisible, blocks every tap while the battle plays itself). Mask 1: dimmed, a hole over unit card slot 1
+     (BattleUIMainView: cards from (86,444), 138x174, 9 apart) and 「天音のカードをタップしてスキルを発動しよう！」. Mask 2:
+     holes over the burst buttons (BurstAll (1013,341), BurstOne (954,430), BurstHeal (1015,515), 140x140) and
+     「右下のボタンをタップしてバーストを発動しよう！」. Captions use the cache's own FOT-UDKakugo (global.assetbundle).
+     On screens wider than 16:9 the strips beside the 1136-wide mask are not covered (unchecked).
+   - `tools/evsc.py` gained `encode()` (every string its own NUL-terminated, 4-byte-padded copy; all 523 cached scripts
+     round-trip byte-exact). STRL1.00's second u32 per entry is the text's byte offset (20 for one entry).
+   - Seen on the emulator 2026-12-07 (guest 100005): both battles played; guides 1–6 and masks 01, 02 fetched, **mask 00
+     never requested** (index 0 = no mask; its bundle is harmless). Ar-Dra T's boss cut-in bundle
+     (`battle/cutin/boss/5001`) was never cached (404; only the caption showed). Stand-in since 2026-12-07:
+     `rebuild_ui.py boss_cutin_5001`, Ar-Dra XF's cut-in (5002, same model) with magenta/red turned to Ar-Dra T's green.
+   - **Then home was untappable** (the end-of-service notice could not be closed). `_nextTutorialStep`, moving to step 700
+     after the 600 update, creates and enables the step-change "no tap" mask (`m_StepChangeNotTapTutorialUIMaskView`,
+     invisible, blocks everything) and only disables it when the client itself completes (completed == 10000 there).
+     With 600 stored as 10000 the manager reloads 10000 in `updateFrame` (after `setOwnerRecordUserData`) and only sends
+     an AppsFlyer event. Client patch (v1.23.0, `TUTORIAL_DONE_EVENT` 0x1D9CEBC): that call becomes
+     `setStepChangeNotTapTutorialUIMaskViewEnable(this, false)` (0x1D9D704). An app restart also clears it (the mask is
+     only created in `_nextTutorialStep`). The same happened before with the battle skip, unnoticed because step 700 then
+     ran and stuck first.
+   - **New guest after the title's delete-data, same app session: no prologue** (guest 100007, 2026-12-07; the server sent
+     tutorialStep 0). `UITutorialManager` is a singleton task (only `TutorialAdventureScene.initialize` creates it) that
+     outlives the account; `createTask` returned the old one, still at completed 10000, so scene 44 went straight on to
+     DailyCheck. Earlier resets worked only because the app had just been restarted (no manager yet). Client patch
+     (`TUTORIAL_CREATE_EXISTING` 0x1D9BBD4): when the existing manager's completed step is 10000, `createTask` runs its
+     `initialize()` again (reloads the record, now = completed, new update list); mid-tutorial it is returned as before.
+
+10. **Transfer codes over HTTP** (v1.23.0, 2026-12-07; see "Account transfer"). `bl isDmmEnvironment` in
+   `TransferCodeIssueTask.initialize` (0x1DFF82C) and `TransferCodeVerifyTask.initialize` (0x1DFFF2C) → `mov w0, wzr`, as a
+   Google build: issue goes as Guest, verify as None (built-in token), and after verify the device signs in as Guest.
 
 ## Open items (carried into Phases 3–4)
 
@@ -930,7 +1172,18 @@ prizes straight to the inventory, a new instance of a rotated event starts again
 
 ### Raid events レイドイベント (`internal/server/raid.go`, `TestRaidEvent`)
 
-Built and unit-tested 2026-12-06; **not seen on the emulator yet**. No raid is open on 2026-12-06 in the rotation: 1004
+Built and unit-tested 2026-12-06. **First seen on the emulator 2026-12-07** with raid 9 (クリスマスカード) opened from the admin page
+(calendar moved 7 weeks): map and prologue read, EASY boss summoned (HP 120000), free fight 1/3 with 51186 damage recorded,
+relief request sent. Two fixes from that run: `RaidQuestReliefRequestLotteryDraw` and `TargetRaidQuestBossInfoFetch` are sent
+**without a session** (built-in token, `fetchPolicy` 1, auth false). The lottery required a player and answered 19000
+(OwnerAuthenticationFailed, shown as 通信エラー E19000); TargetRaidQuestBossInfoFetch was generic, so the boss popup and the
+battle RESULT showed 100% HP and 0 damage. Now the lottery excludes the latest signed-in player and TargetRaidQuestBossInfoFetch
+returns the bosses by unique id (`TestRaidEvent` sends both unauthenticated). Rerun after the fix (2026-12-07 09:15): lottery 0
+requests (code 0), boss popup and RESULT with real HP/damage, second free fight defeated the boss (client sent 104207, clamped to
+the 68814 left), contribution reward claimed (level 6 = SS: クリスマスカード ×10), a second boss summoned (appearance 2), and the
+event box gacha drawn with the currency (box 9, 1 draw). Then (09:31–09:42): free fights counted across difficulties
+(2 EASY + 1 HARD, the popup's 全難易度共通), then 20 AP per fight (4 paid fights), a HARD boss (HP 1600000) lost with 0
+damage, 5 EASY defeats, 4 SS rewards claimed in a row, Episode1 opened at 5 defeats and read (100 stones to the presents). Before that: no raid is open on 2026-12-06 in the rotation: 1004
 ended 12-03, **1009 (クリスマス reopen) opens 2026-12-10 12:30 – 12-17 16:00 JST**, 12 on 12-23. Single-server approximation of
 a multiplayer feature: every local player can join another's boss by relief, a solo player beats the boss alone
 (contribution SS). 14 handlers; RaidEventPremiumTemporarySaveInfoUpdate stays with `handleSaveInfoUpdate`.

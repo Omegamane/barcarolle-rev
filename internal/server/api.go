@@ -238,14 +238,7 @@ func handleOwnerStartup(s *Server, c *call) (any, int) {
 		}
 		c.note = fmt.Sprintf("guest %d login", u.OwnerUniqueID)
 	}
-	return msgpack.Map{{Key: "data", Value: msgpack.Map{
-		{Key: "ownerUniqueId", Value: u.OwnerUniqueID},
-		{Key: "dmmOwnerId", Value: ""},
-		{Key: "userSignatureId", Value: u.UserSignatureID},
-		{Key: "cipherToken", Value: u.CipherToken},
-		{Key: "loginSessionToken", Value: u.LoginSessionToken},
-		{Key: "dmmAccountLinkCount", Value: 0},
-	}}}, ErrNone
+	return ownerAuth(u), ErrNone
 }
 
 func handleTutorialProgressUpdate(s *Server, c *call) (any, int) {
@@ -253,6 +246,13 @@ func handleTutorialProgressUpdate(s *Server, c *call) (any, int) {
 		return nil, ErrOwnerAuthenticationFailed
 	}
 	step, _ := c.int("tutorialStep")
+	if step == tutorialAdv4 {
+		// The tutorial's last part (step 700, the mission guide on the home screen) needs guide adventures
+		// 7-8 and ui/tutorial/tutorial_mask_00/03/04, never cached: it would wait forever. The client
+		// reloads its completed step from the refetched OwnerRecordUserData before it reaches home, and
+		// MyPageScene starts the guide only while that is below 10000, so record the tutorial as done.
+		step = tutorialCompleted
+	}
 	err := s.store.Update(func() error {
 		r := c.user.First("OwnerRecordUserData")
 		if r == nil {
@@ -260,8 +260,8 @@ func handleTutorialProgressUpdate(s *Server, c *call) (any, int) {
 			c.user.Add("OwnerRecordUserData", r)
 		}
 		r["tutorialStep"] = step
-		if step >= tutorialCompleted {
-			r["tutorialCompletedTime"] = s.cfg.Now().Unix()
+		if step >= tutorialCompleted && toFloat(r["tutorialCompletedTime"]) == 0 {
+			r["tutorialCompletedTime"] = float64(s.cfg.Now().Unix()) // UnixTime: a float64 like every other
 		}
 		return nil
 	})

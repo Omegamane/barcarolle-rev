@@ -30,6 +30,18 @@ type User struct {
 	CreatedAt         int64               `json:"createdAt"`
 	Records           map[string][]Record `json:"records"`
 	NextID            map[string]int      `json:"nextId"`
+
+	// Owner reset (the title screen's "delete account", internal/server/transfer.go): the device's
+	// pending token, the guest made for it, and when the reset finished (the account is kept).
+	ResetToken    string `json:"resetToken,omitempty"`
+	ResetNewOwner int    `json:"resetNewOwner,omitempty"`
+	ResetAt       int64  `json:"resetAt,omitempty"`
+}
+
+// NewCredentials gives u a new cipherToken, userSignatureId and loginSessionToken, so a device
+// holding the old ones can no longer sign in (account transfer). Call it inside Update.
+func (u *User) NewCredentials() {
+	u.UserSignatureID, u.CipherToken, u.LoginSessionToken = randHex(16), randHex(48), randHex(16)
 }
 
 // Token returns the decoded cipherToken.
@@ -191,4 +203,25 @@ func (s *Store) NewSessionToken(u *User) error {
 		u.LoginSessionToken = randHex(16)
 		return nil
 	})
+}
+
+// Delete removes the user with this ownerUniqueId and saves. It reports whether one was found.
+// The owner id is never reused (NextOwnerID only grows).
+func (s *Store) Delete(ownerID int) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, u := range s.data.Users {
+		if u.OwnerUniqueID == ownerID {
+			s.data.Users = append(s.data.Users[:i], s.data.Users[i+1:]...)
+			return true, s.save()
+		}
+	}
+	return false, nil
+}
+
+// View runs fn under the store lock without saving (for reading records handlers may change).
+func (s *Store) View(fn func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	fn()
 }

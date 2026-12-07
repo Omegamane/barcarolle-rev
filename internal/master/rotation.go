@@ -15,9 +15,15 @@ import (
 // whole 50-week cycles to its next instance that hasn't ended. Weekdays and times stay as they
 // were (events started on Thursdays).
 //
+// Opening an event on demand (Phase 7, admin tools) shifts the whole timeline by whole weeks
+// (Calendar.Shift) so the chosen event's week is the current one: the rotation runs at now-Shift and
+// every moved time gets Shift added, so the event's shop, box gacha, login bonus and banners keep
+// their places around it and everything else still wraps to its next instance.
+//
 // Rows are recomputed by Rotate, which the server calls at start-up and on every
-// MasterDataVersionCheck. A table's versionCode is its base + rotationRevision*1e6 + the sum of
-// its rows' cycle counts: it only goes up, and changes exactly when a row moves, so the client
+// MasterDataVersionCheck. A table's versionCode is its base + (rotationRevision+Calendar.Revision)*1e6
+// + the sum of its rows' cycle counts: it only goes up (the revision goes up with every calendar
+// change), and changes exactly when a row moves, so the client
 // downloads the new dates then (PublicMasterDataMap.collectNotAppliedMasterData only fetches a
 // table whose versionCode went up).
 const (
@@ -66,6 +72,64 @@ func rowTimeFields(name string, h []string) ([]int, int) {
 type rotState struct {
 	base *Table // the table after ApplyOverrides, before any rotation
 	sumK int    // the cycle counts in the published table (-1 = not published yet)
+	cal  Calendar
+}
+
+// Calendar shifts the event timeline (see the top of this file). The zero value is the plain
+// rotation.
+type Calendar struct {
+	Shift    int64  `json:"shift"`    // seconds, a whole number of weeks in [0, RotationPeriod)
+	Revision int    `json:"revision"` // bumped on every change, never lowered (versionCodes rise)
+	Label    string `json:"label,omitempty"`
+}
+
+const week = 7 * 86400
+
+// ShiftFor returns the Calendar.Shift that puts a timeline window [start, end) at now: the latest
+// weekly instance that has started, or the next one if that one already ended (windows shorter
+// than a week).
+func ShiftFor(start, end, now int64) int64 {
+	if now < start {
+		return 0
+	}
+	n := (now - start) / week
+	if start+n*week+(end-start) <= now {
+		n++
+	}
+	return (n * week) % RotationPeriod
+}
+
+// BaseRows returns a rotated table's rows as loaded (original 2022–23 dates), or the table's
+// current rows if it doesn't rotate.
+func (s *Set) BaseRows(name string) ([]map[string]any, error) {
+	s.mu.RLock()
+	var t *Table
+	for _, st := range s.rot {
+		if st.base.Name == name {
+			t = st.base
+		}
+	}
+	s.mu.RUnlock()
+	if t == nil {
+		if t = s.Get(name); t == nil {
+			return nil, fmt.Errorf("master table %s missing", name)
+		}
+	}
+	return t.RowMaps()
+}
+
+// SetCalendar changes the calendar; the next Rotate republishes the moved tables.
+func (s *Set) SetCalendar(c Calendar) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cal = c
+}
+
+// Calendar returns the current calendar.
+func (s *Set) Calendar() Calendar {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.cal
 }
 
 // rowTimes returns the indexes of a header's time fields (UnixTime fields end in "Time").
@@ -132,6 +196,8 @@ func (s *Set) Rotate(now int64) ([]string, error) {
 	}
 	sort.Ints(ids)
 	var changed []string
+	cal := s.cal
+	at := now - cal.Shift
 	for _, id := range ids {
 		st := s.rot[id]
 		recs, err := st.base.Decode()
@@ -158,20 +224,20 @@ func (s *Set) Rotate(now int64) ([]string, error) {
 					times = append(times, v)
 				}
 			}
-			k, ok := rotationCycles(times, now)
-			if !ok || k == 0 {
+			k, ok := rotationCycles(times, at)
+			if !ok || (k == 0 && cal.Shift == 0) {
 				continue
 			}
 			sumK += int(k)
 			for _, j := range tidx {
 				if j < len(row) {
 					if v, _ := toInt64(row[j]); v != 0 {
-						row[j] = float64(v + k*RotationPeriod)
+						row[j] = float64(v + k*RotationPeriod + cal.Shift)
 					}
 				}
 			}
 		}
-		if sumK == st.sumK {
+		if sumK == st.sumK && cal == st.cal {
 			continue
 		}
 		b, err := msgpack.Marshal(recs)
@@ -180,9 +246,9 @@ func (s *Set) Rotate(now int64) ([]string, error) {
 		}
 		nt := *st.base
 		nt.Records = msgpack.Raw(b)
-		nt.VersionCode = st.base.VersionCode + rotationRevision*1_000_000 + sumK
+		nt.VersionCode = st.base.VersionCode + (rotationRevision+cal.Revision)*1_000_000 + sumK
 		s.Tables[id] = &nt
-		st.sumK = sumK
+		st.sumK, st.cal = sumK, cal
 		changed = append(changed, st.base.Name)
 	}
 	return changed, nil

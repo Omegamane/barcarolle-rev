@@ -143,3 +143,76 @@ func TestRotation(t *testing.T) {
 		t.Error("first-period goods 90001 on sale with the second period")
 	}
 }
+
+// TestCalendarShift opens an event on demand: on 2026-12-07 (raid 1009 / ranking 21 week next) the
+// calendar moves so the Christmas raid (raid event 9, 2022-12-15 12:30 – 12-22 12:00) is on, with its box gacha.
+func TestCalendarShift(t *testing.T) {
+	dir := filepath.Join("..", "..", "raw", "w.dgs.rel.mas")
+	if _, err := os.Stat(dir); err != nil {
+		t.Skip("raw/w.dgs.rel.mas not present")
+	}
+	types, _ := LoadTypes(gamedata.MasterTypes)
+	s, err := Load(dir, types)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ApplyOverrides(); err != nil {
+		t.Fatal(err)
+	}
+	now := int64(1796612400) // 2026-12-07 12:00 JST (a Monday)
+	s.Rotate(now)
+	v0 := s.Get("RaidEvent").VersionCode
+	openRaids := func() []int64 {
+		rows, _ := s.Get("RaidEvent").RowMaps()
+		var ids []int64
+		for _, r := range rows {
+			st, _ := toInt64(r["openStartTime"])
+			en, _ := toInt64(r["openEndTime"])
+			if st <= now && now < en {
+				id, _ := toInt64(r["raidEventId"])
+				ids = append(ids, id)
+			}
+			if bt, _ := toInt64(r["buyableEndTime"]); bt < now {
+				t.Errorf("raid event %v ended before now", r["raidEventId"])
+			}
+		}
+		return ids
+	}
+	if ids := openRaids(); len(ids) != 0 {
+		t.Fatalf("raids open before the shift: %v", ids)
+	}
+	shift := ShiftFor(1671075000, 1671678000, now)
+	if shift%week != 0 || shift < 0 || shift >= RotationPeriod {
+		t.Fatalf("shift %d", shift)
+	}
+	s.SetCalendar(Calendar{Shift: shift, Revision: 1, Label: "raid 9"})
+	if moved, _ := s.Rotate(now); len(moved) == 0 {
+		t.Fatal("nothing moved")
+	}
+	if ids := openRaids(); len(ids) != 1 || ids[0] != 9 {
+		t.Errorf("open raids %v, want [9]", ids)
+	}
+	if v := s.Get("RaidEvent").VersionCode; v <= v0 {
+		t.Errorf("versionCode %d -> %d", v0, v)
+	}
+	boxes, _ := s.Get("BoxGacha").RowMaps()
+	for _, r := range boxes {
+		if id, _ := toInt64(r["boxGachaId"]); id == 9 {
+			a, _ := toInt64(r["buyableStartTime"])
+			b, _ := toInt64(r["buyableEndTime"])
+			if !(a <= now && now < b) {
+				t.Errorf("box gacha 9 not on sale: %d..%d", a, b)
+			}
+		}
+	}
+	// Back to the plain rotation: versions still go up.
+	v1 := s.Get("RaidEvent").VersionCode
+	s.SetCalendar(Calendar{Revision: 2})
+	s.Rotate(now)
+	if ids := openRaids(); len(ids) != 0 {
+		t.Errorf("raids open after the reset: %v", ids)
+	}
+	if v := s.Get("RaidEvent").VersionCode; v <= v1 {
+		t.Errorf("versionCode after reset %d -> %d", v1, v)
+	}
+}

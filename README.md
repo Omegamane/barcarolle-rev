@@ -24,7 +24,11 @@ The client gets from launch to the home screen and plays most of the game offlin
 | Boss quests, ranking events | works |
 | Past events back on a replayed 50-week calendar | works |
 | Box gacha | works |
-| Raid events | built and unit-tested, not yet tried in the game |
+| Raid events | works |
+| Screens the device never downloaded (item list, name/comment/title/party-name dialogs, auto-edit, recipe sale, ranking rewards, transfer code screens, help) | rebuilt from cached parts by `tools/rebuild_ui.py` |
+| Admin page: give items, unlock content, reset or delete accounts, open any past event | works |
+| Account transfer codes, in-game data delete, account export/import (admin page) | works (export/import unit-tested only) |
+| Prologue with its two training battles for new accounts, menu entries for transfer codes and back to the title | built, not yet tried in the game |
 
 Some things can't come back as they were:
 
@@ -34,9 +38,13 @@ Some things can't come back as they were:
 - **Lost master tables.** The device cache never held the Mission and Gacha tables. Gacha is rebuilt from
   the cached banner art (the pull rates are the original ones; prices are guesses). Missions are new
   content that keeps the original numbering.
-- **Some screens are blank.** Nine UI bundles were never downloaded by the device the data came from
-  (ExShop; the name, comment, title and party-name dialogs; unit auto-edit; the forging recipe sale; the
-  ranking event reward list; the item list).
+- **Some screens had to be rebuilt.** Thirteen UI bundles were never downloaded by the device the data came from.
+  `tools/rebuild_ui.py` builds stand-ins from parts of cached screens (layouts are new, the art is the game's
+  own). The help screen lists every topic, but its pages were on the closed official site, so each topic shows a
+  placeholder page served by the server for now. The ExShop screen is rebuilt too, but this client version never shows a way to open it. The prologue's training battles
+  lost their guide scripts and tap overlays; the stand-ins have new guide text, and the
+  tutorial boss's entrance art is a recoloured copy of its sibling's. Some card and
+  banner art was never cached at all and stays blank.
 - **Real-money purchases** stay unreachable. Every gem pack's sale period has ended, and the payment
   endpoints refuse. Shop goods that were sold for paid gems cost the same number of free gems instead.
 
@@ -72,8 +80,11 @@ pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
    ```sh
    PYTHONPATH=.pydeps python3 tools/asset_inventory.py raw/UnityCache/Shared notes/asset_inventory.json
    PYTHONPATH=.pydeps python3 tools/bundle_deps.py
+   PYTHONPATH=.pydeps python3 tools/rebuild_ui.py         # never-cached screens and tutorial guides -> build/rebuilt/
    PYTHONPATH=.pydeps python3 tools/make_manifest.py      # writes build/assetbundles/DmmAndroid
    ```
+
+   The rebuilt screens are made from your own cache and stay on your machine, like everything in `build/`.
 
 3. **Patch the client** to talk to your server. For the emulator, the host is `10.0.2.2`; for a phone,
    use your PC's LAN address. The URL can be at most 34 bytes.
@@ -84,7 +95,11 @@ pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
 
    This writes `build/barcarolle-x-patched.apk`, signed with a throwaway key kept in `build/debug-key/`
    (keep it so `adb install -r` can upgrade later). The patches force guest login, change the server
-   URL, allow plain HTTP and skip the DMM SDK's online start-up. `notes/protocol.md` ("Client patches needed") lists them.
+   URL, allow plain HTTP and skip the DMM SDK's online start-up. For v1.23.0 they also bring back the title
+   screen's transfer button, send transfer codes over plain HTTP instead of the DMM SDK, add 引き継ぎコード (transfer code) and
+   タイトルへ (back to the title) to the menu, and
+   keep the prologue's two training battles, whose guide scripts and tap overlays were never cached: `tools/rebuild_ui.py`
+   builds stand-ins (new guide text; `--skip-tutorial-battles` skips the battles instead). `notes/protocol.md` ("Client patches needed") lists them all.
 
 4. **Run the server** from the repository root:
 
@@ -94,9 +109,26 @@ pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
 
    It listens on IPv4 `0.0.0.0:8080`. Player data goes to `state/users.json` (delete it to start over) and
    request logs to `logs/`. Run `./build/server -h` for the flags.
+   If the device reaches the server at another address than the emulator's `http://10.0.2.2:8080` (a phone on
+   the LAN), pass that address as `-public-url`: the help screen's pages are linked under it.
 
-5. **Install and start the game:** `adb install build/barcarolle-x-patched.apk`. A new guest account starts
-   with the tutorial done, two units and some free stones.
+   **Admin page:** open <http://127.0.0.1:8081/admin/> on the same computer (`-admin` changes the address; it
+   must stay a loopback address, and `-admin ""` turns it off). It lists the accounts and can give items,
+   stones, gold, units or event currency, unlock the main story, every event's stories in Memories, every unit
+   or every title/icon/background, reset an account to a fresh start (the device stays signed in) or delete it (that device then needs
+   `adb shell pm clear jp.co.fanzagames.grisaia_barcarolle_x`),
+   and **open any past event now**: the replayed 2022–23 calendar moves by whole weeks so that event is on,
+   with its shop and event gacha (saved in `state/calendar.json`; "Back to the normal rotation" undoes it).
+   The game shows changes after a screen change; restarting the app always shows everything.
+   **Saving and moving an account:** the admin page exports an account's game data to a JSON file and imports
+   one onto whatever account a device is signed in as (keeping that login). To move to another device, issue a
+   transfer code in the game (menu → 引き継ぎコード) or on the admin page ("Move to another device"); the password
+   is 4–20 letters and digits. Then enter both on the new device's title screen (アカウント連携); the old device is
+   then signed out. The title screen's delete-data button
+   gives the device a new guest; the old account stays on the server (shown on the admin page, which can delete it).
+
+5. **Install and start the game:** `adb install build/barcarolle-x-patched.apk`. A new guest account plays
+   the prologue first, then starts with two units and some free stones (`-skip-tutorial` on the server skips the prologue).
 
 ### Emulator notes
 

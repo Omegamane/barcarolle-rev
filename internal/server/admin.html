@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>barcarolle-rev admin</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #3b6fd8; --warn: #c0392b; }
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1100px; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  p.hint { margin: 4px 0 12px; opacity: .75; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-weight: 600; }
+  tr.sel { background: #3b6fd822; }
+  tr.on td { font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { color: var(--warn); border-color: var(--warn); }
+  button:disabled { opacity: .4; cursor: default; }
+  select, input { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: transparent; }
+  option { background: Canvas; color: CanvasText; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+  #log { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; max-height: 160px; overflow: auto;
+         border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
+  .err { color: var(--warn); }
+  .badge { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 12px; background: #2e9d5a; color: #fff; }
+  .muted { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>barcarolle-rev admin</h1>
+<p class="hint">Only reachable from this computer. Changes show in the game after it changes screens; restarting the app always shows everything.</p>
+
+<h2>Accounts</h2>
+<table id="players"><thead><tr><th></th><th>Owner</th><th>Game ID</th><th>Name</th><th>Rank</th>
+  <th class="num">Free stones</th><th class="num">Gold</th><th class="num">Units</th><th>Created (JST)</th><th></th></tr></thead><tbody></tbody></table>
+
+<div id="account" hidden>
+  <h2>Give to <span id="who"></span></h2>
+  <div class="row">
+    <select id="kind"></select>
+    <input id="filter" placeholder="filter by name or id" size="18">
+    <select id="item"></select>
+    <input id="amount" type="number" min="1" max="10000000" value="1" style="width:110px">
+    <button class="primary" id="give">Give</button>
+  </div>
+  <div class="row">
+    <span class="muted">Shortcuts:</span>
+    <button data-quick="13:0:3000">+3,000 stones</button>
+    <button data-quick="3:0:1000000">+1,000,000 gold</button>
+    <button data-quick="11:14:4">+4 思い出の鍵</button>
+    <button id="testpack" title="units' personal cores, equipment copies, runes, spheres, AP potions, stones, tickets…">Test pack</button>
+  </div>
+
+  <h2>Unlock</h2>
+  <div class="row">
+    <button data-unlock="story" title="every main story episode cleared (first-clear rewards are not paid)">Main story: clear all</button>
+    <button data-unlock="memories" title="every past event's stories readable in Memories">Memories: open all events</button>
+    <button data-unlock="units" title="one copy of every unit you don't have">All units</button>
+    <button data-unlock="profile" title="every title, event icon and home background">All titles, icons, backgrounds</button>
+  </div>
+
+  <h2>Save or restore</h2>
+  <div class="row">
+    <button id="export">Export to a file</button>
+    <label>Import a file: <input type="file" id="import" accept=".json,application/json"></label>
+  </div>
+  <p class="hint">An export holds this account's game data, not its login. Importing replaces this account's data with the file's and keeps the login, so the device signed in as this account gets the saved game after an app restart. To move to another device, use a transfer code (below).</p>
+
+  <h2>Move to another device</h2>
+  <div class="row">
+    <input id="tpass" type="password" placeholder="password (4–20 letters/digits)" size="28" autocomplete="new-password">
+    <button id="tcode">Issue transfer code</button>
+    <span id="tcodeout" class="badge" hidden></span>
+  </div>
+  <p class="hint">On the new device, use the title screen's transfer button and enter the code and password. The account then moves there and this device is signed out. A new code replaces the previous one.</p>
+
+  <h2>Reset or delete</h2>
+  <div class="row">
+    <button class="danger" id="reset">Reset to a new starter account</button>
+    <button class="danger" id="delete">Delete account</button>
+  </div>
+  <p class="hint">Reset keeps the login, so the device stays signed in. After a delete, that device can't sign in until its app data is cleared (adb shell pm clear jp.co.fanzagames.grisaia_barcarolle_x), which makes a new guest.</p>
+</div>
+
+<h2>Events</h2>
+<p class="hint" id="calendar"></p>
+<div class="row"><button id="rotation">Back to the normal rotation</button></div>
+<table id="events"><thead><tr><th></th><th>Event</th><th>Originally (JST)</th><th></th></tr></thead><tbody></tbody></table>
+
+<div id="log"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let catalog = [], owner = 0;
+
+function log(msg, isErr) {
+  const d = document.createElement("div");
+  d.textContent = new Date().toLocaleTimeString() + "  " + msg;
+  if (isErr) d.className = "err";
+  $("#log").prepend(d);
+}
+async function api(path, body) {
+  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch("/admin/api/" + path, opt);
+  const v = await r.json();
+  if (!r.ok) throw new Error(v.error || r.statusText);
+  return v;
+}
+async function act(path, body, after) {
+  try { log(await api(path, body)); if (after) await after(); }
+  catch (e) { log(e.message, true); }
+}
+function cell(tr, text, cls) { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; }
+
+async function loadPlayers() {
+  const list = await api("players");
+  const tb = $("#players tbody"); tb.textContent = "";
+  for (const p of list || []) {
+    const tr = tb.insertRow();
+    if (p.owner === owner) tr.className = "sel";
+    const b = document.createElement("button"); b.textContent = "Select";
+    b.onclick = () => { owner = p.owner; $("#who").textContent = `${p.name} (owner ${p.owner})`; $("#account").hidden = false; loadPlayers(); };
+    tr.insertCell().append(b);
+    cell(tr, p.owner); cell(tr, p.displayId); cell(tr, p.name); cell(tr, p.rank);
+    cell(tr, p.stones.toLocaleString(), "num"); cell(tr, p.money.toLocaleString(), "num"); cell(tr, p.units, "num"); cell(tr, p.created); cell(tr, p.note || "", "muted");
+  }
+  if (!list || !list.length) { const tr = tb.insertRow(); cell(tr, "No accounts yet: start the game once."); tr.cells[0].colSpan = 10; }
+}
+
+function fillItems() {
+  const k = catalog[$("#kind").value], f = $("#filter").value.trim().toLowerCase();
+  const sel = $("#item"); sel.textContent = "";
+  sel.hidden = $("#filter").hidden = !!k.noId;
+  for (const it of k.items || []) {
+    const label = `${it.id}  ${it.name}`;
+    if (f && !label.toLowerCase().includes(f)) continue;
+    sel.add(new Option(label, it.id));
+  }
+}
+async function loadCatalog() {
+  catalog = await api("catalog");
+  catalog.forEach((k, i) => $("#kind").add(new Option(k.name, i)));
+  fillItems();
+}
+
+async function loadEvents() {
+  const v = await api("events");
+  const c = v.calendar;
+  $("#calendar").textContent = c.label
+    ? `Calendar moved ${v.shiftWeeks} weeks so that "${c.label}" is on. Everything else in the 2022–23 calendar moved with it.`
+    : "Normal rotation: the 2022–23 event calendar (50 weeks) replays on its original weekdays. Open any event below to move the calendar to it.";
+  $("#rotation").disabled = !c.label;
+  const tb = $("#events tbody"); tb.textContent = "";
+  for (const e of v.events) {
+    const tr = tb.insertRow(); if (e.open) tr.className = "on";
+    const st = tr.insertCell(); if (e.open) { const s = document.createElement("span"); s.className = "badge"; s.textContent = "on now"; st.append(s); }
+    cell(tr, e.name); cell(tr, `${e.start} – ${e.end}`);
+    const b = document.createElement("button"); b.textContent = "Open now";
+    b.onclick = () => act("calendar", { kind: e.kind, id: e.id }, loadEvents);
+    tr.insertCell().append(b);
+  }
+}
+
+$("#kind").onchange = () => { $("#filter").value = ""; fillItems(); };
+$("#filter").oninput = fillItems;
+$("#give").onclick = () => {
+  const k = catalog[$("#kind").value];
+  const id = k.noId ? 0 : Number($("#item").value);
+  if (!k.noId && !$("#item").value) { log("pick an item", true); return; }
+  act("grant", { owner, kind: k.kind, id, amount: Number($("#amount").value) }, loadPlayers);
+};
+document.querySelectorAll("[data-quick]").forEach(b => b.onclick = () => {
+  const [kind, id, amount] = b.dataset.quick.split(":").map(Number);
+  act("grant", { owner, kind, id, amount }, loadPlayers);
+});
+$("#testpack").onclick = () => act("testpack", { owner }, loadPlayers);
+document.querySelectorAll("[data-unlock]").forEach(b => b.onclick = () => act("unlock", { owner, what: b.dataset.unlock }, loadPlayers));
+$("#reset").onclick = () => confirm(`Reset owner ${owner} to a new starter account? Everything they have is lost.`) && act("reset", { owner }, loadPlayers);
+$("#delete").onclick = () => confirm(`Delete owner ${owner}? This can't be undone.`) &&
+  act("delete", { owner }, () => { owner = 0; $("#account").hidden = true; return loadPlayers(); });
+$("#export").onclick = () => { location.href = "/admin/api/export?owner=" + owner; log(`export of owner ${owner} downloaded`); };
+$("#import").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch (err) { log("not a JSON file: " + err.message, true); return; }
+  if (!confirm(`Replace owner ${owner}'s game data with ${f.name} (exported from owner ${data.ownerUniqueId} on ${data.exportedAt})?`)) return;
+  act("import", { owner, data }, loadPlayers);
+};
+$("#tcode").onclick = async () => {
+  try {
+    const v = await api("transfercode", { owner, password: $("#tpass").value });
+    $("#tcodeout").textContent = v.code; $("#tcodeout").hidden = false; log(v.message); loadPlayers();
+  } catch (e) { log(e.message, true); }
+};
+$("#rotation").onclick = () => act("calendar", { kind: "rotation" }, loadEvents);
+
+Promise.all([loadPlayers(), loadCatalog(), loadEvents()]).catch(e => log(e.message, true));
+</script>
+</body>
+</html>
