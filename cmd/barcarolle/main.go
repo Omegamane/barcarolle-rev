@@ -4,7 +4,9 @@
 //	barcarolle [serve]                start the server (game API, asset CDN, admin page)
 //	barcarolle setup -from-repo DIR   fill the data folder from a barcarolle-rev checkout, then patch the APK
 //	barcarolle patch [-root URL]      patch the APK in the data folder again (another server address)
+//	barcarolle patch -standalone      the server inside the APK, started with the game
 //	barcarolle verify FILE.apk        check a patched APK against the original
+//	barcarolle android ...            (on the phone) the server inside the APK, started by the game
 //
 // The data folder is -data; else the folder named in barcarolle-data.txt next to the executable; else
 // "barcarolle-data" next to it; run from a repository checkout (raw/ present) without that folder, the
@@ -39,6 +41,7 @@ Commands:
   barcarolle setup -from-repo DIR    copy the game files from a barcarolle-rev checkout into the data
                                      folder (resumable; accounts are copied only once), then patch the APK
   barcarolle patch [-root URL]       patch the original APK again, e.g. for a phone on your network
+  barcarolle patch -standalone       put the server inside the APK (a phone needs no PC)
   barcarolle verify FILE.apk         check a patched APK against the original
 
 Every command takes -data DIR. Without it: the folder named in barcarolle-data.txt next to this
@@ -62,6 +65,8 @@ func main() {
 		err = patch(args)
 	case "verify":
 		err = verify(args)
+	case "android":
+		err = androidServe(args)
 	case "help":
 		fmt.Print(usage)
 	default:
@@ -238,15 +243,34 @@ func openBrowser(url string) {
 
 // ---------------------------------------------------------------------------- patch / verify
 
-func patchFlags(fs *flag.FlagSet) (root *string, skip *bool) {
-	root = fs.String("root", "", "server address the game connects to, at most 34 bytes (default: the last one used, or "+apkpatch.DefaultRoot+" for the emulator)")
-	skip = fs.Bool("skip-tutorial-battles", false, "skip the prologue's two training battles")
-	return
+type patchOpts struct {
+	root                         *string
+	skip, standalone, noAccounts *bool
 }
 
-func doPatch(l layout, root string, skip bool) error {
+func patchFlags(fs *flag.FlagSet) patchOpts {
+	return patchOpts{
+		root:       fs.String("root", "", "server address the game connects to, at most 34 bytes (default: the last one used, or "+apkpatch.DefaultRoot+" for the emulator)"),
+		skip:       fs.Bool("skip-tutorial-battles", false, "skip the prologue's two training battles"),
+		standalone: fs.Bool("standalone", false, "put the server inside the APK: it starts with the game, no PC needed ("+standaloneRoot+"); writes "+standaloneName),
+		noAccounts: fs.Bool("no-accounts", false, "with -standalone: don't copy this folder's accounts into the APK (they seed a phone that has none)"),
+	}
+}
+
+const (
+	standaloneRoot = "http://127.0.0.1:8080"
+	standaloneName = "barcarolle-x-standalone.apk"
+)
+
+func doPatch(l layout, po patchOpts) error {
 	c := l.loadConfig()
-	if root == "" {
+	root := *po.root
+	if *po.standalone {
+		if root != "" && root != standaloneRoot {
+			return fmt.Errorf("-standalone always uses %s", standaloneRoot)
+		}
+		root = standaloneRoot
+	} else if root == "" {
 		root = c.Root
 	}
 	if !apkpatch.RootFits(root) {
@@ -255,24 +279,114 @@ func doPatch(l layout, root string, skip bool) error {
 	if _, err := os.Stat(l.apk); err != nil {
 		return fmt.Errorf("the original APK is not in the %s (%s)", l.kind, l.apk)
 	}
-	if err := apkpatch.Build(apkpatch.Options{APK: l.apk, Out: l.out, Root: root, KeyDir: l.key,
-		SkipBattles: skip, Log: os.Stdout}); err != nil {
+	opts := apkpatch.Options{APK: l.apk, Out: l.out, Root: root, KeyDir: l.key, SkipBattles: *po.skip, Log: os.Stdout}
+	if *po.standalone {
+		e, err := embedFiles(l, !*po.noAccounts)
+		if err != nil {
+			return err
+		}
+		opts.Embed = e
+		opts.Out = filepath.Join(filepath.Dir(l.out), standaloneName)
+	}
+	if err := apkpatch.Build(opts); err != nil {
 		return err
 	}
-	c.Root = root
-	if err := l.saveConfig(c); err != nil {
-		return err
+	if !*po.standalone {
+		c.Root = root
+		if err := l.saveConfig(c); err != nil {
+			return err
+		}
 	}
-	fmt.Printf("\nInstall it with: adb install -r %s\n", l.out)
+	fmt.Printf("\nInstall it with: adb install -r %s\n", opts.Out)
+	if *po.standalone {
+		fmt.Println("Then copy the game's bundles (your data folder's cache/) into Android/data/" + gamePackage + "/files/barcarolle/cache/ on the phone: see the README.")
+	}
 	return nil
+}
+
+const gamePackage = "jp.co.fanzagames.grisaia_barcarolle_x"
+
+// embedFiles gathers what the server inside the APK needs: the server built for Android (static Linux
+// builds, made by tools/build_desktop.sh) and its data (master data, manifest, rebuilt screens, help
+// pages; the accounts and calendar as a seed).
+func embedFiles(l layout, accounts bool) (*apkpatch.Embed, error) {
+	exeDir := "."
+	if exe, err := os.Executable(); err == nil {
+		exeDir = filepath.Dir(exe)
+	}
+	dirs := []string{filepath.Join(exeDir, "android"), filepath.Join(l.dir, "android"), filepath.Join(l.dir, "build", "android")}
+	find := func(name string) []byte {
+		for _, d := range dirs {
+			if b, err := os.ReadFile(filepath.Join(d, name)); err == nil {
+				return b
+			}
+		}
+		return nil
+	}
+	e := &apkpatch.Embed{ARM64: find("barcarolle-linux-arm64"), ARM: find("barcarolle-linux-arm"),
+		X8664: find("barcarolle-linux-amd64"), Assets: map[string][]byte{}}
+	if e.ARM64 == nil {
+		return nil, fmt.Errorf("the server built for Android (barcarolle-linux-arm64) is not in %s: run tools/build_desktop.sh",
+			strings.Join(dirs, ", "))
+	}
+	if e.ARM == nil || e.X8664 == nil {
+		fmt.Println("  note: barcarolle-linux-arm or -amd64 missing: no server for 32-bit phones or x86_64 emulators")
+	}
+	add := func(src, dst string, need bool) error {
+		info, err := os.Stat(src)
+		if err != nil {
+			if need {
+				return fmt.Errorf("%s: %w", src, err)
+			}
+			return nil
+		}
+		if !info.IsDir() {
+			b, err := os.ReadFile(src)
+			e.Assets[dst] = b
+			return err
+		}
+		return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, _ := filepath.Rel(src, p)
+			b, err := os.ReadFile(p)
+			e.Assets[dst+"/"+filepath.ToSlash(rel)] = b
+			return err
+		})
+	}
+	for _, s := range []struct {
+		src, dst string
+		need     bool
+	}{
+		{l.master, "master", true}, {l.manifest, "manifest/DmmAndroid", true}, {l.rebuilt, "rebuilt", true},
+		{l.help, "help", false}, {l.deps, "bundle_deps.json", true},
+	} {
+		if err := add(s.src, s.dst, s.need); err != nil {
+			return nil, err
+		}
+	}
+	if accounts {
+		for _, s := range []struct{ src, dst string }{{l.db, "seed/state/users.json"}, {l.calendar, "seed/state/calendar.json"}} {
+			if err := add(s.src, s.dst, false); err != nil {
+				return nil, err
+			}
+		}
+	}
+	var total int
+	for _, b := range e.Assets {
+		total += len(b)
+	}
+	fmt.Printf("  server inside the APK: %d data files (%s)\n", len(e.Assets), human(int64(total)))
+	return e, nil
 }
 
 func patch(args []string) error {
 	fs := flag.NewFlagSet("patch", flag.ExitOnError)
 	data := fs.String("data", "", "data folder")
-	root, skip := patchFlags(fs)
+	po := patchFlags(fs)
 	fs.Parse(args)
-	return doPatch(resolve(*data), *root, *skip)
+	return doPatch(resolve(*data), po)
 }
 
 func verify(args []string) error {
@@ -295,7 +409,7 @@ func setup(args []string) error {
 	repo := fs.String("from-repo", "", "a barcarolle-rev checkout with the game files in place (raw/, build/, notes/)")
 	apk := fs.String("apk", "", "the original APK (default: the repository's raw/apk/new.apk)")
 	noPatch := fs.Bool("no-patch", false, "only copy, don't patch the APK")
-	root, skip := patchFlags(fs)
+	po := patchFlags(fs)
 	fs.Parse(args)
 	dir := *data
 	if dir == "" {
@@ -356,7 +470,7 @@ func setup(args []string) error {
 		return nil
 	}
 	fmt.Println()
-	return doPatch(l, *root, *skip)
+	return doPatch(l, po)
 }
 
 // copyTree copies a file or a folder, skipping files that already exist with the same size (resumable).

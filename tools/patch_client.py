@@ -8,6 +8,9 @@ bytes first and aborts on any mismatch. Offsets differ per build: PROFILES holds
 profile whose original bytes match the input APK is used (offsets below are v1.0.5's):
   1. lib/arm64-v8a/libil2cpp.so @0xDF2218: mov w9,#1 -> mov w9,#2 (guest login, direct HTTP).
   2. global-metadata.dat: the one 'https://game.grisaia-barcarolle.jp' string literal -> --root.
+  2b. boot.config: buildDate -> buildDate + 1 + crc32(root). Unity extracts global-metadata.dat to
+     Android/data/<package>/files/il2cpp/ and extracts it again only when buildDate (kept in il2cpp/unity.ver)
+     changes, so without this a device keeps the server address of the first patched APK it ran.
   3. AndroidManifest.xml: <application networkSecurityConfig> 0x7f120002 -> 0x7f120000
      (app_network_security_config: base-config cleartextTrafficPermitted=true).
   4. classes.dex: skip the DMM SDK's online boot in com.dmm.asdk.api.ui.DmmMainActivity (the
@@ -651,8 +654,28 @@ def v2_verify(apk: bytes):
 
 # ---------------------------------------------------------------------------- build / verify
 
+BOOT = "assets/bin/Data/boot.config"
+
+
+def boot_build_date(data: bytes, root: str):
+    """Returns (text before the value, old buildDate, text after, new buildDate)."""
+    i = data.find(b"\nbuildDate=")
+    if i < 0:
+        raise PatchError(f"{BOOT}: no buildDate line")
+    a = i + len(b"\nbuildDate=")
+    b = data.index(b"\n", a)
+    old = int(data[a:b])
+    return data[:a], old, data[b:], old + 1 + zlib.crc32(root.encode("ascii"))
+
+
+def patch_boot_config(data: bytes, root: str) -> bytes:
+    pre, _, post, new = boot_build_date(data, root)
+    return pre + str(new).encode() + post
+
+
 PATCHERS = {LIB: lambda d, a: patch_lib(d, a.skip_tutorial_battles),
             META: lambda d, a: patch_metadata(d, a.root.encode("ascii")),
+            BOOT: lambda d, a: patch_boot_config(d, a.root),
             MANIFEST: lambda d, a: patch_manifest(d),
             DEX: lambda d, a: patch_dex(d)}
 
@@ -750,6 +773,14 @@ def verify(path, orig_path, root=None):
     if form is None:
         raise PatchError(f"{LIB}: unexpected diff {d_lib}")
     print(f"  {LIB}: exactly the expected patches ({len(d_lib)} ranges; @{LIB_OFF:#x} now {LIB_NEW.hex(' ')}{form})")
+    bo, bn = zo.read(BOOT), z.read(BOOT)
+    pre, old_date, post, _ = boot_build_date(bo, "")
+    if not (bn.startswith(pre) and bn.endswith(post) and bn[len(pre):len(bn) - len(post)].isdigit()
+            and int(bn[len(pre):len(bn) - len(post)]) != old_date):
+        raise PatchError(f"{BOOT}: expected only buildDate changed")
+    if root is not None and bn != patch_boot_config(bo, root):
+        raise PatchError(f"{BOOT}: buildDate does not match root {root}")
+    print(f"  {BOOT}: buildDate {old_date} -> {int(bn[len(pre):len(bn) - len(post)])} (Unity re-extracts the metadata)")
     mo, mn = zo.read(META), z.read(META)
     _, _, str_off, ln = find_literals(mo, META_OLD)[0]
     idx = find_literals(mo, META_OLD)[0][0]

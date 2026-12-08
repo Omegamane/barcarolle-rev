@@ -134,17 +134,15 @@ pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
 
 Once the steps above have produced the generated files (the asset manifest and the rebuilt screens), everything
 else runs from one executable, `barcarolle`: the server, the admin page and the APK patcher (a Go port of
-`tools/patch_client.py`, so it needs neither Python nor openssl). Build it for Linux and for Windows:
-
-```sh
-go build -o build/barcarolle ./cmd/barcarolle
-GOOS=windows GOARCH=amd64 go build -o build/barcarolle.exe ./cmd/barcarolle
-```
+`tools/patch_client.py`, so it needs neither Python nor openssl). `tools/build_desktop.sh` builds it for Linux
+and Windows (`build/barcarolle`, `build/barcarolle.exe`) and the server for phones (`build/android/`, used by
+`patch -standalone`).
 
 ```
 barcarolle [serve]                 start the server (the default: double-clicking it does this)
 barcarolle setup -from-repo DIR    copy the game files from this repository into a data folder, then patch the APK
 barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http://192.168.x.y:8080)
+barcarolle patch -standalone       an APK with the server inside (a phone needs no PC)
 barcarolle verify FILE.apk         check a patched APK
 ```
 
@@ -161,10 +159,49 @@ it, e.g. `\\wsl.localhost\Ubuntu\home\you\barcarolle-rev`). Double-clicking the 
 server on that repository and opens the admin page; the emulator reaches it as `10.0.2.2:8080`, as before. Run
 one server at a time: a server still running inside WSL holds port 8080.
 
+### Server inside the APK (phones)
+
+`barcarolle patch -standalone` writes `barcarolle-x-standalone.apk`: the server runs on the phone itself,
+started with the game, and the game connects to `http://127.0.0.1:8080`. How it works:
+- The server is packed as `lib/<abi>/libbarcarolle.so` (a static Linux build for arm64, 32-bit ARM and, for x86_64
+  emulators, `libbarcarolle_x86_64.so`). Android unpacks it on install.
+- A small `classes2.dex` (written by the patcher, no Android SDK needed) subclasses the game's `Application` and
+  starts the server.
+- The server's data (master data, manifest, rebuilt screens, help pages: 8 MB) is in `assets/barcarolle/`. Your
+  accounts and event calendar also go in, but only as a starting point for a phone that has none (`-no-accounts`
+  leaves them out).
+- The server keeps its accounts and logs in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`.
+  `adb pull` copies them for a backup. The admin page is at `http://127.0.0.1:8081/admin/` in the phone's browser.
+
+The 5 GB of game bundles don't go in the APK. The game loads them from its Unity cache, and asks the server
+only for the ones it lacks. adb can't write into that cache, because the game creates its folders without group
+write access. So copy your data folder's `cache/` into the server's folder instead (`adb` from the Android SDK
+platform tools):
+
+```sh
+adb install -r barcarolle-x-standalone.apk
+adb shell am force-stop jp.co.fanzagames.grisaia_barcarolle_x
+adb shell mkdir -p /sdcard/Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/cache
+adb push barcarolle-data/cache/. /sdcard/Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/cache/
+```
+
+On its next start, the server moves the bundles into the game's Unity cache, which takes no extra space. Until each
+one has moved, the server sends it over HTTP. If the game's cache has fewer than about 17,000 bundles, `server.log`
+starts with a warning, and screens whose bundles are missing won't open. Even an emulator that already played
+against the desktop server needs this step: the game caches only the bundles it has opened.
+
+With the full cache, the game shows a black screen for up to a minute at every start (about 60 s on an x86_64
+emulator). Unity is checking its cache, and the original game did the same.
+
+The APKs are signed with the same key, so installing one over the other keeps the game's data. Each patched APK also gets a new `buildDate` in
+`boot.config`, derived from the server address. Without it, Unity would keep its extracted copy of the client
+metadata, and with it the server address of the first patched APK the device ran.
+
 ### Emulator notes
 
-- **Magenta UI:** some shaders in the newer bundles have no Vulkan variant. Turn emulator Vulkan off
-  (`Vulkan = off` in `~/.android/advancedFeatures.ini`, then cold boot).
+- **Magenta UI:** v1.0.5 drew some screens magenta with Vulkan on, because the newer bundles' shaders have no
+  Vulkan variant. v1.23.0 is built for OpenGL ES only, so it shouldn't happen any more. If it does, turn emulator
+  Vulkan off (`Vulkan = off` in `~/.android/advancedFeatures.ini`, then cold boot).
 - The emulator reaches the host only through IPv4 listeners, which is why the server binds `tcp4`.
 - If bad master data ever got cached on the device, fix it on the server and clear the app's data
   (`adb shell pm clear jp.co.fanzagames.grisaia_barcarolle_x`). This also creates a new guest account.
@@ -174,7 +211,7 @@ one server at a time: a server still running inside WSL holds port 8080.
 | Path | What |
 |---|---|
 | `cmd/server` | the server's entry point (repository layout, every flag) |
-| `cmd/barcarolle` | the desktop program: server and APK patcher in one executable, one data folder |
+| `cmd/barcarolle` | the desktop program: server and APK patcher in one executable, one data folder; also the server inside the APK (`android` mode) |
 | `internal/app` | starts the server from a set of paths (shared by both commands) |
 | `internal/apkpatch` | the APK patcher and signer (v1 + v2), the Go port of `tools/patch_client.py` |
 | `cmd/replay`, `internal/replay` | regression replays: recorded client traffic played back against the current server |

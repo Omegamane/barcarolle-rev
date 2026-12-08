@@ -26,9 +26,12 @@ import (
 // Config holds the server's inputs.
 type Config struct {
 	LogDir       string
-	ManifestPath string            // generated DmmAndroid manifest bundle (tools/make_manifest.py)
-	CacheDir     string            // raw/UnityCache/Shared
-	Bundles      map[string]Bundle // CDN path -> cached bundle
+	ManifestPath string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
+	CacheDir     string // raw/UnityCache/Shared
+	// CacheFallback is a second bundle cache, tried when CacheDir lacks a bundle (the server inside the APK:
+	// bundles being moved from its import folder into the game's own Unity cache).
+	CacheFallback string
+	Bundles       map[string]Bundle // CDN path -> cached bundle
 	// UnknownErrorCode is the X-Error-Code for endpoints the server doesn't know (13000 DbConnectFailed).
 	UnknownErrorCode int
 	// Strict disables the generic (shape-only) replies for endpoints without a handler.
@@ -219,6 +222,11 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logReco
 			dir = b.Dir
 		}
 		file = filepath.Join(dir, filepath.FromSlash(b.Name), b.Hash128, "__data")
+		if b.Dir == "" && s.cfg.CacheFallback != "" {
+			if _, err := os.Stat(file); err != nil {
+				file = filepath.Join(s.cfg.CacheFallback, filepath.FromSlash(b.Name), b.Hash128, "__data")
+			}
+		}
 		rec.Note = b.Name + " " + b.Hash128
 		if b.Dir != "" {
 			rec.Note += " (rebuilt)"

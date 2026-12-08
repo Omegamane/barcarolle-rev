@@ -11,6 +11,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash/adler32"
+	"hash/crc32"
+	"strconv"
 	"strings"
 )
 
@@ -18,6 +20,7 @@ import (
 const (
 	LibName      = "lib/arm64-v8a/libil2cpp.so"
 	MetaName     = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
+	BootName     = "assets/bin/Data/boot.config"
 	ManifestName = "AndroidManifest.xml"
 	DexName      = "classes.dex"
 
@@ -361,4 +364,104 @@ func patchDex(p *Profile, data []byte) ([]byte, error) {
 		return nil, err
 	}
 	return b, nil
+}
+
+// axmlAppendString adds s at the end of the manifest's string pool and returns the new document and
+// the string's index. Existing indexes don't move, so nothing else needs renumbering (strings tied to
+// attribute resource ids sit at the start of the pool).
+func axmlAppendString(d []byte, s string) ([]byte, int, error) {
+	off := 8
+	if off+28 > len(d) || binary.LittleEndian.Uint16(d[off:]) != 0x0001 {
+		return nil, 0, errf("%s: no string pool after the header", ManifestName)
+	}
+	le := binary.LittleEndian
+	hsz := int(le.Uint16(d[off+2:]))
+	csz := int(le.Uint32(d[off+4:]))
+	n := int(le.Uint32(d[off+8:]))
+	styles := int(le.Uint32(d[off+12:]))
+	flags := le.Uint32(d[off+16:])
+	so := int(le.Uint32(d[off+20:]))
+	if styles != 0 {
+		return nil, 0, errf("%s: string pool has styles", ManifestName)
+	}
+	var enc []byte
+	if flags&0x100 != 0 { // UTF-8: UTF-16 length, byte length, bytes, NUL
+		u16 := len([]rune(s))
+		if u16 > 0x7f || len(s) > 0x7f {
+			return nil, 0, errf("%s: string too long", ManifestName)
+		}
+		enc = append([]byte{byte(u16), byte(len(s))}, s...)
+		enc = append(enc, 0)
+	} else {
+		r := []rune(s)
+		enc = le.AppendUint16(nil, uint16(len(r)))
+		for _, c := range r {
+			enc = le.AppendUint16(enc, uint16(c))
+		}
+		enc = append(enc, 0, 0)
+	}
+	data := d[off+so : off+csz]
+	var pool []byte
+	pool = append(pool, d[off:off+hsz]...)
+	pool = append(pool, d[off+hsz:off+hsz+4*n]...)
+	pool = le.AppendUint32(pool, uint32(len(data)))
+	pool = append(pool, data...)
+	pool = append(pool, enc...)
+	for len(pool)%4 != 0 {
+		pool = append(pool, 0)
+	}
+	le.PutUint32(pool[4:], uint32(len(pool)))
+	le.PutUint32(pool[8:], uint32(n+1))
+	le.PutUint32(pool[20:], uint32(so+4))
+	out := append(append(append([]byte{}, d[:off]...), pool...), d[off+csz:]...)
+	le.PutUint32(out[4:], uint32(len(out)))
+	return out, n, nil
+}
+
+// setApplicationClass points <application android:name> at class (for the server-in-the-APK build).
+func setApplicationClass(d []byte, class string) ([]byte, error) {
+	out, idx, err := axmlAppendString(d, class)
+	if err != nil {
+		return nil, err
+	}
+	hits, err := axmlFindAttr(out, "application", "name")
+	if err != nil {
+		return nil, err
+	}
+	if len(hits) != 1 || hits[0].dataType != 0x03 {
+		return nil, errf("%s: expected one string <application android:name>, found %d", ManifestName, len(hits))
+	}
+	p := hits[0].pos
+	binary.LittleEndian.PutUint32(out[p-8:], uint32(idx)) // rawValue
+	binary.LittleEndian.PutUint32(out[p:], uint32(idx))   // typed value data
+	return out, nil
+}
+
+// bootBuildDate splits boot.config around its buildDate value and returns the value for root.
+// Unity extracts global-metadata.dat to Android/data/<package>/files/il2cpp/ and only extracts it again
+// when buildDate (kept in il2cpp/unity.ver) changes: without a new buildDate a device keeps the server
+// address of the first patched APK it ran.
+func bootBuildDate(d []byte, root string) (pre []byte, old int64, post []byte, newDate int64, err error) {
+	i := bytes.Index(d, []byte("\nbuildDate="))
+	if i < 0 {
+		return nil, 0, nil, 0, errf("%s: no buildDate line", BootName)
+	}
+	a := i + len("\nbuildDate=")
+	b := bytes.IndexByte(d[a:], '\n')
+	if b < 0 {
+		return nil, 0, nil, 0, errf("%s: unterminated buildDate", BootName)
+	}
+	old, err = strconv.ParseInt(string(d[a:a+b]), 10, 64)
+	if err != nil {
+		return nil, 0, nil, 0, errf("%s: buildDate %q", BootName, d[a:a+b])
+	}
+	return d[:a], old, d[a+b:], old + 1 + int64(crc32.ChecksumIEEE([]byte(root))), nil
+}
+
+func patchBootConfig(d []byte, root string) ([]byte, error) {
+	pre, _, post, n, err := bootBuildDate(d, root)
+	if err != nil {
+		return nil, err
+	}
+	return append(append(append([]byte{}, pre...), strconv.FormatInt(n, 10)...), post...), nil
 }

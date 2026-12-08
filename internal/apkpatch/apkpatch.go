@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -18,6 +20,55 @@ type Options struct {
 	KeyDir      string    // key.pem + cert.pem (created on first use)
 	SkipBattles bool      // v1.23.0: skip the prologue's two training battles
 	Log         io.Writer // progress lines (nil: none)
+	// Embed, if set, puts the server inside the APK (see dexgen.go): it starts with the game and
+	// listens on 127.0.0.1, so Root should be http://127.0.0.1:8080.
+	Embed *Embed
+}
+
+// Embed is what the server-in-the-APK build adds.
+type Embed struct {
+	// Server executables (static Linux builds of cmd/barcarolle): arm64 phones, 32-bit ARM phones,
+	// x86_64 emulators. A nil one is left out.
+	ARM64, ARM, X8664 []byte
+	// Assets are the server's data files by path under assets/barcarolle/ (master/, rebuilt/,
+	// manifest/DmmAndroid, help/, seed/state/... copied only where the phone has none yet).
+	Assets map[string][]byte
+}
+
+// AssetsDir is where the embedded server's data lives in the APK.
+const AssetsDir = "assets/barcarolle/"
+
+// embedEntry says whether an entry name is one the server-in-the-APK build adds.
+func embedEntry(n string) bool {
+	switch n {
+	case "classes2.dex", "lib/arm64-v8a/libbarcarolle.so", "lib/arm64-v8a/libbarcarolle_x86_64.so",
+		"lib/armeabi-v7a/libbarcarolle.so":
+		return true
+	}
+	return strings.HasPrefix(n, AssetsDir)
+}
+
+// embedEntries lists e's files as APK entries (name order), deflated like the APK's own.
+func (e *Embed) entries(ref *entry) []*entry {
+	files := map[string][]byte{"classes2.dex": appDex()}
+	for name, b := range map[string][]byte{"lib/arm64-v8a/libbarcarolle.so": e.ARM64,
+		"lib/arm64-v8a/libbarcarolle_x86_64.so": e.X8664, "lib/armeabi-v7a/libbarcarolle.so": e.ARM} {
+		if b != nil {
+			files[name] = b
+		}
+	}
+	for p, b := range e.Assets {
+		files[AssetsDir+p] = b
+	}
+	names := keys(files)
+	sort.Strings(names)
+	var out []*entry
+	for _, n := range names {
+		d := files[n]
+		out = append(out, &entry{name: n, nameRaw: []byte(n), madeBy: ref.madeBy, extractVer: 20, method: 8,
+			dtime: ref.dtime, ddate: ref.ddate, raw: deflate(d), data: d})
+	}
+	return out
 }
 
 func logf(w io.Writer, format string, a ...any) {
@@ -69,10 +120,24 @@ func Build(opts Options) error {
 		return err
 	}
 	logf(opts.Log, "  client profile: v%s", prof.Name)
+	manifest := patchManifest
+	if opts.Embed != nil {
+		if seen["classes2.dex"] {
+			return errf("the APK already has a classes2.dex")
+		}
+		manifest = func(d []byte) ([]byte, error) {
+			m, err := patchManifest(d)
+			if err != nil {
+				return nil, err
+			}
+			return setApplicationClass(m, AppClass)
+		}
+	}
 	patchers := map[string]func([]byte) ([]byte, error){
 		LibName:      func(d []byte) ([]byte, error) { return patchLib(prof, d, opts.SkipBattles) },
 		MetaName:     func(d []byte) ([]byte, error) { return patchMetadata(d, []byte(root)) },
-		ManifestName: patchManifest,
+		BootName:     func(d []byte) ([]byte, error) { return patchBootConfig(d, root) },
+		ManifestName: manifest,
 		DexName:      func(d []byte) ([]byte, error) { return patchDex(prof, d) },
 	}
 	var entries []*entry
@@ -96,6 +161,11 @@ func Build(opts Options) error {
 			logf(opts.Log, "  patched %s", e.name)
 		}
 		entries = append(entries, &ne)
+	}
+	if opts.Embed != nil {
+		add := opts.Embed.entries(entries[0])
+		entries = append(entries, add...)
+		logf(opts.Log, "  added the server: classes2.dex (%s), %d more files", AppClass, len(add)-1)
 	}
 	mf, sf, rs := v1Files(entries, key)
 	pos := 1
@@ -188,10 +258,12 @@ func Verify(path, origPath, root string, log io.Writer) error {
 		}
 	}
 	extra := 0
+	_, embedded := newE["classes2.dex"]
 	for n := range newE {
 		if _, ok := oldE[n]; !ok {
-			switch n {
-			case "META-INF/MANIFEST.MF", "META-INF/CERT.SF", "META-INF/CERT.RSA":
+			switch {
+			case n == "META-INF/MANIFEST.MF", n == "META-INF/CERT.SF", n == "META-INF/CERT.RSA",
+				embedded && embedEntry(n):
 				extra++
 			default:
 				return errf("entry list differs from the original (%s)", n)
@@ -201,7 +273,7 @@ func Verify(path, origPath, root string, log io.Writer) error {
 	if len(newE)-extra != len(oldE) {
 		return errf("entry list differs from the original")
 	}
-	patched := map[string]bool{LibName: true, MetaName: true, ManifestName: true, DexName: true}
+	patched := map[string]bool{LibName: true, MetaName: true, BootName: true, ManifestName: true, DexName: true}
 	for n, oi := range oldE {
 		ni := newE[n]
 		if ni == nil {
@@ -243,6 +315,22 @@ func Verify(path, origPath, root string, log io.Writer) error {
 	}
 	logf(log, "  %s: exactly the expected patches (%d ranges; @%#x now % x%s)", LibName, len(dl), prof.libOff, libNew, form)
 
+	bo, bn := zo.get(BootName).data, z.get(BootName).data
+	pre, oldDate, post, _, err := bootBuildDate(bo, "")
+	if err != nil {
+		return err
+	}
+	newDate, perr := strconv.ParseInt(string(bytes.TrimSuffix(bytes.TrimPrefix(bn, pre), post)), 10, 64)
+	if !bytes.HasPrefix(bn, pre) || !bytes.HasSuffix(bn, post) || perr != nil || newDate == oldDate {
+		return errf("%s: expected only buildDate changed", BootName)
+	}
+	if root != "" {
+		if want, _ := patchBootConfig(bo, root); !bytes.Equal(want, bn) {
+			return errf("%s: buildDate does not match root %s", BootName, root)
+		}
+	}
+	logf(log, "  %s: buildDate %d -> %d (Unity re-extracts the metadata)", BootName, oldDate, newDate)
+
 	mo, mn := zo.get(MetaName).data, z.get(MetaName).data
 	hits, err := findLiterals(mo, metaOld)
 	if err != nil || len(hits) != 1 {
@@ -272,21 +360,22 @@ func Verify(path, origPath, root string, log io.Writer) error {
 	logf(log, "  %s: literal #%d = %q (len %d); no other bytes changed", MetaName, h.idx, lit, newLen)
 
 	xo, xn := zo.get(ManifestName).data, z.get(ManifestName).data
-	attrs, err := axmlFindAttr(xn, "application", "networkSecurityConfig")
-	if err != nil || len(attrs) != 1 {
-		return errf("%s: networkSecurityConfig not found", ManifestName)
-	}
-	dx, _ := diffRanges(xo, xn)
-	bad := attrs[0].data != nscNew || len(dx) == 0
-	for _, r := range dx {
-		if !(attrs[0].pos <= r.a && r.b <= attrs[0].pos+4) {
-			bad = true
+	if embedded {
+		// The server-in-the-APK manifest: exactly the usual patch plus the application class.
+		m, err := patchManifest(xo)
+		if err == nil {
+			m, err = setApplicationClass(m, AppClass)
 		}
+		if err != nil || !bytes.Equal(m, xn) {
+			return errf("%s: not the expected server-in-the-APK manifest", ManifestName)
+		}
+		if err := dexCheckHeader(z.get("classes2.dex").data, "classes2.dex"); err != nil {
+			return err
+		}
+		logf(log, "  %s: networkSecurityConfig patched, <application android:name> = %s; classes2.dex valid", ManifestName, AppClass)
+	} else if err := verifyManifest(xo, xn, log); err != nil {
+		return err
 	}
-	if bad {
-		return errf("%s: unexpected state value=%#x diff=%v", ManifestName, attrs[0].data, dx)
-	}
-	logf(log, "  %s: <application networkSecurityConfig> = @0x%08x; no other bytes changed", ManifestName, attrs[0].data)
 
 	do, dn := zo.get(DexName).data, z.get(DexName).data
 	if err := dexCheckHeader(dn, "output "+DexName); err != nil {
@@ -331,3 +420,22 @@ func Verify(path, origPath, root string, log io.Writer) error {
 
 // RootFits reports whether root fits in place of the original server URL.
 func RootFits(root string) bool { return len(root) <= len(metaOld) }
+
+func verifyManifest(xo, xn []byte, log io.Writer) error {
+	attrs, err := axmlFindAttr(xn, "application", "networkSecurityConfig")
+	if err != nil || len(attrs) != 1 {
+		return errf("%s: networkSecurityConfig not found", ManifestName)
+	}
+	dx, _ := diffRanges(xo, xn)
+	bad := attrs[0].data != nscNew || len(dx) == 0
+	for _, r := range dx {
+		if !(attrs[0].pos <= r.a && r.b <= attrs[0].pos+4) {
+			bad = true
+		}
+	}
+	if bad {
+		return errf("%s: unexpected state value=%#x diff=%v", ManifestName, attrs[0].data, dx)
+	}
+	logf(log, "  %s: <application networkSecurityConfig> = @0x%08x; no other bytes changed", ManifestName, attrs[0].data)
+	return nil
+}

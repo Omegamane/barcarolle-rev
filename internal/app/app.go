@@ -23,22 +23,23 @@ import (
 
 // Options are the server's paths and switches (cmd/server's flags).
 type Options struct {
-	Addr         string // game API + CDN listen address (IPv4 unless it starts with "[")
-	MasterDir    string // master data cache files (m!N)
-	CacheDir     string // Unity bundle cache (<name>/<hash128>/__data)
-	BundleDeps   string // bundle list (tools/bundle_deps.py)
-	RebuiltDir   string // rebuilt bundles and their bundles.json (tools/rebuild_ui.py)
-	Manifest     string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
-	DB           string // player data file
-	LogDir       string // JSONL request logs
-	UnknownCode  int    // X-Error-Code for unknown endpoints
-	Strict       bool   // no generic replies
-	DevGrant     int    // give this owner a test pack at startup
-	AdminAddr    string // admin page (loopback only; empty = off)
-	CalendarPath string // event calendar chosen in the admin page
-	PublicURL    string // address the device reaches this server at (help pages are linked under it)
-	HelpDir      string // help pages that replace the official site's
-	SkipTutorial bool   // new guests start with the tutorial done
+	Addr          string // game API + CDN listen address (IPv4 unless it starts with "[")
+	MasterDir     string // master data cache files (m!N)
+	CacheDir      string // Unity bundle cache (<name>/<hash128>/__data)
+	CacheFallback string // a second one, tried when CacheDir lacks a bundle
+	BundleDeps    string // bundle list (tools/bundle_deps.py)
+	RebuiltDir    string // rebuilt bundles and their bundles.json (tools/rebuild_ui.py)
+	Manifest      string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
+	DB            string // player data file
+	LogDir        string // JSONL request logs
+	UnknownCode   int    // X-Error-Code for unknown endpoints
+	Strict        bool   // no generic replies
+	DevGrant      int    // give this owner a test pack at startup
+	AdminAddr     string // admin page (loopback only; empty = off)
+	CalendarPath  string // event calendar chosen in the admin page
+	PublicURL     string // address the device reaches this server at (help pages are linked under it)
+	HelpDir       string // help pages that replace the official site's
+	SkipTutorial  bool   // new guests start with the tutorial done
 
 	// For replays (internal/replay): a nil Now/Rand means the real clock and crypto/rand; an empty DB
 	// keeps players in memory only; an empty LogDir or CalendarPath writes no log or calendar file.
@@ -204,6 +205,7 @@ func Build(o Options) (*server.Server, error) {
 		LogDir:           o.LogDir,
 		ManifestPath:     o.Manifest,
 		CacheDir:         o.CacheDir,
+		CacheFallback:    o.CacheFallback,
 		Bundles:          bundles,
 		UnknownErrorCode: o.UnknownCode,
 		Strict:           o.Strict,

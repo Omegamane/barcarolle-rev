@@ -193,7 +193,10 @@ The starter account showed as expected: "Guest", Rank 1, AP 60/60, 6,000 stones,
   from `LoadingMainView` and a material. The v1.0.5 player picks **Vulkan** on the emulator, but some shaders in our
   (newer) bundles have no Vulkan variant. Unity accepts `-force-gles` from the `unity` intent extra
   (`UnityPlayerActivity.onCreate` → `updateUnityCommandLineArguments`, a one-instruction `return-object` in our dex, so
-  no in-place patch). Workaround: turn off Vulkan in the emulator. Open: an APK-side fix for real phones.
+  no in-place patch). Workaround: turn off Vulkan in the emulator. **Not needed with v1.23.0** (checked 2026-12-08 with
+  UnityPy): its `sharedassets0` shaders are GLES2/GLES3 only (compiler platforms 5, 9), like every cached bundle, while
+  v1.0.5's are GLES3 + Vulkan (9, 18). The v1.23.0 player was built for OpenGL ES only, so it never picks Vulkan (only
+  Unity's stock `unity default resources` carry a Vulkan variant). To confirm on a Vulkan-on emulator or phone.
 - **Empty gacha screen and missions:** see "Master data gaps" below.
 
 ### Observed on the emulator (patched v1.0.5, 2026-12-06, `tools/logserver.py`)
@@ -1083,6 +1086,58 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
 10. **Transfer codes over HTTP** (v1.23.0, 2026-12-07; see "Account transfer"). `bl isDmmEnvironment` in
    `TransferCodeIssueTask.initialize` (0x1DFF82C) and `TransferCodeVerifyTask.initialize` (0x1DFFF2C) → `mov w0, wzr`, as a
    Google build: issue goes as Guest, verify as None (built-in token), and after verify the device signs in as Guest.
+
+11. **Server inside the APK** (2026-12-08, `barcarolle patch -standalone`, `internal/apkpatch/dexgen.go`, `cmd/barcarolle/android.go`;
+    the root is `http://127.0.0.1:8080`). The APK gains:
+    - `classes2.dex`, written by the patcher's own dex writer: `barcarolle.App extends com.dmm.asdk.unity.DmmApplication`,
+      whose `onCreate` calls `super.onCreate()` and then starts
+      `<nativeLibraryDir>/libbarcarolle.so android -apk <sourceDir> -lib <nativeLibraryDir> -files <filesDir>`
+      (`libbarcarolle_x86_64.so` when `os.arch` is x86_64) with `ProcessBuilder`, inside a catch-all.
+    - `AndroidManifest.xml`: `<application android:name>` points at it (the class name is appended to the string pool, so
+      no index moves).
+    - The server binaries, packed as libraries. `extractNativeLibs="true"` makes Android unpack `lib/<abi>/lib*.so`, and
+      files in the native library folder may be executed. They are static `GOOS=linux` builds, because `android/arm` and
+      `android/amd64` need cgo (the NDK).
+    - `assets/barcarolle/`: the server's data. The server unpacks it when the APK's size or mtime changes; `seed/` files
+      only where none exist.
+
+    On the phone:
+    - The server logs to `server.log` (nobody reads its stdout or stderr: fds 1 and 2 are moved there and SIGPIPE is
+      ignored).
+    - It uses `Android/data/<package>/files/barcarolle/` when writable, else the private files folder.
+    - It listens on 127.0.0.1 only (8080 game, 8081 admin) and exits when re-parented (the game's process is gone).
+    - A second start finds the port busy and exits.
+
+    Bundles are not in the APK: Unity finds them in its cache (`Android/data/<package>/files/UnityCache/Shared`,
+    `<bundle>/<hash128>/__data` + `__info`), which is exactly the layout of `raw/UnityCache/Shared`.
+    Found on the emulator 2026-12-08:
+    - **adb can't write into the Unity cache.** The game creates its folders as `drwxr-s---` (group
+      `ext_data_rw`, no group write), and `adb push` fails with `secure_mkdirs() failed: Permission denied`.
+      The player pushes into `files/barcarolle/cache/` instead. The server runs as the game, so at start
+      (`importCache`) it can move those `shell`-owned folders into the Unity cache: 17,424 renames took 46 s.
+    - **The server needs `bundle_deps.json`** (4.3 MB, now in `assets/barcarolle/`). Without it, every bundle
+      missing from the device was a 404: menus stayed closed, as the player saw it.
+    - **Unity expires cached bundles.** A bundle's `__info` reads `-1`, last-used Unix time, file count, then
+      the file names. At game start Unity deletes entries unused for `Caching.expirationDelay` (default 150 days;
+      the game never sets it). The copied bundles date from 2022–23, so the first import lost 7,623 of 17,694.
+      The import now sets each `__info` time to now before the move, and every start marks entries unused for
+      30 days as used (`checkUnityCache`; 9,733 marked in 24 s with none lost). The server keeps no copy, so a
+      device left unplayed for over 120 days could still lose some; push the cache again then.
+    - **A minute of black screen at every start with the full cache.** `FileManager.<initCachingSystem>d__35`
+      (`0x9ee5cc`) waits for `Caching.ready`. Unity sets it only after scanning every cache entry, so the time between the
+      manifest request and GameStartup grows with the cache: 1.6 s with 289 bundles, 51–63 s with 17,713 on the x86_64
+      emulator (Unity's ARM code runs under translation there). The original game had the same scan on players' phones.
+      Not patched; time it on a real phone (Phase 8).
+
+    **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
+    reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and
+    the only 404s were the never-cached `ui/limited_time` voices. The first try showed a black screen with
+    `Curl error 7 ... 10.0.2.2`, which led to patch 12.
+12. **boot.config `buildDate`** (2026-12-08, both patchers): Unity extracts `global-metadata.dat` (with the server address)
+    to `Android/data/<package>/files/il2cpp/`. It extracts it again only when `buildDate` changes; the value is kept in
+    `il2cpp/unity.ver` as a little-endian int64 (638138546846953060 = the original's). Every patched APK had kept the original
+    value, so a device kept the address of the first patched APK it ran. The patchers now set it to
+    `buildDate + 1 + crc32(root)`.
 
 ## Open items (carried into Phases 3–4)
 
