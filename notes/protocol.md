@@ -1135,6 +1135,17 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       of a folder silently drops setgid, and files made later get the user's own group, which adb can't read. Android's
       umask is 077. The server sets umask 007, never chmods a folder, and repairs older trees by recreating folders and
       rewriting files (`shareWithAdb`).
+    - **Security review, the other findings (2026-12-08):**
+      - Help files are now opened through `os.Root`. Before, `/help/..\..\file` escaped the folder on Windows, because
+        `path.Clean` ignores backslashes.
+      - The msgpack length check no longer overflows. On 32-bit ARM, a crafted length made the decoder panic.
+      - Both listeners now have read timeouts (`app.serveHTTP`).
+      - New fuzz tests: `FuzzDecode` and `FuzzOpen`.
+      - govulncheck found no vulnerabilities.
+      - `barcarolle serve` accepts this PC only unless given `-lan`. A WSL listener on 127.0.0.1 never reaches
+        Windows, so the Windows emulator needs `-lan` there. `cmd/server`, the developer server, keeps `0.0.0.0`.
+      - On Android 10 and older (the game's minSdk is 23), apps with storage permission can read `Android/data`.
+        The user chose a warning: one in `server.log` and one in the README.
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

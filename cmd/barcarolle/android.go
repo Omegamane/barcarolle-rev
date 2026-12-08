@@ -58,6 +58,11 @@ func androidServe(args []string) error {
 	log.SetOutput(f)
 	log.Printf("barcarolle android: pid %d, parent %d, lib %s, data %s", os.Getpid(), os.Getppid(), *lib, dir)
 
+	if sdk := androidSDK(); sdk > 0 && sdk < 30 {
+		log.Printf("WARNING: Android API %d (10 or older): apps with storage permission can read and change this folder "+
+			"(accounts, login tokens, the admin key). Install only apps you trust on this phone.", sdk)
+	}
+
 	go func(parent int) { // the game's process gone (we were re-parented): stop
 		for range time.Tick(2 * time.Second) {
 			if os.Getppid() != parent {
@@ -365,4 +370,14 @@ func phoneAdmin(args []string) error {
 	fmt.Println("Opening it in the browser with the phone's key; the browser then keeps it in a cookie.")
 	openBrowser(url + "?key=" + key)
 	return nil
+}
+
+// androidSDK is the phone's API level (getprop ro.build.version.sdk), 0 if unknown.
+func androidSDK() int {
+	out, err := exec.Command("getprop", "ro.build.version.sdk").Output()
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	return n
 }

@@ -95,10 +95,10 @@ func Run(o Options, ready func(adminURL string)) error {
 		}
 		adminURL = fmt.Sprintf("http://%s/admin/", aln.Addr())
 		log.Printf("admin page: %s", adminURL)
-		go func() { errc <- http.Serve(aln, srv.AdminHandler()) }()
+		go func() { errc <- serveHTTP(aln, srv.AdminHandler()) }()
 	}
 	log.Printf("listening on %s (%s), logging to %s", ln.Addr(), network, abs)
-	go func() { errc <- http.Serve(ln, srv) }()
+	go func() { errc <- serveHTTP(ln, srv) }()
 	if ready != nil {
 		ready(adminURL)
 	}
@@ -226,4 +226,12 @@ func Build(o Options) (*server.Server, error) {
 		log.Printf("dev-grant: %s", msg)
 	}
 	return srv, nil
+}
+
+// serveHTTP serves h with timeouts on reading requests, so connections that send nothing (or a byte a minute) are
+// closed instead of piling up: the game server listens on the LAN. Writes have no limit (bundles are large).
+func serveHTTP(ln net.Listener, h http.Handler) error {
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 20 * time.Second, ReadTimeout: 2 * time.Minute,
+		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
+	return srv.Serve(ln)
 }

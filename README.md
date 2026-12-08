@@ -54,7 +54,7 @@ Some things can't come back as they were:
 - **The game's app data** from a device that played it: the `files/` folder of the app, specifically
   - `files/w.dgs.rel.mas/` (the encrypted master data cache)
   - `files/UnityCache/Shared/` (the asset bundle cache, about 5 GB)
-- **Go 1.22+**, **Python 3.10+**, `openssl`.
+- **Go 1.24+**, **Python 3.10+**, `openssl`.
 - An **Android emulator** (an x86_64 AVD with ARM translation works) or an arm64 phone.
 
 Python dependencies go in a local folder, and the tools run with `PYTHONPATH=.pydeps`:
@@ -144,7 +144,12 @@ barcarolle setup -from-repo DIR    copy the game files from this repository into
 barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http://192.168.x.y:8080)
 barcarolle patch -standalone       an APK with the server inside (a phone needs no PC)
 barcarolle verify FILE.apk         check a patched APK
+barcarolle admin                   open the admin page of the server inside the APK (phone on adb)
 ```
+
+`serve` accepts connections from this PC only, unless you add `-lan`. Use `-lan` for a phone over Wi-Fi, or
+when the program runs inside WSL and the emulator runs on Windows. With `-lan`, every device on your network can
+reach the game server; the admin page always stays local. `serve` prints a note when the APK's address needs `-lan`.
 
 It works on one **data folder**: `-data DIR`; else the folder named on the first line of `barcarolle-data.txt`
 next to the program; else `barcarolle-data/` next to it; else the repository it is started from. A data folder
@@ -156,7 +161,8 @@ for, which `serve` uses for the help pages. **The data folder holds your game fi
 On Windows with the repository inside WSL, nothing has to be copied: put `barcarolle.exe` in a Windows folder
 and next to it a `barcarolle-data.txt` whose first line is the repository's Windows path (`wslpath -w .` prints
 it, e.g. `\\wsl.localhost\Ubuntu\home\you\barcarolle-rev`). Double-clicking the program then starts the
-server on that repository and opens the admin page; the emulator reaches it as `10.0.2.2:8080`, as before. Run
+server on that repository and opens the admin page. The Windows emulator reaches it as `10.0.2.2:8080`, without
+`-lan`. Run
 one server at a time: a server still running inside WSL holds port 8080.
 
 ### Server inside the APK (phones)
@@ -171,7 +177,9 @@ started with the game, and the game connects to `http://127.0.0.1:8080`. How it 
   accounts and event calendar also go in, but only as a starting point for a phone that has none (`-no-accounts`
   leaves them out).
 - The server keeps its accounts and logs in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`.
-  `adb pull` copies them for a backup.
+  `adb pull` copies them for a backup. On Android 10 and older, any app with storage permission can also read and
+  change that folder, including the accounts, the login tokens and the admin key. `server.log` warns about it. Install
+  only apps you trust on such a phone.
 - The admin page needs a key, because any other app on the phone could reach its port. The server makes the key on
   its first start and keeps it in that folder, where only the game and adb can read it. To use the page, connect the
   phone with adb and run `barcarolle admin` on the PC: it forwards the page to `http://127.0.0.1:8091/admin/`

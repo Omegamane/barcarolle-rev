@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 )
 
@@ -32,18 +31,39 @@ p { font-size: 16px; margin: 0 0 12px; }
 </body></html>
 `))
 
+// helpFile opens rel inside Config.HelpDir, or returns nil. The server listens on the LAN, so rel must not
+// reach outside the folder: os.Root refuses ".." and symlinks that leave it, and backslashes and colons
+// (path separators and drive letters on Windows, which path.Clean doesn't know) are refused outright.
+func (s *Server) helpFile(rel string) (*os.File, os.FileInfo) {
+	if s.cfg.HelpDir == "" || rel == "" || strings.ContainsAny(rel, `\:`) {
+		return nil, nil
+	}
+	root, err := os.OpenRoot(s.cfg.HelpDir)
+	if err != nil {
+		return nil, nil
+	}
+	defer root.Close()
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil, nil
+	}
+	if st, err := f.Stat(); err == nil && st.Mode().IsRegular() {
+		return f, st
+	}
+	f.Close()
+	return nil, nil
+}
+
 // serveHelp answers /help/<path>: a file from Config.HelpDir, or the placeholder page of the Help
 // topic whose bodyUrl is this path.
 func (s *Server) serveHelp(w http.ResponseWriter, r *http.Request, rec *logRecord) {
 	rel := strings.TrimPrefix(path.Clean("/"+strings.TrimPrefix(r.URL.Path, "/help/")), "/")
-	if s.cfg.HelpDir != "" && rel != "" {
-		file := filepath.Join(s.cfg.HelpDir, filepath.FromSlash(rel))
-		if st, err := os.Stat(file); err == nil && st.Mode().IsRegular() {
-			rec.Note = "help file " + rel
-			http.ServeFile(w, r, file)
-			rec.Response = responseLog{Status: http.StatusOK, Size: int(st.Size())}
-			return
-		}
+	if f, st := s.helpFile(rel); f != nil {
+		defer f.Close()
+		rec.Note = "help file " + rel
+		http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+		rec.Response = responseLog{Status: http.StatusOK, Size: int(st.Size())}
+		return
 	}
 	topic, category := s.helpTopic(rel)
 	if topic == nil {

@@ -279,7 +279,7 @@ type decoder struct {
 }
 
 func (d *decoder) take(n int) ([]byte, error) {
-	if n < 0 || d.p+n > len(d.b) {
+	if n < 0 || n > len(d.b)-d.p { // not d.p+n: that overflows on 32-bit ARM
 		return nil, errShort
 	}
 	s := d.b[d.p : d.p+n]

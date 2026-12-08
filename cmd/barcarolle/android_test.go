@@ -93,3 +93,20 @@ func TestAdminKeyFile(t *testing.T) {
 		t.Errorf("second start: %q, %v; want the same key", k2, err)
 	}
 }
+
+func TestLANHint(t *testing.T) {
+	for _, c := range []struct {
+		addr, root string
+		wsl, hint  bool
+	}{
+		{"127.0.0.1:8080", "http://10.0.2.2:8080", false, false},
+		{"127.0.0.1:8080", "http://10.0.2.2:8080", true, true}, // WSL: the Windows emulator can't reach loopback
+		{"127.0.0.1:8080", "http://127.0.0.1:8080", false, false},
+		{"127.0.0.1:8080", "http://192.168.1.20:8080", false, true},
+		{"0.0.0.0:8080", "http://192.168.1.20:8080", true, false},
+	} {
+		if got := lanHint(c.addr, c.root, c.wsl) != ""; got != c.hint {
+			t.Errorf("%s for %s (wsl %v): hint %v, want %v", c.addr, c.root, c.wsl, got, c.hint)
+		}
+	}
+}

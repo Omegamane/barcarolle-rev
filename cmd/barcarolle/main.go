@@ -24,6 +24,8 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -197,7 +199,8 @@ func (l layout) missing() []string {
 func serve(args []string, double bool) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	data := fs.String("data", "", "data folder")
-	addr := fs.String("addr", "0.0.0.0:8080", "game server listen address (IPv4)")
+	addr := fs.String("addr", "", "game server listen address (IPv4; default 127.0.0.1:8080, or 0.0.0.0:8080 with -lan)")
+	lan := fs.Bool("lan", false, "let other devices on your network reach the game server (a phone over Wi-Fi; a Windows emulator when this runs in WSL)")
 	admin := fs.String("admin", "127.0.0.1:8081", "admin page address (loopback only; empty = off)")
 	public := fs.String("public-url", "", "address the device reaches the server at (default: the root the APK was patched for)")
 	skipTut := fs.Bool("skip-tutorial", false, "new guests start with the tutorial done (no prologue)")
@@ -210,6 +213,12 @@ func serve(args []string, double bool) error {
 	}
 	o := app.Defaults()
 	o.Addr, o.AdminAddr, o.SkipTutorial = *addr, *admin, *skipTut
+	if o.Addr == "" {
+		o.Addr = "127.0.0.1:8080" // only this PC: nothing exposed unless the player asks (-lan)
+		if *lan {
+			o.Addr = "0.0.0.0:8080"
+		}
+	}
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
 	o.PublicURL = l.loadConfig().Root
@@ -223,12 +232,39 @@ func serve(args []string, double bool) error {
 		if adminURL != "" {
 			fmt.Printf("  Admin page:   %s\n", adminURL)
 		}
+		if hint := lanHint(o.Addr, o.PublicURL, isWSL()); hint != "" {
+			fmt.Println("  Note:        ", hint)
+		}
 		fmt.Println("  Stop:         close this window or press Ctrl+C")
 		fmt.Println()
 		if *open && adminURL != "" {
 			openBrowser(adminURL)
 		}
 	})
+}
+
+// lanHint explains why a device may not reach a server that listens on loopback only.
+func lanHint(addr, publicURL string, wsl bool) string {
+	if h, _, err := net.SplitHostPort(addr); err != nil || !net.ParseIP(h).IsLoopback() {
+		return ""
+	}
+	host := ""
+	if u, err := url.Parse(publicURL); err == nil {
+		host = u.Hostname()
+	}
+	switch {
+	case host != "" && host != "10.0.2.2" && !(net.ParseIP(host) != nil && net.ParseIP(host).IsLoopback()) && host != "localhost":
+		return "the APK connects to " + host + ", but this server only accepts this PC: start it with -lan"
+	case wsl:
+		return "running in WSL: a Windows emulator can't reach a server that only accepts this PC: start it with -lan"
+	}
+	return ""
+}
+
+// isWSL reports whether this runs inside the Windows Subsystem for Linux.
+func isWSL() bool {
+	b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
+	return strings.Contains(strings.ToLower(string(b)), "microsoft")
 }
 
 func openBrowser(url string) {
@@ -303,6 +339,9 @@ func doPatch(l layout, po patchOpts) error {
 		}
 	}
 	fmt.Printf("\nInstall it with: adb install -r %s\n", opts.Out)
+	if !*po.standalone && lanHint("127.0.0.1:8080", opts.Root, false) != "" {
+		fmt.Println("The APK connects over your network: start the server with: barcarolle serve -lan")
+	}
 	if *po.standalone {
 		fmt.Println("Then copy the game's bundles (your data folder's cache/) into Android/data/" + gamePackage + "/files/barcarolle/cache/ on the phone: see the README.")
 	}
