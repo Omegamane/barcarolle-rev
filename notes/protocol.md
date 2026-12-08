@@ -1128,6 +1128,13 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       manifest request and GameStartup grows with the cache: 1.6 s with 289 bundles, 51–63 s with 17,713 on the x86_64
       emulator (Unity's ARM code runs under translation there). The original game had the same scan on players' phones.
       Not patched; time it on a real phone (Phase 8).
+    - **Admin key and folder modes** (security review, 2026-12-08). Any app on the phone can reach the loopback ports,
+      so the admin page requires `barcarolle/admin-key`: `?key=` once, then a cookie; `barcarolle admin` on a PC reads
+      the key with adb and forwards the page to :8091. adb's shell reads the server's folder through the group
+      `ext_data_rw`: Android makes `files/` setgid with that group, but the game's user isn't in it, so any `chmod`
+      of a folder silently drops setgid, and files made later get the user's own group, which adb can't read. Android's
+      umask is 077. The server sets umask 007, never chmods a folder, and repairs older trees by recreating folders and
+      rewriting files (`shareWithAdb`).
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

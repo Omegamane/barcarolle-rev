@@ -25,10 +25,12 @@ package server
 // MasterDataVersionCheck (a scene change); restarting the app always shows everything.
 //
 // Requests must name a loopback host (no DNS rebinding) and POSTs must be JSON (a page on another
-// site can't send that without a CORS preflight, which is never answered).
+// site can't send that without a CORS preflight, which is never answered). With Config.AdminKey set,
+// they must also carry the key: ?key= once (answered with a cookie and a redirect without it), then the cookie.
 
 import (
 	"bytes"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -92,7 +94,37 @@ func (s *Server) AdminHandler() http.Handler {
 		}
 		s.adminReply(w, r, s.adminImport)
 	})
-	return adminGuard(mux)
+	return adminGuard(adminKeyGuard(s.cfg.AdminKey, mux))
+}
+
+const adminCookie = "barcarolle_admin"
+
+// adminKeyGuard refuses requests without the admin key (see the package comment); key "" lets all through.
+func adminKeyGuard(key string, h http.Handler) http.Handler {
+	if key == "" {
+		return h
+	}
+	same := func(v string) bool { return subtle.ConstantTimeCompare([]byte(v), []byte(key)) == 1 }
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if q := r.URL.Query(); q.Has("key") {
+			if !same(q.Get("key")) {
+				http.Error(w, "admin: wrong key", http.StatusForbidden)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: key, Path: "/admin/", HttpOnly: true,
+				SameSite: http.SameSiteStrictMode})
+			q.Del("key")
+			u := *r.URL
+			u.RawQuery = q.Encode()
+			http.Redirect(w, r, u.String(), http.StatusSeeOther) // the key out of the address bar and history
+			return
+		}
+		if c, err := r.Cookie(adminCookie); err != nil || !same(c.Value) {
+			http.Error(w, "admin: this page needs its key. Open it from a PC with: barcarolle admin", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 // adminGuard refuses requests whose Host isn't a loopback name.

@@ -2,6 +2,8 @@ package main
 
 import (
 	"archive/zip"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,6 +45,7 @@ func androidServe(args []string) error {
 	if err := os.MkdirAll(dir, 0o770); err != nil {
 		return err
 	}
+	shareWithAdb(dir) // adb's shell reads the log, the accounts and the admin key, and pushes the cache
 	logPath := filepath.Join(dir, "server.log")
 	if st, err := os.Stat(logPath); err == nil && st.Size() > 4<<20 {
 		os.Rename(logPath, logPath+".1")
@@ -50,8 +54,6 @@ func androidServe(args []string) error {
 	if err != nil {
 		return err
 	}
-	os.Chmod(dir, 0o770) // group access (adb's shell), also for a folder made by an older build
-	os.Chmod(logPath, 0o660)
 	redirectOutput(f) // stdout and stderr too (panics, the "ERROR:" line in main)
 	log.SetOutput(f)
 	log.Printf("barcarolle android: pid %d, parent %d, lib %s, data %s", os.Getpid(), os.Getppid(), *lib, dir)
@@ -83,8 +85,12 @@ func androidServe(args []string) error {
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
 	o.CacheFallback = unity // bundles not moved yet are in l.cache, the rest in the game's cache
+	if o.AdminKey, err = adminKey(filepath.Join(dir, adminKeyFile)); err != nil {
+		return err
+	}
 	err = app.Run(o, func(adminURL string) {
-		log.Printf("ready: game server %s, admin page %s (open it in the phone's browser)", o.Addr, adminURL)
+		log.Printf("ready: game server %s, admin page %s (needs the key in %s: open it from a PC with `barcarolle admin`)",
+			o.Addr, adminURL, adminKeyFile)
 	})
 	if errors.Is(err, syscall.EADDRINUSE) {
 		log.Printf("%v: a server is already running", err)
@@ -236,6 +242,26 @@ func importCache(src, dst string) {
 	os.RemoveAll(src) // only empty folders and the root __info are left
 }
 
+// adminKeyFile holds the admin page's key, beside server.log: only the game and adb (the phone's owner) can read it.
+const adminKeyFile = "admin-key"
+
+// adminKey reads the admin page's key, making one on the first start. Any other app on the phone can reach the
+// loopback admin port, so the page needs a secret they can't read.
+func adminKey(path string) (string, error) {
+	if b, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(b))) >= 16 {
+		return strings.TrimSpace(string(b)), nil
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	key := hex.EncodeToString(b)
+	if err := os.WriteFile(path, []byte(key+"\n"), 0o660); err != nil {
+		return "", fmt.Errorf("admin key: %w", err)
+	}
+	return key, nil
+}
+
 // cacheBundles is about how many bundles a complete copy of the game's Unity cache holds (17,694 in
 // notes/asset_inventory.json); a phone well below it was never given the cache.
 const cacheBundles = 17000
@@ -295,4 +321,48 @@ func touchInfo(p string, now time.Time) error {
 	}
 	lines[1] = strconv.FormatInt(now.Unix(), 10)
 	return os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o660)
+}
+
+// phoneAdmin opens the admin page of the server inside the APK in this PC's browser: adb forwards a local port
+// to the phone's admin port and reads the key (which only the game and adb can read).
+func phoneAdmin(args []string) error {
+	fs := flag.NewFlagSet("admin", flag.ExitOnError)
+	adb := fs.String("adb", "", "the adb program (default: adb on the PATH)")
+	serial := fs.String("s", "", "the phone's serial, when adb sees more than one device (adb devices)")
+	port := fs.Int("port", 8091, "the port on this PC (8081 is the desktop server's own admin page)")
+	fs.Parse(args)
+	if *adb == "" {
+		p, err := exec.LookPath("adb")
+		if err != nil {
+			return errors.New("adb not found: install the Android SDK platform tools, or pass -adb PATH")
+		}
+		*adb = p
+	}
+	run := func(a ...string) ([]byte, error) {
+		if *serial != "" {
+			a = append([]string{"-s", *serial}, a...)
+		}
+		out, err := exec.Command(*adb, a...).Output()
+		if ee := (*exec.ExitError)(nil); errors.As(err, &ee) {
+			err = fmt.Errorf("adb %s: %v: %s", strings.Join(a, " "), err, strings.TrimSpace(string(ee.Stderr)))
+		}
+		return out, err
+	}
+	keyPath := "/sdcard/Android/data/" + gamePackage + "/files/barcarolle/" + adminKeyFile
+	out, err := run("exec-out", "cat", keyPath)
+	key := strings.TrimSpace(string(out))
+	if err != nil || len(key) != 32 || strings.Trim(key, "0123456789abcdef") != "" {
+		if err == nil {
+			err = errors.New(strings.TrimSpace(string(out)))
+		}
+		return fmt.Errorf("no admin key on the phone (%s): start the game once with the standalone APK (%v)", keyPath, err)
+	}
+	if _, err := run("forward", fmt.Sprintf("tcp:%d", *port), "tcp:8081"); err != nil {
+		return err
+	}
+	url := fmt.Sprintf("http://127.0.0.1:%d/admin/", *port)
+	fmt.Printf("The phone's admin page is at %s (forwarded by adb while the phone stays connected).\n", url)
+	fmt.Println("Opening it in the browser with the phone's key; the browser then keeps it in a cookie.")
+	openBrowser(url + "?key=" + key)
+	return nil
 }

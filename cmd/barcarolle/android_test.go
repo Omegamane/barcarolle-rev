@@ -79,3 +79,17 @@ func TestCheckUnityCacheRefresh(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminKeyFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), adminKeyFile)
+	k1, err := adminKey(p)
+	if err != nil || len(k1) != 32 {
+		t.Fatalf("first key %q, %v", k1, err)
+	}
+	if st, _ := os.Stat(p); st.Mode().Perm()&0o007 != 0 {
+		t.Errorf("key file mode %v: others can read it", st.Mode())
+	}
+	if k2, err := adminKey(p); err != nil || k2 != k1 {
+		t.Errorf("second start: %q, %v; want the same key", k2, err)
+	}
+}

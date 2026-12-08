@@ -31,7 +31,10 @@ type Config struct {
 	// CacheFallback is a second bundle cache, tried when CacheDir lacks a bundle (the server inside the APK:
 	// bundles being moved from its import folder into the game's own Unity cache).
 	CacheFallback string
-	Bundles       map[string]Bundle // CDN path -> cached bundle
+	// AdminKey, when set, must be given once as ?key= on any admin URL (it is then kept in a cookie). The server
+	// inside the APK sets it: any other app on the phone can reach its loopback admin port.
+	AdminKey string
+	Bundles  map[string]Bundle // CDN path -> cached bundle
 	// UnknownErrorCode is the X-Error-Code for endpoints the server doesn't know (13000 DbConnectFailed).
 	UnknownErrorCode int
 	// Strict disables the generic (shape-only) replies for endpoints without a handler.

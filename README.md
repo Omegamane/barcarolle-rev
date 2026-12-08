@@ -171,7 +171,12 @@ started with the game, and the game connects to `http://127.0.0.1:8080`. How it 
   accounts and event calendar also go in, but only as a starting point for a phone that has none (`-no-accounts`
   leaves them out).
 - The server keeps its accounts and logs in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`.
-  `adb pull` copies them for a backup. The admin page is at `http://127.0.0.1:8081/admin/` in the phone's browser.
+  `adb pull` copies them for a backup.
+- The admin page needs a key, because any other app on the phone could reach its port. The server makes the key on
+  its first start and keeps it in that folder, where only the game and adb can read it. To use the page, connect the
+  phone with adb and run `barcarolle admin` on the PC: it forwards the page to `http://127.0.0.1:8091/admin/`
+  (`-port`) and opens it with the key. The browser keeps the key in a cookie. Use `-adb PATH` when adb isn't on
+  the PATH, and `-s SERIAL` when more than one device is connected.
 
 The 5 GB of game bundles don't go in the APK. The game loads them from its Unity cache, and asks the server
 only for the ones it lacks. adb can't write into that cache, because the game creates its folders without group
