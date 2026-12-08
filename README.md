@@ -150,6 +150,7 @@ barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http:/
 barcarolle patch -standalone       an APK with the server inside (a phone needs no PC)
 barcarolle verify FILE.apk         check a patched APK
 barcarolle admin                   open the admin page of the server inside the APK (phone on adb)
+barcarolle push                    copy the game's bundles onto the phone (only those it lacks)
 ```
 
 `serve` accepts connections from this PC only, unless you add `-lan`. Use `-lan` for a phone over Wi-Fi, or
@@ -193,15 +194,17 @@ started with the game, and the game connects to `http://127.0.0.1:8080`. How it 
 
 The 5 GB of game bundles don't go in the APK. The game loads them from its Unity cache, and asks the server
 only for the ones it lacks. adb can't write into that cache, because the game creates its folders without group
-write access. So copy your data folder's `cache/` into the server's folder instead (`adb` from the Android SDK
-platform tools):
+write access. So `barcarolle push` copies them into the server's folder instead. Install the APK, start the game
+once (it makes its folders and the admin key), then, with the phone on adb:
 
 ```sh
-adb install -r barcarolle-x-standalone.apk
-adb shell am force-stop jp.co.fanzagames.grisaia_barcarolle_x
-adb shell mkdir -p /sdcard/Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/cache
-adb push barcarolle-data/cache/. /sdcard/Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/cache/
+adb install -r barcarolle-x-standalone.apk     # then start the game once and close it
+barcarolle push                                # -adb PATH, -s SERIAL as for admin
 ```
+
+`push` stops the game, compares the data folder's `cache/` with the bundles already on the phone and sends only
+the missing ones (all of them the first time: 10–15 minutes over USB; `-all` sends everything again). Run it again
+whenever you like: when the phone has every bundle, it says so and sends nothing.
 
 On its next start, the server moves the bundles into the game's Unity cache, which takes no extra space. Until each
 one has moved, the server sends it over HTTP. If the game's cache has fewer than about 17,000 bundles, `server.log`

@@ -127,3 +127,27 @@ func TestBytesToCopy(t *testing.T) {
 		t.Errorf("freeBytes: %d", free)
 	}
 }
+
+func TestListAndLinkBundles(t *testing.T) {
+	src, dst := t.TempDir(), filepath.Join(t.TempDir(), "staging")
+	for _, rel := range []string{"ui/quest/common.assetbundle/aa", "global.assetbundle/bb"} {
+		d := filepath.Join(src, filepath.FromSlash(rel))
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "__data"), []byte("data"), 0o644)
+		os.WriteFile(filepath.Join(d, "__info"), []byte("-1\n1\n1\n__data\n"), 0o644)
+	}
+	os.WriteFile(filepath.Join(src, "__info"), []byte("root"), 0o644)
+	got, err := listBundles(src)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("listBundles: %v, %v", got, err)
+	}
+	if err := linkBundles(src, dst, []string{"ui/quest/common.assetbundle/aa"}); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dst, "ui/quest/common.assetbundle/aa/__info")); err != nil || len(b) == 0 {
+		t.Errorf("linked __info: %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "global.assetbundle")); !os.IsNotExist(err) {
+		t.Errorf("a bundle that wasn't asked for was linked: %v", err)
+	}
+}

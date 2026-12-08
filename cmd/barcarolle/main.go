@@ -7,6 +7,7 @@
 //	barcarolle patch -standalone      the server inside the APK, started with the game
 //	barcarolle verify FILE.apk        check a patched APK against the original
 //	barcarolle admin                  open the admin page of the server inside the APK (phone on adb)
+//	barcarolle push                   copy the bundle cache onto the phone (only what it lacks)
 //	barcarolle android ...            (on the phone) the server inside the APK, started by the game
 //
 // The data folder is -data; else the folder named in barcarolle-data.txt next to the executable; else
@@ -48,6 +49,8 @@ Commands:
   barcarolle verify FILE.apk         check a patched APK against the original
   barcarolle admin                   open the admin page of the server inside the APK, from this PC
                                      (the phone connected with adb; the page needs the phone's key)
+  barcarolle push                    copy the game's bundles onto the phone over adb (only those it
+                                     lacks); for the server inside the APK
 
 Every command takes -data DIR. Without it: the folder named in barcarolle-data.txt next to this
 program, else barcarolle-data next to it, else the repository it is run from. Run "barcarolle <command> -h" for a command's options.
@@ -74,6 +77,8 @@ func main() {
 		err = androidServe(args)
 	case "admin":
 		err = phoneAdmin(args)
+	case "push":
+		err = phonePush(args)
 	case "help":
 		fmt.Print(usage)
 	default:
@@ -343,7 +348,7 @@ func doPatch(l layout, po patchOpts) error {
 		fmt.Println("The APK connects over your network: start the server with: barcarolle serve -lan")
 	}
 	if *po.standalone {
-		fmt.Println("Then copy the game's bundles (your data folder's cache/) into Android/data/" + gamePackage + "/files/barcarolle/cache/ on the phone: see the README.")
+		fmt.Println("Then install it, start the game once, close it and run \"barcarolle push\" with the phone on adb: it copies the game's bundles (see the README).")
 	}
 	return nil
 }

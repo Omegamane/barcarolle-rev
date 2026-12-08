@@ -328,47 +328,202 @@ func touchInfo(p string, now time.Time) error {
 	return os.WriteFile(p, []byte(strings.Join(lines, "\n")), 0o660)
 }
 
-// phoneAdmin opens the admin page of the server inside the APK in this PC's browser: adb forwards a local port
-// to the phone's admin port and reads the key (which only the game and adb can read).
-func phoneAdmin(args []string) error {
-	fs := flag.NewFlagSet("admin", flag.ExitOnError)
-	adb := fs.String("adb", "", "the adb program (default: adb on the PATH)")
-	serial := fs.String("s", "", "the phone's serial, when adb sees more than one device (adb devices)")
-	port := fs.Int("port", 8091, "the port on this PC (8081 is the desktop server's own admin page)")
-	fs.Parse(args)
-	if *adb == "" {
+// adbTool runs adb for the phone commands (admin, push).
+type adbTool struct{ path, serial string }
+
+func adbFlags(fs *flag.FlagSet) *adbTool {
+	t := &adbTool{}
+	fs.StringVar(&t.path, "adb", "", "the adb program (default: adb on the PATH)")
+	fs.StringVar(&t.serial, "s", "", "the phone's serial, when adb sees more than one device (adb devices)")
+	return t
+}
+
+func (t *adbTool) args(a []string) []string {
+	if t.serial != "" {
+		a = append([]string{"-s", t.serial}, a...)
+	}
+	return a
+}
+
+func (t *adbTool) find() error {
+	if t.path == "" {
 		p, err := exec.LookPath("adb")
 		if err != nil {
 			return errors.New("adb not found: install the Android SDK platform tools, or pass -adb PATH")
 		}
-		*adb = p
+		t.path = p
 	}
-	run := func(a ...string) ([]byte, error) {
-		if *serial != "" {
-			a = append([]string{"-s", *serial}, a...)
-		}
-		out, err := exec.Command(*adb, a...).Output()
-		if ee := (*exec.ExitError)(nil); errors.As(err, &ee) {
-			err = fmt.Errorf("adb %s: %v: %s", strings.Join(a, " "), err, strings.TrimSpace(string(ee.Stderr)))
-		}
-		return out, err
+	return nil
+}
+
+// run runs adb and returns its output.
+func (t *adbTool) run(a ...string) ([]byte, error) {
+	out, err := exec.Command(t.path, t.args(a)...).Output()
+	if ee := (*exec.ExitError)(nil); errors.As(err, &ee) {
+		err = fmt.Errorf("adb %s: %v: %s", strings.Join(a, " "), err, strings.TrimSpace(string(ee.Stderr)))
 	}
-	keyPath := "/sdcard/Android/data/" + gamePackage + "/files/barcarolle/" + adminKeyFile
-	out, err := run("exec-out", "cat", keyPath)
+	return out, err
+}
+
+// phoneFiles is the game's external files folder on the phone, as adb's shell sees it.
+const phoneFiles = "/sdcard/Android/data/" + gamePackage + "/files"
+
+// phoneKey reads the admin key of the server inside the APK; it exists once the game has started with that APK.
+func (t *adbTool) phoneKey() (string, error) {
+	keyPath := phoneFiles + "/barcarolle/" + adminKeyFile
+	out, err := t.run("exec-out", "cat", keyPath)
 	key := strings.TrimSpace(string(out))
 	if err != nil || len(key) != 32 || strings.Trim(key, "0123456789abcdef") != "" {
 		if err == nil {
 			err = errors.New(strings.TrimSpace(string(out)))
 		}
-		return fmt.Errorf("no admin key on the phone (%s): start the game once with the standalone APK (%v)", keyPath, err)
+		return "", fmt.Errorf("the server inside the APK hasn't run on this phone (no %s): install the standalone APK and "+
+			"start the game once (%v)", keyPath, err)
 	}
-	if _, err := run("forward", fmt.Sprintf("tcp:%d", *port), "tcp:8081"); err != nil {
+	return key, nil
+}
+
+// phoneAdmin opens the admin page of the server inside the APK in this PC's browser: adb forwards a local port
+// to the phone's admin port and reads the key (which only the game and adb can read).
+func phoneAdmin(args []string) error {
+	fs := flag.NewFlagSet("admin", flag.ExitOnError)
+	adb := adbFlags(fs)
+	port := fs.Int("port", 8091, "the port on this PC (8081 is the desktop server's own admin page)")
+	fs.Parse(args)
+	if err := adb.find(); err != nil {
+		return err
+	}
+	key, err := adb.phoneKey()
+	if err != nil {
+		return err
+	}
+	if _, err := adb.run("forward", fmt.Sprintf("tcp:%d", *port), "tcp:8081"); err != nil {
 		return err
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/admin/", *port)
 	fmt.Printf("The phone's admin page is at %s (forwarded by adb while the phone stays connected).\n", url)
 	fmt.Println("Opening it in the browser with the phone's key; the browser then keeps it in a cookie.")
 	openBrowser(url + "?key=" + key)
+	return nil
+}
+
+// phonePush copies the data folder's bundle cache onto the phone, into the server's import folder (adb can't
+// write into the game's Unity cache; the server moves the bundles there at its next start). Only bundles the
+// phone lacks are sent, unless -all.
+func phonePush(args []string) error {
+	fs := flag.NewFlagSet("push", flag.ExitOnError)
+	data := fs.String("data", "", "data folder")
+	adb := adbFlags(fs)
+	all := fs.Bool("all", false, "send every bundle, even those the phone has")
+	fs.Parse(args)
+	l := resolve(*data)
+	local, err := listBundles(l.cache)
+	if err != nil || len(local) == 0 {
+		return fmt.Errorf("no bundles in %s (%v): run barcarolle setup first", l.cache, err)
+	}
+	if err := adb.find(); err != nil {
+		return err
+	}
+	if _, err := adb.phoneKey(); err != nil { // the game made its folders, so they belong to it, not to adb
+		return err
+	}
+	if _, err := adb.run("shell", "am", "force-stop", gamePackage); err != nil {
+		return err
+	}
+	have := map[string]bool{}
+	if !*all {
+		for _, dir := range []string{phoneFiles + "/UnityCache/Shared", phoneFiles + "/barcarolle/cache"} {
+			out, _ := adb.run("shell", "cd "+dir+" 2>/dev/null && find . -name __data")
+			for _, line := range strings.Split(string(out), "\n") {
+				if rel := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(line), "./"), "/__data"); rel != "" {
+					have[rel] = true
+				}
+			}
+		}
+	}
+	var missing []string
+	var size int64
+	for _, b := range local {
+		if !have[b.rel] {
+			missing = append(missing, b.rel)
+			size += b.size
+		}
+	}
+	fmt.Printf("bundles: %d in %s, %d on the phone, %d to send (%s)\n", len(local), l.cache, len(local)-len(missing),
+		len(missing), human(size))
+	if len(missing) == 0 {
+		fmt.Println("The phone has every bundle.")
+		return nil
+	}
+	src := l.cache
+	if len(missing) < len(local) {
+		// Hard links of the missing bundles only (no extra disk space); if the disk can't link, send everything.
+		staging := filepath.Join(l.dir, ".push")
+		os.RemoveAll(staging)
+		defer os.RemoveAll(staging)
+		if err := linkBundles(l.cache, staging, missing); err != nil {
+			fmt.Printf("  (can't link the files here: %v; sending the whole cache instead)\n", err)
+		} else {
+			src = staging
+		}
+	}
+	if _, err := adb.run("shell", "mkdir", "-p", phoneFiles+"/barcarolle/cache"); err != nil {
+		return err
+	}
+	fmt.Println("sending (about 6 MB/s over USB; the whole cache takes 10-15 minutes)...")
+	cmd := exec.Command(adb.path, adb.args([]string{"push", src + string(filepath.Separator) + ".",
+		phoneFiles + "/barcarolle/cache/"})...)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("adb push: %w", err)
+	}
+	fmt.Println("Done. Start the game: its server moves the bundles into the game's cache (about a minute for all of them).")
+	return nil
+}
+
+type cachedBundle struct {
+	rel  string // <name>/<hash128>, slash-separated
+	size int64
+}
+
+// listBundles lists the <name>/<hash128> folders of a Unity cache that hold a __data.
+func listBundles(dir string) ([]cachedBundle, error) {
+	var out []cachedBundle
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && d.Name() == "__data" {
+			rel, _ := filepath.Rel(dir, filepath.Dir(p))
+			fi, _ := d.Info()
+			var n int64
+			if fi != nil {
+				n = fi.Size()
+			}
+			out = append(out, cachedBundle{filepath.ToSlash(rel), n})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// linkBundles hard-links the files of the bundles rels from src into dst (same layout).
+func linkBundles(src, dst string, rels []string) error {
+	for _, rel := range rels {
+		from, to := filepath.Join(src, filepath.FromSlash(rel)), filepath.Join(dst, filepath.FromSlash(rel))
+		if err := os.MkdirAll(to, 0o755); err != nil {
+			return err
+		}
+		entries, err := os.ReadDir(from)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if err := os.Link(filepath.Join(from, e.Name()), filepath.Join(to, e.Name())); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 

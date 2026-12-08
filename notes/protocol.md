@@ -1122,6 +1122,9 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       `ext_data_rw`, no group write), and `adb push` fails with `secure_mkdirs() failed: Permission denied`.
       The player pushes into `files/barcarolle/cache/` instead. The server runs as the game, so at start
       (`importCache`) it can move those `shell`-owned folders into the Unity cache: 17,424 renames took 46 s.
+      `barcarolle push` (2026-12-08) does it: it lists the `__data` files under both folders with `adb shell find`,
+      hard-links the missing bundles into a staging folder (whole cache if links fail) and `adb push`es only those.
+      Verified on the emulator: one bundle missing, sent in 16 s, imported at the next start (Unity cache 17,713).
     - **The server needs `bundle_deps.json`** (4.3 MB, now in `assets/barcarolle/`). Without it, every bundle
       missing from the device was a 404: menus stayed closed, as the player saw it.
     - **Unity expires cached bundles.** A bundle's `__info` reads `-1`, last-used Unix time, file count, then
