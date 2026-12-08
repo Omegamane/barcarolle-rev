@@ -110,3 +110,20 @@ func TestLANHint(t *testing.T) {
 		}
 	}
 }
+
+func TestBytesToCopy(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(src, "a"), make([]byte, 100), 0o644)
+	os.MkdirAll(filepath.Join(src, "d"), 0o755)
+	os.WriteFile(filepath.Join(src, "d", "b"), make([]byte, 50), 0o644)
+	os.WriteFile(filepath.Join(dst, "a"), make([]byte, 100), 0o644) // already copied
+	if n := bytesToCopy(src, dst); n != 50 {
+		t.Errorf("folder: %d bytes, want 50", n)
+	}
+	if n := bytesToCopy(filepath.Join(src, "d", "b"), filepath.Join(dst, "b")); n != 50 {
+		t.Errorf("single file: %d bytes, want 50", n)
+	}
+	if free := freeBytes(dst); free <= 0 {
+		t.Errorf("freeBytes: %d", free)
+	}
+}

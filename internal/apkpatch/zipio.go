@@ -44,10 +44,16 @@ func findEOCD(b []byte) (pos, cdOff, cdSize int, err error) {
 		return 0, 0, 0, errf("no EOCD")
 	}
 	pos += lo
+	if pos+22 > len(b) {
+		return 0, 0, 0, errf("truncated EOCD")
+	}
 	cdSize = int(binary.LittleEndian.Uint32(b[pos+12:]))
 	cdOff = int(binary.LittleEndian.Uint32(b[pos+16:]))
 	return pos, cdOff, cdSize, nil
 }
+
+// maxUnzipped bounds the unpacked size of all entries together (v1.23.0's APK: 144 MB).
+const maxUnzipped = 2 << 30
 
 // readZip parses an APK and inflates every entry, checking its CRC.
 func readZip(b []byte) (*zipFile, error) {
@@ -58,6 +64,7 @@ func readZip(b []byte) (*zipFile, error) {
 	n := int(binary.LittleEndian.Uint16(b[pos+10:]))
 	z := &zipFile{b: b, eocdPos: pos, cdOff: cdOff, cdLen: cdSize}
 	p := cdOff
+	var total int64
 	for i := 0; i < n; i++ {
 		if p+46 > len(b) || binary.LittleEndian.Uint32(b[p:]) != 0x02014B50 {
 			return nil, errf("bad central directory entry %d", i)
@@ -70,6 +77,9 @@ func readZip(b []byte) (*zipFile, error) {
 			internalAttr: le.Uint16(b[p+36:]), externalAttr: le.Uint32(b[p+38:]), localOff: le.Uint32(b[p+42:]),
 		}
 		nl, xl, cl := int(le.Uint16(b[p+28:])), int(le.Uint16(b[p+30:])), int(le.Uint16(b[p+32:]))
+		if p+46+nl+xl+cl > len(b) {
+			return nil, errf("bad central directory entry %d", i)
+		}
 		e.nameRaw = bytes.Clone(b[p+46 : p+46+nl])
 		e.name = string(e.nameRaw)
 		p += 46 + nl + xl + cl
@@ -78,12 +88,19 @@ func readZip(b []byte) (*zipFile, error) {
 			return nil, errf("bad local header for %s", e.name)
 		}
 		start := lo + 30 + int(le.Uint16(b[lo+26:])) + int(le.Uint16(b[lo+28:]))
+		if int64(start)+int64(e.csize) > int64(len(b)) {
+			return nil, errf("%s: data past the end of the file", e.name)
+		}
+		if total += int64(e.usize); total > maxUnzipped {
+			return nil, errf("entries add up to more than %d bytes unpacked: not an APK this program can patch", int64(maxUnzipped))
+		}
 		e.raw = b[start : start+int(e.csize)]
 		switch e.method {
 		case 0:
 			e.data = e.raw
 		case 8:
-			d, err := io.ReadAll(flate.NewReader(bytes.NewReader(e.raw)))
+			// at most the declared size (+1 to notice more): a crafted entry can't inflate without bound
+			d, err := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(e.raw)), int64(e.usize)+1))
 			if err != nil {
 				return nil, errf("%s: inflate: %v", e.name, err)
 			}

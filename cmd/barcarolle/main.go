@@ -485,6 +485,20 @@ func setup(args []string) error {
 			{r.apk, l.apk, "original APK", false},
 			{r.cache, l.cache, "bundle cache (about 5 GB; the first copy takes a while)", false},
 		}
+		var need int64
+		for _, s := range steps {
+			if _, err := os.Stat(s.dst); err == nil && s.once {
+				continue
+			}
+			need += bytesToCopy(s.src, s.dst)
+		}
+		if err := os.MkdirAll(l.dir, 0o755); err != nil {
+			return err
+		}
+		if free := freeBytes(l.dir); free >= 0 && need+256<<20 > free {
+			return fmt.Errorf("not enough disk space in %s: the copy needs %s more, %s is free (keep 256 MB spare)",
+				l.dir, human(need), human(free))
+		}
 		for _, s := range steps {
 			if _, err := os.Stat(s.src); err != nil {
 				fmt.Printf("  %-58s not in the repository, skipped\n", s.what)
@@ -515,6 +529,25 @@ func setup(args []string) error {
 	}
 	fmt.Println()
 	return doPatch(l, po)
+}
+
+// bytesToCopy is how much copyTree(src, dst) would copy: the files dst lacks or has with another size.
+func bytesToCopy(src, dst string) (total int64) {
+	filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(src, p)
+		if st, err := os.Stat(filepath.Join(dst, rel)); err != nil || st.Size() != fi.Size() {
+			total += fi.Size()
+		}
+		return nil
+	})
+	return total
 }
 
 // copyTree copies a file or a folder, skipping files that already exist with the same size (resumable).

@@ -78,7 +78,8 @@ func logf(w io.Writer, format string, a ...any) {
 }
 
 // Build patches opts.APK, signs it (v1 + v2) and verifies the result.
-func Build(opts Options) error {
+func Build(opts Options) (err error) {
+	defer damaged(&err)
 	root := opts.Root
 	if !(strings.HasPrefix(root, "http://") || strings.HasPrefix(root, "https://")) || strings.HasSuffix(root, "/") {
 		return errf("the root must be like http://host:port (no trailing slash)")
@@ -224,7 +225,8 @@ func diffRanges(x, y []byte) ([]span, bool) {
 
 // Verify checks a patched APK against its original: the same entries (methods, CRCs, alignment), only
 // the expected bytes changed in the four patched files, and valid v1 and v2 signatures. root may be "".
-func Verify(path, origPath, root string, log io.Writer) error {
+func Verify(path, origPath, root string, log io.Writer) (err error) {
+	defer damaged(&err)
 	logf(log, "verifying %s", path)
 	apk, err := os.ReadFile(path)
 	if err != nil {
@@ -419,6 +421,15 @@ func Verify(path, origPath, root string, log io.Writer) error {
 }
 
 // RootFits reports whether root fits in place of the original server URL.
+// damaged turns a panic while reading the APK into an error. The parsers take offsets from the file and rely on
+// Go's bounds checks (which stop a bad offset before any memory is touched), so a damaged or crafted APK stops
+// the patcher with a message, never a crash (FuzzReadZip, FuzzPatch*).
+func damaged(err *error) {
+	if r := recover(); r != nil {
+		*err = errf("the APK is damaged or not the expected build (%v)", r)
+	}
+}
+
 func RootFits(root string) bool { return len(root) <= len(metaOld) }
 
 func verifyManifest(xo, xn []byte, log io.Writer) error {

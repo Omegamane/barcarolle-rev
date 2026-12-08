@@ -232,6 +232,9 @@ func axmlStrings(d []byte, off int) ([]string, error) {
 	flags := binary.LittleEndian.Uint32(d[off+16:])
 	so := int(binary.LittleEndian.Uint32(d[off+20:]))
 	utf8 := flags&0x100 != 0
+	if n < 0 || hsz < 0 || n > (len(d)-off-hsz)/4 { // counts come from the file: check before allocating
+		return nil, errf("%s: bad string pool", ManifestName)
+	}
 	out := make([]string, n)
 	for i := 0; i < n; i++ {
 		p := off + so + int(binary.LittleEndian.Uint32(d[off+hsz+4*i:]))
@@ -255,6 +258,9 @@ func axmlStrings(d []byte, off int) ([]string, error) {
 			if l&0x8000 != 0 {
 				l = (l&0x7fff)<<16 | int(binary.LittleEndian.Uint16(d[p:]))
 				p += 2
+			}
+			if l > (len(d)-p)/2 {
+				return nil, errf("%s: bad string %d", ManifestName, i)
 			}
 			u := make([]rune, l)
 			for k := 0; k < l; k++ {
