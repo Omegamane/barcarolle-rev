@@ -29,6 +29,7 @@ The client gets from launch to the home screen and plays most of the game offlin
 | Admin page: give items, unlock content, reset or delete accounts, open any past event | works |
 | Account transfer codes, in-game data delete, account export/import (admin page) | works |
 | Prologue with its two training battles for new accounts, menu entries for transfer codes and back to the title | works |
+| The server inside the APK, so a phone plays without a PC (see "Playing on a phone") | works on an emulator; a real phone not tested yet |
 
 Some things can't come back as they were:
 
@@ -62,6 +63,61 @@ Python dependencies go in a local folder, and the tools run with `PYTHONPATH=.py
 ```sh
 pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
 ```
+
+## Playing on a phone
+
+The server inside the APK lets a phone play with no PC running. The PC is needed only to set things up. This has
+been tested on an x86_64 emulator so far, not yet on a real phone.
+
+You need: the files from "What you need" above; an Android phone (Android 6 or later, arm64 or 32-bit ARM) with
+about 6 GB free; a USB cable; and adb, from the Android SDK platform tools. Put their folder on the PATH, or unzip
+it next to the `barcarolle` program as `platform-tools/`.
+
+Once:
+
+1. Do steps 1 and 2 of "Setup": the game files go in `raw/`, then the asset manifest and the rebuilt screens are
+   generated. This is the only part that needs Python.
+2. Build the program and the phone server: run `tools/build_desktop.sh` (Go 1.24+; on Windows, run it from WSL
+   or Git Bash). It writes `build/barcarolle`, `build/barcarolle.exe` and `build/android/`.
+3. From the repository root, patch the APK:
+
+   ```sh
+   build/barcarolle patch -standalone     # writes build/barcarolle-x-standalone.apk
+   ```
+
+   Any accounts in `state/` go into the APK as a starting point. Without them, or with `-no-accounts`, the phone
+   starts with a new guest. Keep `build/debug-key/`: an APK signed with another key can't be installed over this one.
+4. On the phone, turn on USB debugging (Settings → About phone → tap "Build number" seven times, then Developer
+   options → USB debugging). Connect it and accept the prompt. `adb devices` should list it.
+5. Install the APK, then start the game once, so the server can create its folder. Close it after about
+   20 seconds; a black or empty screen is fine at this point.
+
+   ```sh
+   adb install -r build/barcarolle-x-standalone.apk
+   ```
+
+6. Copy the game's bundles onto the phone. The first copy takes 10–15 minutes:
+
+   ```sh
+   build/barcarolle push
+   ```
+
+7. Start the game. At this first start the server moves the bundles into the game's cache (about a minute).
+   Then Unity checks its cache, which shows a black screen for up to a minute at every start. A new account
+   begins with the prologue.
+
+Afterwards:
+
+- **Admin page:** connect the phone and run `build/barcarolle admin`. It opens the page in your browser.
+- **Backups:** `adb pull /sdcard/Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/state`
+  copies the accounts. The admin page can also export one account to a file.
+- **Updating:** patch again and `adb install -r` the new APK. The game's data stays.
+- **Don't uninstall the game.** Android deletes its `Android/data` folder along with it, including the accounts
+  and the 5 GB of bundles. Back up `state/` first if you must.
+- **A screen won't open:** a bundle is missing. Run `build/barcarolle push` again; it sends only what's missing.
+  `server.log` in the folder above starts with a warning when the game's cache looks incomplete.
+- **Keep the phone to yourself.** The APK and the phone's folder hold your copy of the game; don't share them.
+  On Android 10 and older, read the warning under "Server inside the APK" below about apps with storage permission.
 
 ## Setup
 

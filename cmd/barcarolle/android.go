@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -346,14 +347,28 @@ func (t *adbTool) args(a []string) []string {
 }
 
 func (t *adbTool) find() error {
-	if t.path == "" {
-		p, err := exec.LookPath("adb")
-		if err != nil {
-			return errors.New("adb not found: install the Android SDK platform tools, or pass -adb PATH")
-		}
-		t.path = p
+	if t.path != "" {
+		return nil
 	}
-	return nil
+	if p, err := exec.LookPath("adb"); err == nil {
+		t.path = p
+		return nil
+	}
+	// The platform tools unzipped next to this program, as a player on Windows is likely to do.
+	if exe, err := os.Executable(); err == nil {
+		name := "adb"
+		if runtime.GOOS == "windows" {
+			name = "adb.exe"
+		}
+		for _, dir := range []string{filepath.Dir(exe), filepath.Join(filepath.Dir(exe), "platform-tools")} {
+			if st, err := os.Stat(filepath.Join(dir, name)); err == nil && !st.IsDir() {
+				t.path = filepath.Join(dir, name)
+				return nil
+			}
+		}
+	}
+	return errors.New("adb not found: install the Android SDK platform tools (put their folder on the PATH or " +
+		"next to this program, as platform-tools/), or pass -adb PATH")
 }
 
 // run runs adb and returns its output.
