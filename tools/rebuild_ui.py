@@ -1437,7 +1437,9 @@ def mask_image(holes, caption, box, arrow):
     # Caption panel: dark blue with a gold edge, two lines of white text.
     bx = tuple(v * S for v in box)
     d.rounded_rectangle(bx, 14 * S, fill=(18, 34, 70, 235), outline=GOLD, width=3 * S)
-    font = ImageFont.truetype(game_font(), 26 * S)
+    # The basic layout engine: Pillow builds with raqm (Linux wheels) shape text differently from those without
+    # (Windows wheels), and the masks must come out the same on every machine. Japanese needs no shaping.
+    font = ImageFont.truetype(game_font(), 26 * S, layout_engine=ImageFont.Layout.BASIC)
     cy = (bx[1] + bx[3]) // 2
     for i, line in enumerate(caption):
         d.text(((bx[0] + bx[2]) // 2, cy + (i - (len(caption) - 1) / 2) * 36 * S), line, font=font,

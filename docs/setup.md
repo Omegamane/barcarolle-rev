@@ -15,7 +15,7 @@ The manual route, step by step, with the Python tools and the development server
 Python dependencies go in a local folder, and the tools run with `PYTHONPATH=.pydeps`:
 
 ```sh
-pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
+pip install --target .pydeps UnityPy==1.25.4 Pillow==12.3.0 pycryptodome==4.7.0 msgpack==1.2.4 capstone pyelftools
 ```
 
 ## Steps

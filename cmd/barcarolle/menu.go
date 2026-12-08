@@ -26,9 +26,21 @@ import (
 	"barcarolle-rev/internal/apkpatch"
 )
 
-// Python packages the tools need, at the versions they were tested with (rebuild_ui.py relies on
-// UnityPy internals).
-var pythonPackages = []string{"UnityPy==1.25.4", "pycryptodome==4.7.0", "msgpack==1.2.4"}
+// Python packages the tools need, at the versions they were tested with: rebuild_ui.py relies on UnityPy
+// internals, and the tutorial masks it draws come out differently with another Pillow (seen with 13.0).
+var pythonPackages = []string{"UnityPy==1.25.4", "Pillow==12.3.0", "pycryptodome==4.7.0", "msgpack==1.2.4"}
+
+// pythonCheck exits 0 when every pinned package is installed at its version.
+func pythonCheck() string {
+	var pins []string
+	for _, p := range pythonPackages {
+		n, v, _ := strings.Cut(p, "==")
+		pins = append(pins, fmt.Sprintf("(%q, %q)", n, v))
+	}
+	return "import sys\nfrom importlib.metadata import version\n" +
+		"try:\n    sys.exit(0 if all(version(n) == v for n, v in [" + strings.Join(pins, ", ") + "]) else 1)\n" +
+		"except Exception:\n    sys.exit(1)\n"
+}
 
 const gameActivity = gamePackage + "/com.dmm.asdk.api.ui.DmmMainActivity"
 
@@ -210,16 +222,27 @@ func (m *menu) prepare() error {
 		deps += "-windows" // never mixed with a Linux .pydeps in the same checkout (WSL)
 	}
 	env := append(os.Environ(), "PYTHONPATH="+deps, "PYTHONUTF8=1")
-	check := exec.Command(py[0], append(py[1:], "-c", "import UnityPy, Crypto, msgpack, PIL")...)
+	check := exec.Command(py[0], append(py[1:], "-c", pythonCheck())...)
 	check.Env = env
 	if check.Run() != nil {
 		fmt.Printf("\nThe tools need a few Python packages (%s), installed into %s.\n", strings.Join(pythonPackages, ", "), deps)
 		if !m.yes("Download them from the Python Package Index (pypi.org) now?") {
 			return errBack
 		}
-		args := append(append(py[1:], "-m", "pip", "install", "--disable-pip-version-check", "--upgrade", "--target", deps), pythonPackages...)
+		// A fresh folder swapped in afterwards: pip --target over an older install leaves the old versions'
+		// metadata behind (the check would then fail forever), and a failed install keeps the old folder.
+		fresh := deps + ".new"
+		os.RemoveAll(fresh)
+		args := append(append(py[1:], "-m", "pip", "install", "--disable-pip-version-check", "--target", fresh), pythonPackages...)
 		if err := runShown(m.root, nil, py[0], args...); err != nil {
+			os.RemoveAll(fresh)
 			return fmt.Errorf("installing the Python packages failed (%v). If pip is missing, install it (on Ubuntu: sudo apt install python3-pip)", err)
+		}
+		if err := os.RemoveAll(deps); err != nil {
+			return err
+		}
+		if err := os.Rename(fresh, deps); err != nil {
+			return err
 		}
 	}
 	steps := []struct {
