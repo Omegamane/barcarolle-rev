@@ -223,7 +223,7 @@ func handleForgingSlateAnalyze(s *Server, c *call) (any, int) {
 		if !s.payAll(u, costs) {
 			return ErrForgingSlateShortage
 		}
-		rng := mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64()))
+		rng := s.newRng()
 		var notes []string
 		for _, id := range ids {
 			r := s.forgingRecipe(u, s.byID("ForgingSlate", id), now, rng)

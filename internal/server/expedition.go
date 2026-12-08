@@ -256,8 +256,6 @@ func (s *Server) expResult(bonus int, rng *mrand.Rand) int {
 	return expResultSucceed
 }
 
-func expRng() *mrand.Rand { return mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64())) }
-
 func handleExpeditionPersonalInfoFetch(s *Server, c *call) (any, int) {
 	u, code := c.reqUser()
 	if u == nil {
@@ -309,7 +307,7 @@ func handleExpeditionPlanSupply(s *Server, c *call) (any, int) {
 		if p == nil {
 			return ErrExpeditionPlanSupplyConditionNg
 		}
-		added := s.expSupply(u, num(p["rankId"]), now, expRng())
+		added := s.expSupply(u, num(p["rankId"]), now, s.newRng())
 		c.note = fmt.Sprintf("rank %d: supplied %v", num(p["rankId"]), added)
 		return ErrNone
 	})
@@ -353,7 +351,7 @@ func handleExpeditionPlanRenew(s *Server, c *call) (any, int) {
 		p["planRenewableCount"] = n - 1
 		remove(u, "ExpeditionPlanUserData", func(r store.Record) bool { return num(r["state"]) != expPlanPromoting })
 		p["selectingPlanUniqueId"] = 0
-		added := s.expSupply(u, num(p["rankId"]), now, expRng())
+		added := s.expSupply(u, num(p["rankId"]), now, s.newRng())
 		c.note = fmt.Sprintf("renewed (%d left): %v", n-1, added)
 		return ErrNone
 	})
@@ -435,7 +433,7 @@ func handleExpeditionReservedDecide(s *Server, c *call) (any, int) {
 			c.note = fmt.Sprintf("expedition %d out of term", num(plan["expeditionId"]))
 			return ErrExpeditionReservedDecideConditionNg
 		}
-		s.expAdvance(u, now, expRng())
+		s.expAdvance(u, now, s.newRng())
 		// A unit may sit in several queued reservations (they run one after the other): the party
 		// select screen and its bonus auto-select don't exclude units already queued.
 		queued := 0
@@ -498,7 +496,7 @@ func handleExpeditionReservedFinishCheck(s *Server, c *call) (any, int) {
 	}
 	now := s.cfg.Now().Unix()
 	return msgpack.Map{}, s.update(c, func() int {
-		n := s.expAdvance(u, now, expRng())
+		n := s.expAdvance(u, now, s.newRng())
 		c.note = fmt.Sprintf("%d finished", n)
 		return ErrNone
 	})
@@ -513,7 +511,7 @@ func handleExpeditionReservedShorten(s *Server, c *call) (any, int) {
 	minutes, _ := c.int("shortenedMinutes")
 	now := s.cfg.Now().Unix()
 	return msgpack.Map{}, s.update(c, func() int {
-		s.expAdvance(u, now, expRng())
+		s.expAdvance(u, now, s.newRng())
 		r := find(u, "ExpeditionReservedUserData", "reservedUniqueId", id)
 		price := s.byID("PaymentStoneConsumption", stoneConsumptionShorten)
 		if r == nil || num(r["state"]) != expReservedDoing || price == nil {
@@ -532,7 +530,7 @@ func handleExpeditionReservedShorten(s *Server, c *call) (any, int) {
 			return ErrExpeditionShortenStoneShortage
 		}
 		r["requiredSeconds"] = int(now - dep)
-		s.expAdvance(u, now, expRng())
+		s.expAdvance(u, now, s.newRng())
 		c.note = fmt.Sprintf("reserved %d shortened by %d min for %d stones", id, left, cost)
 		return ErrNone
 	})
@@ -551,7 +549,7 @@ func handleExpeditionRewardReceive(s *Server, c *call) (any, int) {
 		if p == nil {
 			return ErrExpeditionRewardReceiveConditionNg
 		}
-		s.expAdvance(u, now, expRng())
+		s.expAdvance(u, now, s.newRng())
 		st := s.expSettings()
 		var notes []string
 		for _, id := range ids {

@@ -30,7 +30,6 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	mrand "math/rand/v2"
 	"sort"
 	"strconv"
 	"time"
@@ -157,7 +156,7 @@ func (s *Server) boxGachaPrep(c *call, u *store.User, now time.Time, condNg, ter
 // boxDraw takes n prizes out of the box and gives them; it returns their RewardResults.
 func (s *Server) boxDraw(u *store.User, r store.Record, prizes []row, n int, now time.Time) ([]any, []string) {
 	counts := boxGachaCounts(r)
-	rng := mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64()))
+	rng := s.newRng()
 	var datas []any
 	var log []string
 	for range n {

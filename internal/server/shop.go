@@ -27,7 +27,6 @@ package server
 
 import (
 	"fmt"
-	mrand "math/rand/v2"
 	"slices"
 	"time"
 
@@ -294,7 +293,7 @@ func (s *Server) exShopDraw(r store.Record, now time.Time) []int {
 			fresh = append(fresh, it)
 		}
 	}
-	rng := mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64()))
+	rng := s.newRng()
 	var picked []int
 	for _, pool := range [][]row{fresh, old} {
 		for len(picked) < exShopLineupSlots && len(pool) > 0 {

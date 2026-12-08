@@ -177,6 +177,7 @@ one server at a time: a server still running inside WSL holds port 8080.
 | `cmd/barcarolle` | the desktop program: server and APK patcher in one executable, one data folder |
 | `internal/app` | starts the server from a set of paths (shared by both commands) |
 | `internal/apkpatch` | the APK patcher and signer (v1 + v2), the Go port of `tools/patch_client.py` |
+| `cmd/replay`, `internal/replay` | regression replays: recorded client traffic played back against the current server |
 | `internal/apicodec` | the API wire format: MessagePack sealed with AES-256-CBC and a SHA-256 check |
 | `internal/master` | serves the cached master data byte for byte, plus overrides for the newer-build data |
 | `internal/server` | the endpoint handlers, one file per game area |
@@ -200,6 +201,26 @@ go test ./...
 
 The tests drive the server the way the client does (sealed requests over HTTP). Most of them need the
 master data in `raw/w.dgs.rel.mas` and **skip** without it, so a clean checkout passes without testing much.
+
+### Regression replays
+
+The server logs every request it answers (`logs/server-<date>.jsonl`), and admin page actions too.
+`cmd/replay` plays those logs back against the current code and compares the answers with a saved run:
+
+```sh
+go run ./cmd/replay -update     # save today's answers (build/replay/golden.jsonl.gz)
+# ...change the server...
+go run ./cmd/replay             # list the answers that changed; exit status 1 if any did
+```
+
+Each run starts from an empty player store, sets the clock to each request's recorded time and uses a
+fixed-seed random source (drops, gacha, tokens), so the same logs and code always give the same answers.
+Tokens, owner ids and transfer codes the server makes up are mapped from the recorded run to the replayed
+one. `-summary` counts the answers whose error code differs from the log's: the logs don't hold hand
+edits of `users.json` or admin actions from before they were logged (2026-12-08), and random rolls
+differ from the recorded ones, so later requests can fail where they once worked. That's expected: the
+check is between two replays. The logs and the golden file hold login tokens and player data, so
+both stay out of git.
 
 ## Reverse-engineering tools
 

@@ -1,8 +1,6 @@
 package server
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -227,7 +225,7 @@ func handleOwnerStartup(s *Server, c *call) (any, int) {
 		c.note = fmt.Sprintf("new guest %d", u.OwnerUniqueID)
 	} else {
 		if err := s.store.Update(func() error {
-			u.LoginSessionToken = newSessionToken()
+			u.LoginSessionToken = s.randToken()
 			if r := u.First("OwnerUserData"); r != nil {
 				r["lastPlayTime"] = now
 			}
@@ -270,12 +268,4 @@ func handleTutorialProgressUpdate(s *Server, c *call) (any, int) {
 	}
 	c.note = fmt.Sprintf("tutorialStep=%d", step)
 	return msgpack.Map{}, ErrNone
-}
-
-func newSessionToken() string {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
-	return hex.EncodeToString(b)
 }

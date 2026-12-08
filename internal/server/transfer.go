@@ -32,7 +32,6 @@ package server
 // it only from ShopPaymentFlowTask (real-money purchase), which stays unreachable.
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -128,11 +127,8 @@ func transferPasswordOK(pw string) bool {
 	return true
 }
 
-func newTransferCode() string {
-	b := make([]byte, transferCodeLength)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
+func (s *Server) newTransferCode() string {
+	b := s.randBytes(transferCodeLength)
 	for i := range b {
 		b[i] = transferCodeLetters[int(b[i])%len(transferCodeLetters)] // 256 % 32 == 0: unbiased
 	}
@@ -211,7 +207,7 @@ func (s *Server) issueTransferCode(u *store.User, pw string) (string, error) {
 	users := s.store.Users()
 	var tc string
 	for {
-		tc = newTransferCode()
+		tc = s.newTransferCode()
 		if fu, _ := s.findTransfer(users, tc); fu == nil {
 			break
 		}
@@ -258,7 +254,7 @@ func handleTransferCodeVerify(s *Server, c *call) (any, int) {
 	var reply msgpack.Map
 	code = s.update(c, func() int {
 		if num(r["transferState"]) == transferStateWaiting {
-			u.NewCredentials()
+			s.store.NewCredentials(u)
 			r["transferState"] = transferStateVerifying
 			c.note = fmt.Sprintf("owner %d moves to this device (old device signed out)", u.OwnerUniqueID)
 		} else {

@@ -58,7 +58,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	mrand "math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -602,7 +601,7 @@ func handleRaidQuestStart(s *Server, c *call) (any, int) {
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })
 		u.Add("BattleSessionUserData", store.Record{
 			"battleSessionUniqueId": u.NewID("BattleSessionUserData"), "ownerUniqueId": u.OwnerUniqueID,
-			"battleSessionToken": randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
+			"battleSessionToken": s.randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
 			"partyUniqueId": partyID, "partyEntryJson": "", "partyOnmyoSkillEntryJson": "",
 			"raidQuestBossUniqueId": uid, "raidQuestKind": kind, "dropResultJson": "{}",
 			"sessionStartTime": float64(now.Unix()), raidSessionFree: free,
@@ -731,7 +730,7 @@ func handleRaidQuestRewardReceive(s *Server, c *call) (any, int) {
 				}
 			}
 		}
-		rng := mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64()))
+		rng := s.newRng()
 		var got []string
 		for _, g := range groups {
 			for _, r := range s.where("RaidQuestReward", "raidQuestRewardGroupId", g) {

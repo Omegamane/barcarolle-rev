@@ -3,6 +3,7 @@
 package server
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -40,8 +41,10 @@ type Config struct {
 	// prologue was restored. By default a new guest starts at step 0 and plays the prologue
 	// (adventures 91-94), which needs the patched client's tutorial-battle skip (tools/patch_client.py).
 	SkipTutorial bool
-	// Now is the clock (tests).
+	// Now is the clock (tests, replays).
 	Now func() time.Time
+	// Rand is the source of every random choice and token (default crypto/rand; replays fix a seed).
+	Rand io.Reader
 }
 
 // Bundle is one cached asset bundle version.
@@ -64,6 +67,7 @@ type Server struct {
 	logMu     sync.Mutex
 	gd        gameData                   // decoded master tables (game.go)
 	lastUser  atomic.Pointer[store.User] // owner of the latest signed-in call (see unitOwner)
+	randMu    sync.Mutex
 }
 
 // Endpoint says how the client sends an endpoint (internal/gamedata/endpoints.json).
@@ -99,6 +103,9 @@ func LoadTables(userdata, responses, endpoints []byte) (Tables, error) {
 func New(cfg Config, m *master.Set, st *store.Store, t Tables) *Server {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Rand == nil {
+		cfg.Rand = rand.Reader
 	}
 	if cfg.UnknownErrorCode == 0 {
 		cfg.UnknownErrorCode = ErrDbConnectFailed

@@ -26,7 +26,8 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	mrand "math/rand/v2"
+	"slices"
+	"strings"
 	"time"
 
 	"barcarolle-rev/internal/msgpack"
@@ -121,12 +122,12 @@ func handleSpecialQuestStart(s *Server, c *call) (any, int) {
 			return ErrSpecialQuestStartApShortage
 		}
 		waveID := num(q["waveId"])
-		drops := s.rollDrops(waveID, mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64())))
+		drops := s.rollDrops(waveID, s.newRng())
 		dj, _ := json.Marshal(drops)
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })
 		u.Add("BattleSessionUserData", store.Record{
 			"battleSessionUniqueId": u.NewID("BattleSessionUserData"), "ownerUniqueId": u.OwnerUniqueID,
-			"battleSessionToken": randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
+			"battleSessionToken": s.randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
 			"partyUniqueId": partyID, "partyEntryJson": "", "partyOnmyoSkillEntryJson": "",
 			"specialQuestId": qID, "dropResultJson": string(dj), "sessionStartTime": float64(now.Unix()),
 		})
@@ -193,8 +194,19 @@ func (s *Server) grantDrops(u *store.User, sess store.Record, now int64) []strin
 	var got []string
 	var drops map[string][][4]int
 	json.Unmarshal([]byte(fmt.Sprint(sess["dropResultJson"])), &drops)
-	for _, list := range drops {
-		for _, d := range list {
+	// In wave enemy order: new item records are added in the order granted (and replays need one order).
+	keys := make([]string, 0, len(drops))
+	for k := range drops {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b string) int { // decimal ids: numeric order
+		if len(a) != len(b) {
+			return len(a) - len(b)
+		}
+		return strings.Compare(a, b)
+	})
+	for _, k := range keys {
+		for _, d := range drops[k] {
 			if g, err := s.grant(u, d[0], d[1], d[2], now); err != nil {
 				got = append(got, err.Error())
 			} else {

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -40,8 +41,8 @@ type User struct {
 
 // NewCredentials gives u a new cipherToken, userSignatureId and loginSessionToken, so a device
 // holding the old ones can no longer sign in (account transfer). Call it inside Update.
-func (u *User) NewCredentials() {
-	u.UserSignatureID, u.CipherToken, u.LoginSessionToken = randHex(16), randHex(48), randHex(16)
+func (s *Store) NewCredentials(u *User) {
+	u.UserSignatureID, u.CipherToken, u.LoginSessionToken = s.randHex(16), s.randHex(48), s.randHex(16)
 }
 
 // Token returns the decoded cipherToken.
@@ -83,13 +84,14 @@ type fileData struct {
 // Store is the user database.
 type Store struct {
 	mu   sync.Mutex
-	path string
+	path string // empty: in memory only (OpenMemory)
 	data fileData
+	rand io.Reader
 }
 
 // Open loads (or creates) the store at path.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, data: fileData{NextOwnerID: 100001}}
+	s := &Store{path: path, data: fileData{NextOwnerID: 100001}, rand: rand.Reader}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, os.MkdirAll(filepath.Dir(path), 0o755)
@@ -103,7 +105,22 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
+// OpenMemory is an empty store that is never written to disk (replays).
+func OpenMemory() *Store {
+	return &Store{data: fileData{NextOwnerID: 100001}, rand: rand.Reader}
+}
+
+// SetRand replaces the source of new credentials (crypto/rand); replays fix a seed.
+func (s *Store) SetRand(r io.Reader) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rand = r
+}
+
 func (s *Store) save() error {
+	if s.path == "" {
+		return nil
+	}
 	b, err := json.MarshalIndent(&s.data, "", " ")
 	if err != nil {
 		return err
@@ -151,9 +168,9 @@ func (s *Store) ByOwner(id int) *User {
 	return nil
 }
 
-func randHex(n int) string {
+func (s *Store) randHex(n int) string {
 	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
+	if _, err := io.ReadFull(s.rand, b); err != nil {
 		panic(err)
 	}
 	return hex.EncodeToString(b)
@@ -165,9 +182,9 @@ func (s *Store) Create(now int64, seed func(*User)) (*User, error) {
 	defer s.mu.Unlock()
 	u := &User{
 		OwnerUniqueID:     s.data.NextOwnerID,
-		UserSignatureID:   randHex(16),
-		CipherToken:       randHex(48),
-		LoginSessionToken: randHex(16),
+		UserSignatureID:   s.randHex(16),
+		CipherToken:       s.randHex(48),
+		LoginSessionToken: s.randHex(16),
 		CreatedAt:         now,
 		Records:           map[string][]Record{},
 		NextID:            map[string]int{},
@@ -200,7 +217,7 @@ func (s *Store) Update(fn func() error) error {
 // NewSessionToken issues a new loginSessionToken for u and saves.
 func (s *Store) NewSessionToken(u *User) error {
 	return s.Update(func() error {
-		u.LoginSessionToken = randHex(16)
+		u.LoginSessionToken = s.randHex(16)
 		return nil
 	})
 }

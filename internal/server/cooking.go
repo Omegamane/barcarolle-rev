@@ -1,7 +1,6 @@
 package server
 
 import (
-	mrand "math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -289,7 +288,7 @@ func handleCookingMaterialCollect(s *Server, c *call) (any, int) {
 	placeID, _ := c.int("placeId")
 	now := s.cfg.Now()
 	others := s.store.Users() // before the lock: listings of other owners
-	rng := mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64()))
+	rng := s.newRng()
 	return msgpack.Map{}, s.update(c, func() int {
 		p := s.cookingPersonal(u, now)
 		ch, _ := s.cookingCharacter(u, charID)

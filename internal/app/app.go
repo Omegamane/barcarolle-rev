@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -38,6 +39,11 @@ type Options struct {
 	PublicURL    string // address the device reaches this server at (help pages are linked under it)
 	HelpDir      string // help pages that replace the official site's
 	SkipTutorial bool   // new guests start with the tutorial done
+
+	// For replays (internal/replay): a nil Now/Rand means the real clock and crypto/rand; an empty DB
+	// keeps players in memory only; an empty LogDir or CalendarPath writes no log or calendar file.
+	Now  func() time.Time
+	Rand io.Reader
 }
 
 // Defaults are cmd/server's defaults (the repo layout).
@@ -62,104 +68,9 @@ func Defaults() Options {
 // Run loads everything, listens, and serves until a listener fails. ready (may be nil) is called once
 // both listeners are up, with the admin page URL ("" when the admin page is off).
 func Run(o Options, ready func(adminURL string)) error {
-	types, err := master.LoadTypes(gamedata.MasterTypes)
+	srv, err := Build(o)
 	if err != nil {
 		return err
-	}
-	ms, err := master.Load(o.MasterDir, types)
-	if err != nil {
-		return fmt.Errorf("master data: %w", err)
-	}
-	log.Printf("master: %d tables from %s (%d newer-build tables skipped)", len(ms.Tables), o.MasterDir, len(ms.Skipped))
-	notes, err := ms.ApplyOverrides()
-	if err != nil {
-		return fmt.Errorf("master overrides: %w", err)
-	}
-	for _, n := range notes {
-		log.Printf("master override: %s", n)
-	}
-	if n, err := ms.HelpPages(o.PublicURL); err != nil {
-		return fmt.Errorf("master override Help: %w", err)
-	} else {
-		log.Printf("master override: Help: %d topic pages linked to %s/help/", n, strings.TrimRight(o.PublicURL, "/"))
-	}
-	if err := os.MkdirAll(filepath.Dir(o.CalendarPath), 0o755); err != nil {
-		return err
-	}
-	cal, err := server.LoadCalendar(o.CalendarPath)
-	if err != nil {
-		return fmt.Errorf("calendar: %w", err)
-	}
-	ms.SetCalendar(cal)
-	if cal.Label != "" {
-		log.Printf("event calendar moved %d weeks: %s (admin page: back to the normal rotation)", cal.Shift/(7*86400), cal.Label)
-	}
-	if moved, err := ms.Rotate(time.Now().Unix()); err != nil {
-		return fmt.Errorf("event rotation: %w", err)
-	} else {
-		log.Printf("event rotation (50-week timeline from 2022-04-07, replayed): %s", strings.Join(moved, ", "))
-	}
-
-	tables, err := server.LoadTables(gamedata.UserData, gamedata.Responses, gamedata.Endpoints)
-	if err != nil {
-		return err
-	}
-
-	bundles := map[string]server.Bundle{}
-	if b, err := os.ReadFile(o.BundleDeps); err != nil {
-		log.Printf("bundles: %v (asset CDN disabled)", err)
-	} else {
-		var list map[string]server.Bundle
-		if err := json.Unmarshal(b, &list); err != nil {
-			return fmt.Errorf("%s: %w", o.BundleDeps, err)
-		}
-		for name, v := range list {
-			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128}
-		}
-		log.Printf("bundles: %d from %s", len(bundles), o.CacheDir)
-	}
-	if b, err := os.ReadFile(filepath.Join(o.RebuiltDir, "bundles.json")); err == nil {
-		var list map[string]server.Bundle
-		if err := json.Unmarshal(b, &list); err != nil {
-			return fmt.Errorf("%s: %w", o.RebuiltDir, err)
-		}
-		for name, v := range list {
-			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128, Dir: o.RebuiltDir}
-		}
-		log.Printf("bundles: %d rebuilt from %s", len(list), o.RebuiltDir)
-	}
-	if _, err := os.Stat(o.Manifest); err != nil {
-		log.Printf("manifest: %v (run tools/make_manifest.py)", err)
-	}
-
-	if err := os.MkdirAll(filepath.Dir(o.DB), 0o755); err != nil {
-		return err
-	}
-	st, err := store.Open(o.DB)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(o.LogDir, 0o755); err != nil {
-		return err
-	}
-
-	srv := server.New(server.Config{
-		LogDir:           o.LogDir,
-		ManifestPath:     o.Manifest,
-		CacheDir:         o.CacheDir,
-		Bundles:          bundles,
-		UnknownErrorCode: o.UnknownCode,
-		Strict:           o.Strict,
-		CalendarPath:     o.CalendarPath,
-		HelpDir:          o.HelpDir,
-		SkipTutorial:     o.SkipTutorial,
-	}, ms, st, tables)
-	if o.DevGrant != 0 {
-		msg, err := srv.DevGrant(o.DevGrant)
-		if err != nil {
-			return fmt.Errorf("dev-grant: %w", err)
-		}
-		log.Printf("dev-grant: %s", msg)
 	}
 	abs, _ := filepath.Abs(o.LogDir)
 	network := "tcp4"
@@ -190,4 +101,125 @@ func Run(o Options, ready func(adminURL string)) error {
 		ready(adminURL)
 	}
 	return <-errc
+}
+
+// Build loads master data, bundles and players and returns the server, without listening.
+func Build(o Options) (*server.Server, error) {
+	now := o.Now
+	if now == nil {
+		now = time.Now
+	}
+	types, err := master.LoadTypes(gamedata.MasterTypes)
+	if err != nil {
+		return nil, err
+	}
+	ms, err := master.Load(o.MasterDir, types)
+	if err != nil {
+		return nil, fmt.Errorf("master data: %w", err)
+	}
+	log.Printf("master: %d tables from %s (%d newer-build tables skipped)", len(ms.Tables), o.MasterDir, len(ms.Skipped))
+	notes, err := ms.ApplyOverrides()
+	if err != nil {
+		return nil, fmt.Errorf("master overrides: %w", err)
+	}
+	for _, n := range notes {
+		log.Printf("master override: %s", n)
+	}
+	if n, err := ms.HelpPages(o.PublicURL); err != nil {
+		return nil, fmt.Errorf("master override Help: %w", err)
+	} else {
+		log.Printf("master override: Help: %d topic pages linked to %s/help/", n, strings.TrimRight(o.PublicURL, "/"))
+	}
+	var cal master.Calendar
+	if o.CalendarPath != "" {
+		if err := os.MkdirAll(filepath.Dir(o.CalendarPath), 0o755); err != nil {
+			return nil, err
+		}
+		cal, err = server.LoadCalendar(o.CalendarPath)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("calendar: %w", err)
+	}
+	ms.SetCalendar(cal)
+	if cal.Label != "" {
+		log.Printf("event calendar moved %d weeks: %s (admin page: back to the normal rotation)", cal.Shift/(7*86400), cal.Label)
+	}
+	if moved, err := ms.Rotate(now().Unix()); err != nil {
+		return nil, fmt.Errorf("event rotation: %w", err)
+	} else {
+		log.Printf("event rotation (50-week timeline from 2022-04-07, replayed): %s", strings.Join(moved, ", "))
+	}
+
+	tables, err := server.LoadTables(gamedata.UserData, gamedata.Responses, gamedata.Endpoints)
+	if err != nil {
+		return nil, err
+	}
+
+	bundles := map[string]server.Bundle{}
+	if b, err := os.ReadFile(o.BundleDeps); err != nil {
+		log.Printf("bundles: %v (asset CDN disabled)", err)
+	} else {
+		var list map[string]server.Bundle
+		if err := json.Unmarshal(b, &list); err != nil {
+			return nil, fmt.Errorf("%s: %w", o.BundleDeps, err)
+		}
+		for name, v := range list {
+			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128}
+		}
+		log.Printf("bundles: %d from %s", len(bundles), o.CacheDir)
+	}
+	if b, err := os.ReadFile(filepath.Join(o.RebuiltDir, "bundles.json")); err == nil {
+		var list map[string]server.Bundle
+		if err := json.Unmarshal(b, &list); err != nil {
+			return nil, fmt.Errorf("%s: %w", o.RebuiltDir, err)
+		}
+		for name, v := range list {
+			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128, Dir: o.RebuiltDir}
+		}
+		log.Printf("bundles: %d rebuilt from %s", len(list), o.RebuiltDir)
+	}
+	if _, err := os.Stat(o.Manifest); err != nil {
+		log.Printf("manifest: %v (run tools/make_manifest.py)", err)
+	}
+
+	st := store.OpenMemory()
+	if o.DB != "" {
+		if err := os.MkdirAll(filepath.Dir(o.DB), 0o755); err != nil {
+			return nil, err
+		}
+		if st, err = store.Open(o.DB); err != nil {
+			return nil, err
+		}
+	}
+	if o.Rand != nil {
+		st.SetRand(o.Rand)
+	}
+	if o.LogDir != "" {
+		if err := os.MkdirAll(o.LogDir, 0o755); err != nil {
+			return nil, err
+		}
+	}
+
+	srv := server.New(server.Config{
+		LogDir:           o.LogDir,
+		ManifestPath:     o.Manifest,
+		CacheDir:         o.CacheDir,
+		Bundles:          bundles,
+		UnknownErrorCode: o.UnknownCode,
+		Strict:           o.Strict,
+		CalendarPath:     o.CalendarPath,
+		HelpDir:          o.HelpDir,
+		SkipTutorial:     o.SkipTutorial,
+		Now:              o.Now,
+		Rand:             o.Rand,
+	}, ms, st, tables)
+	if o.DevGrant != 0 {
+		msg, err := srv.DevGrant(o.DevGrant)
+		srv.LogAdmin("/admin/api/testpack", fmt.Appendf(nil, `{"owner":%d}`, o.DevGrant), msg, err)
+		if err != nil {
+			return nil, fmt.Errorf("dev-grant: %w", err)
+		}
+		log.Printf("dev-grant: %s", msg)
+	}
+	return srv, nil
 }

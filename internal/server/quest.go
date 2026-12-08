@@ -29,8 +29,6 @@ package server
 // getAcquiredBonusGameMoneyValue), so the server adds the wave enemies' base money.
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	mrand "math/rand/v2"
@@ -66,14 +64,6 @@ func init() {
 	} {
 		handlers[k] = v
 	}
-}
-
-func randToken() string {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
-	return hex.EncodeToString(b)
 }
 
 // rollDrops decides the wave's drops: for each wave enemy with a dropGroupId, every Drop row of
@@ -184,12 +174,12 @@ func handleMainQuestStart(s *Server, c *call) (any, int) {
 			return ErrMainQuestStartApShortage
 		}
 		waveID := num(quest["waveId"])
-		drops := s.rollDrops(waveID, mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64())))
+		drops := s.rollDrops(waveID, s.newRng())
 		dj, _ := json.Marshal(drops)
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })
 		u.Add("BattleSessionUserData", store.Record{
 			"battleSessionUniqueId": u.NewID("BattleSessionUserData"), "ownerUniqueId": u.OwnerUniqueID,
-			"battleSessionToken": randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
+			"battleSessionToken": s.randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
 			"partyUniqueId": partyID, "partyEntryJson": "", "partyOnmyoSkillEntryJson": "",
 			"mainQuestEpisodeId": epID, "dropResultJson": string(dj), "sessionStartTime": float64(now),
 		})

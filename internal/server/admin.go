@@ -28,16 +28,19 @@ package server
 // site can't send that without a CORS preflight, which is never answered).
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -109,8 +112,16 @@ func adminGuard(h http.Handler) http.Handler {
 }
 
 func (s *Server) adminReply(w http.ResponseWriter, r *http.Request, fn func(r *http.Request) (any, error)) {
+	var body []byte
+	if r.Method == http.MethodPost {
+		body, _ = io.ReadAll(io.LimitReader(r.Body, 64<<20))
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	v, err := fn(r)
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method == http.MethodPost {
+		s.LogAdmin(r.URL.Path, body, v, err)
+	}
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
@@ -121,6 +132,23 @@ func (s *Server) adminReply(w http.ResponseWriter, r *http.Request, fn func(r *h
 		log.Printf("admin %s: %v", r.URL.Path, v)
 	}
 	json.NewEncoder(w).Encode(v)
+}
+
+// LogAdmin writes an admin action (a POST to the admin API, or -dev-grant as /admin/api/testpack)
+// to the request log, so replays (internal/replay) can repeat it in its place among the game's calls.
+func (s *Server) LogAdmin(path string, body []byte, v any, err error) {
+	now := s.cfg.Now()
+	rec := &logRecord{
+		TS: now.Format("2006-01-02T15:04:05.000"), Client: "admin", Method: http.MethodPost, Path: path,
+		Headers: map[string]string{"Content-Type": "application/json"}, BodyLen: len(body), Body: string(body),
+		Handler: "admin",
+		Response: responseLog{Status: http.StatusOK, Data: v,
+			Headers: map[string]string{"X-Server-Time": strconv.FormatInt(now.Unix(), 10)}},
+	}
+	if err != nil {
+		rec.Response.Status, rec.Response.Data, rec.Note = http.StatusBadRequest, nil, err.Error()
+	}
+	s.writeLog(rec)
 }
 
 // adminRequest is every POST body (fields unused by an endpoint are ignored).

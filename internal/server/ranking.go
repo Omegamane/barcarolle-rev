@@ -55,7 +55,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	mrand "math/rand/v2"
 	"slices"
 	"sort"
 	"time"
@@ -269,12 +268,12 @@ func handleRankingEventQuestStart(s *Server, c *call) (any, int) {
 			return ErrRankingEventQuestStartApShortage
 		}
 		waveID := num(q["waveId"])
-		drops := s.rollDrops(waveID, mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64())))
+		drops := s.rollDrops(waveID, s.newRng())
 		dj, _ := json.Marshal(drops)
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })
 		u.Add("BattleSessionUserData", store.Record{
 			"battleSessionUniqueId": u.NewID("BattleSessionUserData"), "ownerUniqueId": u.OwnerUniqueID,
-			"battleSessionToken": randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
+			"battleSessionToken": s.randToken(), "waveId": waveID, "battleRuleId": defaultBattleRuleID,
 			"partyUniqueId": partyID, "partyEntryJson": "", "partyOnmyoSkillEntryJson": "",
 			"rankingEventQuestId": qID, "dropResultJson": string(dj), "sessionStartTime": float64(now.Unix()),
 		})

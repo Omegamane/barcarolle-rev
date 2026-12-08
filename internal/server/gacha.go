@@ -142,7 +142,7 @@ func handleGachaBuy(s *Server, c *call) (any, int) {
 		(t < toFloat(g["buyableTermValue1"]) || t > toFloat(g["buyableTermValue2"])) {
 		return nil, ErrGachaBuyTermNg
 	}
-	rng := mrand.New(mrand.NewPCG(mrand.Uint64(), mrand.Uint64()))
+	rng := s.newRng()
 	var datas, bonuses []any
 	var log []string
 	code = s.update(c, func() int {

@@ -132,7 +132,7 @@ func handleTowerQuestStart(s *Server, c *call) (any, int) {
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })
 		u.Add("BattleSessionUserData", store.Record{
 			"battleSessionUniqueId": u.NewID("BattleSessionUserData"), "ownerUniqueId": u.OwnerUniqueID,
-			"battleSessionToken": randToken(), "waveId": wave, "battleRuleId": defaultBattleRuleID,
+			"battleSessionToken": s.randToken(), "waveId": wave, "battleRuleId": defaultBattleRuleID,
 			"partyUniqueId": partyID, "partyEntryJson": "", "partyOnmyoSkillEntryJson": "",
 			"towerQuestScheduleId": schID, "startTowerQuestFloorId": floorID, "currentTowerQuestFloorId": floorID,
 			"dropResultJson": "", "sessionStartTime": float64(now), towerSessionCleared: []any{},
