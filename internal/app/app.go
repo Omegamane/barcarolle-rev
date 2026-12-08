@@ -1,0 +1,193 @@
+// Package app starts the whole server (game API, asset CDN, admin page) from a set of paths. It is
+// shared by cmd/server (repo layout, flags) and cmd/barcarolle (the desktop program, one data folder).
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"barcarolle-rev/internal/apicodec"
+	"barcarolle-rev/internal/gamedata"
+	"barcarolle-rev/internal/master"
+	"barcarolle-rev/internal/server"
+	"barcarolle-rev/internal/store"
+)
+
+// Options are the server's paths and switches (cmd/server's flags).
+type Options struct {
+	Addr         string // game API + CDN listen address (IPv4 unless it starts with "[")
+	MasterDir    string // master data cache files (m!N)
+	CacheDir     string // Unity bundle cache (<name>/<hash128>/__data)
+	BundleDeps   string // bundle list (tools/bundle_deps.py)
+	RebuiltDir   string // rebuilt bundles and their bundles.json (tools/rebuild_ui.py)
+	Manifest     string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
+	DB           string // player data file
+	LogDir       string // JSONL request logs
+	UnknownCode  int    // X-Error-Code for unknown endpoints
+	Strict       bool   // no generic replies
+	DevGrant     int    // give this owner a test pack at startup
+	AdminAddr    string // admin page (loopback only; empty = off)
+	CalendarPath string // event calendar chosen in the admin page
+	PublicURL    string // address the device reaches this server at (help pages are linked under it)
+	HelpDir      string // help pages that replace the official site's
+	SkipTutorial bool   // new guests start with the tutorial done
+}
+
+// Defaults are cmd/server's defaults (the repo layout).
+func Defaults() Options {
+	return Options{
+		Addr:         "0.0.0.0:8080",
+		MasterDir:    "raw/w.dgs.rel.mas",
+		CacheDir:     "raw/UnityCache/Shared",
+		BundleDeps:   "notes/bundle_deps.json",
+		RebuiltDir:   "build/rebuilt",
+		Manifest:     "build/assetbundles/DmmAndroid",
+		DB:           "state/users.json",
+		LogDir:       "logs",
+		UnknownCode:  server.ErrDbConnectFailed,
+		AdminAddr:    "127.0.0.1:8081",
+		CalendarPath: "state/calendar.json",
+		PublicURL:    "http://10.0.2.2:8080",
+		HelpDir:      "help",
+	}
+}
+
+// Run loads everything, listens, and serves until a listener fails. ready (may be nil) is called once
+// both listeners are up, with the admin page URL ("" when the admin page is off).
+func Run(o Options, ready func(adminURL string)) error {
+	types, err := master.LoadTypes(gamedata.MasterTypes)
+	if err != nil {
+		return err
+	}
+	ms, err := master.Load(o.MasterDir, types)
+	if err != nil {
+		return fmt.Errorf("master data: %w", err)
+	}
+	log.Printf("master: %d tables from %s (%d newer-build tables skipped)", len(ms.Tables), o.MasterDir, len(ms.Skipped))
+	notes, err := ms.ApplyOverrides()
+	if err != nil {
+		return fmt.Errorf("master overrides: %w", err)
+	}
+	for _, n := range notes {
+		log.Printf("master override: %s", n)
+	}
+	if n, err := ms.HelpPages(o.PublicURL); err != nil {
+		return fmt.Errorf("master override Help: %w", err)
+	} else {
+		log.Printf("master override: Help: %d topic pages linked to %s/help/", n, strings.TrimRight(o.PublicURL, "/"))
+	}
+	if err := os.MkdirAll(filepath.Dir(o.CalendarPath), 0o755); err != nil {
+		return err
+	}
+	cal, err := server.LoadCalendar(o.CalendarPath)
+	if err != nil {
+		return fmt.Errorf("calendar: %w", err)
+	}
+	ms.SetCalendar(cal)
+	if cal.Label != "" {
+		log.Printf("event calendar moved %d weeks: %s (admin page: back to the normal rotation)", cal.Shift/(7*86400), cal.Label)
+	}
+	if moved, err := ms.Rotate(time.Now().Unix()); err != nil {
+		return fmt.Errorf("event rotation: %w", err)
+	} else {
+		log.Printf("event rotation (50-week timeline from 2022-04-07, replayed): %s", strings.Join(moved, ", "))
+	}
+
+	tables, err := server.LoadTables(gamedata.UserData, gamedata.Responses, gamedata.Endpoints)
+	if err != nil {
+		return err
+	}
+
+	bundles := map[string]server.Bundle{}
+	if b, err := os.ReadFile(o.BundleDeps); err != nil {
+		log.Printf("bundles: %v (asset CDN disabled)", err)
+	} else {
+		var list map[string]server.Bundle
+		if err := json.Unmarshal(b, &list); err != nil {
+			return fmt.Errorf("%s: %w", o.BundleDeps, err)
+		}
+		for name, v := range list {
+			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128}
+		}
+		log.Printf("bundles: %d from %s", len(bundles), o.CacheDir)
+	}
+	if b, err := os.ReadFile(filepath.Join(o.RebuiltDir, "bundles.json")); err == nil {
+		var list map[string]server.Bundle
+		if err := json.Unmarshal(b, &list); err != nil {
+			return fmt.Errorf("%s: %w", o.RebuiltDir, err)
+		}
+		for name, v := range list {
+			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128, Dir: o.RebuiltDir}
+		}
+		log.Printf("bundles: %d rebuilt from %s", len(list), o.RebuiltDir)
+	}
+	if _, err := os.Stat(o.Manifest); err != nil {
+		log.Printf("manifest: %v (run tools/make_manifest.py)", err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(o.DB), 0o755); err != nil {
+		return err
+	}
+	st, err := store.Open(o.DB)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(o.LogDir, 0o755); err != nil {
+		return err
+	}
+
+	srv := server.New(server.Config{
+		LogDir:           o.LogDir,
+		ManifestPath:     o.Manifest,
+		CacheDir:         o.CacheDir,
+		Bundles:          bundles,
+		UnknownErrorCode: o.UnknownCode,
+		Strict:           o.Strict,
+		CalendarPath:     o.CalendarPath,
+		HelpDir:          o.HelpDir,
+		SkipTutorial:     o.SkipTutorial,
+	}, ms, st, tables)
+	if o.DevGrant != 0 {
+		msg, err := srv.DevGrant(o.DevGrant)
+		if err != nil {
+			return fmt.Errorf("dev-grant: %w", err)
+		}
+		log.Printf("dev-grant: %s", msg)
+	}
+	abs, _ := filepath.Abs(o.LogDir)
+	network := "tcp4"
+	if strings.HasPrefix(o.Addr, "[") {
+		network = "tcp"
+	}
+	ln, err := net.Listen(network, o.Addr)
+	if err != nil {
+		return err
+	}
+	errc := make(chan error, 2)
+	adminURL := ""
+	if o.AdminAddr != "" {
+		if h, _, err := net.SplitHostPort(o.AdminAddr); err != nil || !(h == "localhost" || net.ParseIP(h).IsLoopback()) {
+			return fmt.Errorf("admin address %q: must be a loopback address such as 127.0.0.1:8081", o.AdminAddr)
+		}
+		aln, err := net.Listen("tcp", o.AdminAddr)
+		if err != nil {
+			return fmt.Errorf("admin: %w", err)
+		}
+		adminURL = fmt.Sprintf("http://%s/admin/", aln.Addr())
+		log.Printf("admin page: %s", adminURL)
+		go func() { errc <- http.Serve(aln, srv.AdminHandler()) }()
+	}
+	log.Printf("listening on %s (%s), logging to %s", ln.Addr(), network, abs)
+	go func() { errc <- http.Serve(ln, srv) }()
+	if ready != nil {
+		ready(adminURL)
+	}
+	return <-errc
+}

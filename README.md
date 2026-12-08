@@ -27,8 +27,8 @@ The client gets from launch to the home screen and plays most of the game offlin
 | Raid events | works |
 | Screens the device never downloaded (item list, name/comment/title/party-name dialogs, auto-edit, recipe sale, ranking rewards, transfer code screens, help) | rebuilt from cached parts by `tools/rebuild_ui.py` |
 | Admin page: give items, unlock content, reset or delete accounts, open any past event | works |
-| Account transfer codes, in-game data delete, account export/import (admin page) | works (export/import unit-tested only) |
-| Prologue with its two training battles for new accounts, menu entries for transfer codes and back to the title | built, not yet tried in the game |
+| Account transfer codes, in-game data delete, account export/import (admin page) | works |
+| Prologue with its two training battles for new accounts, menu entries for transfer codes and back to the title | works |
 
 Some things can't come back as they were:
 
@@ -130,6 +130,37 @@ pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
 5. **Install and start the game:** `adb install build/barcarolle-x-patched.apk`. A new guest account plays
    the prologue first, then starts with two units and some free stones (`-skip-tutorial` on the server skips the prologue).
 
+### Desktop program
+
+Once the steps above have produced the generated files (the asset manifest and the rebuilt screens), everything
+else runs from one executable, `barcarolle`: the server, the admin page and the APK patcher (a Go port of
+`tools/patch_client.py`, so it needs neither Python nor openssl). Build it for Linux and for Windows:
+
+```sh
+go build -o build/barcarolle ./cmd/barcarolle
+GOOS=windows GOARCH=amd64 go build -o build/barcarolle.exe ./cmd/barcarolle
+```
+
+```
+barcarolle [serve]                 start the server (the default: double-clicking it does this)
+barcarolle setup -from-repo DIR    copy the game files from this repository into a data folder, then patch the APK
+barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http://192.168.x.y:8080)
+barcarolle verify FILE.apk         check a patched APK
+```
+
+It works on one **data folder**: `-data DIR`; else the folder named on the first line of `barcarolle-data.txt`
+next to the program; else `barcarolle-data/` next to it; else the repository it is started from. A data folder
+made by `setup` holds `master/`, `cache/` (about 5 GB), `bundle_deps.json`, `manifest/`, `rebuilt/`, `state/`
+(accounts, copied once and never overwritten), `logs/`, `key/` (the signing key, so new APKs upgrade the
+installed one), `apk/original.apk` and the patched APK. `config.json` remembers the address the APK was patched
+for, which `serve` uses for the help pages. **The data folder holds your game files: don't share it.**
+
+On Windows with the repository inside WSL, nothing has to be copied: put `barcarolle.exe` in a Windows folder
+and next to it a `barcarolle-data.txt` whose first line is the repository's Windows path (`wslpath -w .` prints
+it, e.g. `\\wsl.localhost\Ubuntu\home\you\barcarolle-rev`). Double-clicking the program then starts the
+server on that repository and opens the admin page; the emulator reaches it as `10.0.2.2:8080`, as before. Run
+one server at a time: a server still running inside WSL holds port 8080.
+
 ### Emulator notes
 
 - **Magenta UI:** some shaders in the newer bundles have no Vulkan variant. Turn emulator Vulkan off
@@ -142,7 +173,10 @@ pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
 
 | Path | What |
 |---|---|
-| `cmd/server` | the server's entry point |
+| `cmd/server` | the server's entry point (repository layout, every flag) |
+| `cmd/barcarolle` | the desktop program: server and APK patcher in one executable, one data folder |
+| `internal/app` | starts the server from a set of paths (shared by both commands) |
+| `internal/apkpatch` | the APK patcher and signer (v1 + v2), the Go port of `tools/patch_client.py` |
 | `internal/apicodec` | the API wire format: MessagePack sealed with AES-256-CBC and a SHA-256 check |
 | `internal/master` | serves the cached master data byte for byte, plus overrides for the newer-build data |
 | `internal/server` | the endpoint handlers, one file per game area |

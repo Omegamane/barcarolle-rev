@@ -20,6 +20,9 @@ data/
 .tools/
 # Player data written by the server (includes login tokens)
 state/
+# Desktop program data folders and pointer files (the player's game files)
+barcarolle-data/
+barcarolle-data.txt
 # Private working notes
 CLAUDE.md
 notes/prompts/
