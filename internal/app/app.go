@@ -127,7 +127,7 @@ func Build(o Options) (*server.Server, error) {
 	for _, n := range notes {
 		log.Printf("master override: %s", n)
 	}
-	if n, err := ms.HelpPages(o.PublicURL); err != nil {
+	if n, err := ms.HelpPages(o.PublicURL, now()); err != nil {
 		return nil, fmt.Errorf("master override Help: %w", err)
 	} else {
 		log.Printf("master override: Help: %d topic pages linked to %s/help/", n, strings.TrimRight(o.PublicURL, "/"))

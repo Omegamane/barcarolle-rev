@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -111,7 +112,7 @@ func Build(opts Options) (err error) {
 		}
 		seen[e.name] = true
 	}
-	for _, need := range []string{LibName, MetaName, ManifestName, DexName} {
+	for _, need := range []string{LibName, MetaName, ManifestName, DexName, NSCName} {
 		if !seen[need] {
 			return errf("%s not in APK", need)
 		}
@@ -121,25 +122,19 @@ func Build(opts Options) (err error) {
 		return err
 	}
 	logf(opts.Log, "  client profile: v%s", prof.Name)
-	manifest := patchManifest
+	host := rootHost(root)
+	patchers := map[string]func([]byte) ([]byte, error){
+		LibName:  func(d []byte) ([]byte, error) { return patchLib(prof, d, opts.SkipBattles) },
+		MetaName: func(d []byte) ([]byte, error) { return patchMetadata(d, []byte(root)) },
+		BootName: func(d []byte) ([]byte, error) { return patchBootConfig(d, root) },
+		NSCName:  func(d []byte) ([]byte, error) { return patchNSC(d, host) },
+		DexName:  func(d []byte) ([]byte, error) { return patchDex(prof, d) },
+	}
 	if opts.Embed != nil {
 		if seen["classes2.dex"] {
 			return errf("the APK already has a classes2.dex")
 		}
-		manifest = func(d []byte) ([]byte, error) {
-			m, err := patchManifest(d)
-			if err != nil {
-				return nil, err
-			}
-			return setApplicationClass(m, AppClass)
-		}
-	}
-	patchers := map[string]func([]byte) ([]byte, error){
-		LibName:      func(d []byte) ([]byte, error) { return patchLib(prof, d, opts.SkipBattles) },
-		MetaName:     func(d []byte) ([]byte, error) { return patchMetadata(d, []byte(root)) },
-		BootName:     func(d []byte) ([]byte, error) { return patchBootConfig(d, root) },
-		ManifestName: manifest,
-		DexName:      func(d []byte) ([]byte, error) { return patchDex(prof, d) },
+		patchers[ManifestName] = func(d []byte) ([]byte, error) { return setApplicationClass(d, AppClass) }
 	}
 	var entries []*entry
 	var sigSlots []int
@@ -275,7 +270,8 @@ func Verify(path, origPath, root string, log io.Writer) (err error) {
 	if len(newE)-extra != len(oldE) {
 		return errf("entry list differs from the original")
 	}
-	patched := map[string]bool{LibName: true, MetaName: true, BootName: true, ManifestName: true, DexName: true}
+	patched := map[string]bool{LibName: true, MetaName: true, BootName: true, NSCName: true, DexName: true,
+		ManifestName: embedded}
 	for n, oi := range oldE {
 		ni := newE[n]
 		if ni == nil {
@@ -363,19 +359,17 @@ func Verify(path, origPath, root string, log io.Writer) (err error) {
 
 	xo, xn := zo.get(ManifestName).data, z.get(ManifestName).data
 	if embedded {
-		// The server-in-the-APK manifest: exactly the usual patch plus the application class.
-		m, err := patchManifest(xo)
-		if err == nil {
-			m, err = setApplicationClass(m, AppClass)
-		}
+		// The server-in-the-APK manifest: only the application class changed.
+		m, err := setApplicationClass(xo, AppClass)
 		if err != nil || !bytes.Equal(m, xn) {
 			return errf("%s: not the expected server-in-the-APK manifest", ManifestName)
 		}
 		if err := dexCheckHeader(z.get("classes2.dex").data, "classes2.dex"); err != nil {
 			return err
 		}
-		logf(log, "  %s: networkSecurityConfig patched, <application android:name> = %s; classes2.dex valid", ManifestName, AppClass)
-	} else if err := verifyManifest(xo, xn, log); err != nil {
+		logf(log, "  %s: <application android:name> = %s; classes2.dex valid", ManifestName, AppClass)
+	}
+	if err := verifyNSC(zo.get(NSCName).data, z.get(NSCName).data, root, log); err != nil {
 		return err
 	}
 
@@ -432,21 +426,30 @@ func damaged(err *error) {
 
 func RootFits(root string) bool { return len(root) <= len(metaOld) }
 
-func verifyManifest(xo, xn []byte, log io.Writer) error {
-	attrs, err := axmlFindAttr(xn, "application", "networkSecurityConfig")
-	if err != nil || len(attrs) != 1 {
-		return errf("%s: networkSecurityConfig not found", ManifestName)
+// verifyNSC checks the cleartext domains: the patch for root's host (for the host the new file names, when
+// root is not given) and no other change.
+func verifyNSC(xo, xn []byte, root string, log io.Writer) error {
+	hosts, err := nscHosts(xn)
+	if err != nil || len(hosts) != 2 {
+		return errf("%s: cleartext domains not found (%v)", NSCName, err)
 	}
-	dx, _ := diffRanges(xo, xn)
-	bad := attrs[0].data != nscNew || len(dx) == 0
-	for _, r := range dx {
-		if !(attrs[0].pos <= r.a && r.b <= attrs[0].pos+4) {
-			bad = true
-		}
+	host := hosts[0]
+	if root != "" && rootHost(root) != host {
+		return errf("%s: cleartext allowed for %q, expected the root's host %q", NSCName, host, rootHost(root))
 	}
-	if bad {
-		return errf("%s: unexpected state value=%#x diff=%v", ManifestName, attrs[0].data, dx)
+	if want, err := patchNSC(xo, host); err != nil || !bytes.Equal(want, xn) {
+		return errf("%s: not the expected patch (domains %q)", NSCName, hosts)
 	}
-	logf(log, "  %s: <application networkSecurityConfig> = @0x%08x; no other bytes changed", ManifestName, attrs[0].data)
+	logf(log, "  %s: cleartext HTTP only to %s and %s (was %s, %s); no other change", NSCName, hosts[0], hosts[1],
+		nscDomains[0], nscDomains[1])
 	return nil
+}
+
+// rootHost is the host name of a root URL such as http://10.0.2.2:8080 ("" if it has none).
+func rootHost(root string) string {
+	u, err := url.Parse(root)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }

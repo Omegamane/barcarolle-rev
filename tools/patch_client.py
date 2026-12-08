@@ -11,8 +11,9 @@ profile whose original bytes match the input APK is used (offsets below are v1.0
   2b. boot.config: buildDate -> buildDate + 1 + crc32(root). Unity extracts global-metadata.dat to
      Android/data/<package>/files/il2cpp/ and extracts it again only when buildDate (kept in il2cpp/unity.ver)
      changes, so without this a device keeps the server address of the first patched APK it ran.
-  3. AndroidManifest.xml: <application networkSecurityConfig> 0x7f120002 -> 0x7f120000
-     (app_network_security_config: base-config cleartextTrafficPermitted=true).
+  3. res/xml/network_security_config.xml: the two cleartext domains (dmm.com, dmm.co.jp) -> the root's host
+     and localhost (127.0.0.1 if the host is localhost), so the game may use plain HTTP to our server only.
+     (Until 2026-12-08 the manifest pointed at app_network_security_config instead: cleartext to every host.)
   4. classes.dex: skip the DMM SDK's online boot in com.dmm.asdk.api.ui.DmmMainActivity (the
      launcher activity). onCreate no longer starts InitializeEndpointsJob (DMM endpoint fetch ->
      store version check -> DMM login; offline it ends in the "通信環境をお確かめ..." dialog) or the
@@ -63,8 +64,8 @@ META = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 META_OLD = b"https://game.grisaia-barcarolle.jp"
 
 MANIFEST = "AndroidManifest.xml"
-NSC_OLD = 0x7F120002  # @xml/network_security_config (cleartext only for dmm.com / dmm.co.jp)
-NSC_NEW = 0x7F120000  # @xml/app_network_security_config (base-config cleartext allowed)
+NSC = "res/xml/network_security_config.xml"
+NSC_DOMAINS = ("dmm.com", "dmm.co.jp")
 
 DEX = "classes.dex"
 # (file offset, original bytes, replacement, what). Offsets from `dexdump -d` of the v1.0.5 classes.dex.
@@ -396,17 +397,71 @@ def axml_find_attr(d: bytes, element: str, attr: str):
         off += csz
 
 
-def patch_manifest(data: bytes) -> bytes:
-    hits = list(axml_find_attr(data, "application", "networkSecurityConfig"))
-    if len(hits) != 1:
-        raise PatchError(f"{MANIFEST}: expected 1 <application networkSecurityConfig>, found {len(hits)}")
-    pos, dt, dv = hits[0]
-    if dt != 0x01 or dv != NSC_OLD:
-        raise PatchError(f"{MANIFEST}: networkSecurityConfig is type {dt:#x} value {dv:#x}, "
-                         f"expected reference {NSC_OLD:#x}")
-    b = bytearray(data)
-    struct.pack_into("<I", b, pos, NSC_NEW)
+def axml_texts(d: bytes):
+    """File offsets of every text node's string index (ResXMLTree_cdataExt.data)."""
+    if struct.unpack_from("<H", d, 0)[0] != 0x0003:
+        raise PatchError(f"{NSC}: not binary XML")
+    out, off = [], 8
+    while off + 8 <= len(d):
+        t, _hsz, csz = struct.unpack_from("<HHI", d, off)
+        if csz < 8 or off + csz > len(d):
+            raise PatchError(f"{NSC}: bad chunk size at {off:#x}")
+        if t == 0x0104 and csz >= 20:
+            out.append(off + 16)
+        off += csz
+    return out
+
+
+def axml_append_string(d: bytes, s: str):
+    """Append s to the string pool after the header; return (new file, index of s)."""
+    off = 8
+    if off + 28 > len(d) or struct.unpack_from("<H", d, off)[0] != 0x0001:
+        raise PatchError(f"{NSC}: no string pool after the header")
+    hsz, csz, n, styles, flags, so = struct.unpack_from("<HIIIII", d, off + 2)
+    if styles:
+        raise PatchError(f"{NSC}: string pool has styles")
+    if flags & 0x100:  # UTF-8: UTF-16 length, byte length, bytes, NUL
+        b = s.encode("utf-8")
+        if len(s) > 0x7f or len(b) > 0x7f:
+            raise PatchError(f"{NSC}: string too long")
+        enc = bytes([len(s), len(b)]) + b + b"\0"
+    else:
+        enc = struct.pack("<H", len(s)) + s.encode("utf-16-le") + b"\0\0"
+    data = d[off + so:off + csz]
+    pool = bytearray(d[off:off + hsz] + d[off + hsz:off + hsz + 4 * n] + struct.pack("<I", len(data)) + data + enc)
+    while len(pool) % 4:
+        pool.append(0)
+    struct.pack_into("<I", pool, 4, len(pool))
+    struct.pack_into("<I", pool, 8, n + 1)
+    struct.pack_into("<I", pool, 20, so + 4)
+    out = bytearray(d[:off] + pool + d[off + csz:])
+    struct.pack_into("<I", out, 4, len(out))
+    return bytes(out), n
+
+
+def nsc_hosts(d: bytes):
+    S = axml_strings(d, 8)
+    return [S[struct.unpack_from("<I", d, p)[0]] for p in axml_texts(d)]
+
+
+def patch_nsc(data: bytes, host: str) -> bytes:
+    if not host or len(host) > 0x7f or any(c in host for c in "/:[] "):
+        raise PatchError(f"{NSC}: {host!r} is not a host name or IPv4 address")
+    second = "127.0.0.1" if host == "localhost" else "localhost"
+    if tuple(nsc_hosts(data)) != NSC_DOMAINS:
+        raise PatchError(f"{NSC}: expected the domains {NSC_DOMAINS}, found {nsc_hosts(data)}")
+    b, k1 = axml_append_string(data, host)
+    b, k2 = axml_append_string(b, second)
+    texts = axml_texts(b)
+    b = bytearray(b)
+    struct.pack_into("<I", b, texts[0], k1)
+    struct.pack_into("<I", b, texts[1], k2)
     return bytes(b)
+
+
+def root_host(root: str) -> str:
+    from urllib.parse import urlsplit
+    return urlsplit(root).hostname or ""
 
 
 def dex_check_header(d: bytes, what: str):
@@ -676,7 +731,7 @@ def patch_boot_config(data: bytes, root: str) -> bytes:
 PATCHERS = {LIB: lambda d, a: patch_lib(d, a.skip_tutorial_battles),
             META: lambda d, a: patch_metadata(d, a.root.encode("ascii")),
             BOOT: lambda d, a: patch_boot_config(d, a.root),
-            MANIFEST: lambda d, a: patch_manifest(d),
+            NSC: lambda d, a: patch_nsc(d, root_host(a.root)),
             DEX: lambda d, a: patch_dex(d)}
 
 
@@ -793,12 +848,13 @@ def verify(path, orig_path, root=None):
     if root is not None and lit != root.encode():
         raise PatchError(f"{META}: literal #{idx} is {lit!r}, expected {root!r}")
     print(f"  {META}: literal #{idx} = {lit.decode()!r} (len {new_len}); no other bytes changed")
-    xo, xn = zo.read(MANIFEST), z.read(MANIFEST)
-    (pos, dt, dv), = axml_find_attr(xn, "application", "networkSecurityConfig")
-    dm = diff_ranges(xo, xn)
-    if dv != NSC_NEW or not dm or any(not (pos <= a and b <= pos + 4) for a, b in dm):
-        raise PatchError(f"{MANIFEST}: unexpected state value={dv:#x} diff={dm}")
-    print(f"  {MANIFEST}: <application networkSecurityConfig> = @{dv:#010x}; no other bytes changed")
+    no, nn = zo.read(NSC), z.read(NSC)
+    hosts = nsc_hosts(nn)
+    if root is not None and hosts[:1] != [root_host(root)]:
+        raise PatchError(f"{NSC}: cleartext allowed for {hosts}, expected the root's host {root_host(root)!r}")
+    if nn != patch_nsc(no, hosts[0]):
+        raise PatchError(f"{NSC}: not the expected patch (domains {hosts})")
+    print(f"  {NSC}: cleartext HTTP only to {hosts[0]} and {hosts[1]} (was {', '.join(NSC_DOMAINS)}); no other change")
     do, dn = zo.read(DEX), z.read(DEX)
     dex_check_header(dn, f"output {DEX}")
     allowed = [(8, 32)] + [(off, off + len(bytes.fromhex(new))) for off, _, new, _ in DEX_PATCHES]

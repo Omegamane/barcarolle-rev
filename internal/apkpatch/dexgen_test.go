@@ -63,10 +63,7 @@ func TestSetApplicationClass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := patchManifest(z.get(ManifestName).data)
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := z.get(ManifestName).data
 	out, err := setApplicationClass(m, AppClass)
 	if err != nil {
 		t.Fatal(err)
@@ -76,17 +73,53 @@ func TestSetApplicationClass(t *testing.T) {
 	if len(hits) != 1 || strs[hits[0].data] != AppClass {
 		t.Fatalf("application name %v", hits)
 	}
-	// Everything else reads the same: every string, and networkSecurityConfig still patched.
+	// Everything else reads the same: every string, and networkSecurityConfig untouched.
 	old, _ := axmlStrings(m, 8)
 	for i := range old {
 		if strs[i] != old[i] {
 			t.Fatalf("string %d changed", i)
 		}
 	}
-	if a, _ := axmlFindAttr(out, "application", "networkSecurityConfig"); len(a) != 1 || a[0].data != nscNew {
-		t.Fatal("networkSecurityConfig lost")
+	if a, _ := axmlFindAttr(out, "application", "networkSecurityConfig"); len(a) != 1 || a[0].data != 0x7F120002 {
+		t.Fatal("networkSecurityConfig changed")
 	}
 	if p := os.Getenv("AXML_OUT"); p != "" {
 		os.WriteFile(p, out, 0o644)
+	}
+}
+
+func TestPatchNSC(t *testing.T) {
+	apk, err := os.ReadFile("../../raw/apk/new.apk")
+	if err != nil {
+		t.Skip("raw/apk/new.apk not present")
+	}
+	z, err := readZip(apk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := z.get(NSCName).data
+	for host, want := range map[string][2]string{"10.0.2.2": {"10.0.2.2", "localhost"},
+		"127.0.0.1": {"127.0.0.1", "localhost"}, "localhost": {"localhost", "127.0.0.1"}, "pc.lan": {"pc.lan", "localhost"}} {
+		out, err := patchNSC(orig, host)
+		if err != nil {
+			t.Fatalf("%s: %v", host, err)
+		}
+		if got, err := nscHosts(out); err != nil || len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+			t.Errorf("%s: domains %q, %v; want %q", host, got, err, want)
+		}
+		if err := verifyNSC(orig, out, "http://"+host+":8080", nil); err != nil {
+			t.Errorf("%s: %v", host, err)
+		}
+		if err := verifyNSC(orig, out, "http://elsewhere:8080", nil); err == nil {
+			t.Errorf("%s: verified against another root", host)
+		}
+		if host == "10.0.2.2" && os.Getenv("NSC_OUT") != "" {
+			os.WriteFile(os.Getenv("NSC_OUT"), out, 0o644)
+		}
+	}
+	for _, bad := range []string{"", "a:b", "[::1]", "a/b"} {
+		if _, err := patchNSC(orig, bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
 	}
 }

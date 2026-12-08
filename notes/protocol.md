@@ -866,7 +866,10 @@ A topic tap sets TitleText to the row's title and loads `bodyUrl` into a native 
   content (`Clone.add_builtin`, a synthesized UnityEngine.UI type like the ToggleGroup).
 - Pages: the bodies were pages on the official site (`https://www.grisaia-barcarolle.jp/html/help/…`), gone. `master.HelpPages`
   (server flag `-public-url`, default `http://10.0.2.2:8080`, the address the device reaches the server at) rewrites
-  bodyUrl to `<public-url>/help/<same path>`; versionCode also moves with the URL. The server's `/help/` route
+  bodyUrl to `<public-url>/help/<same path>`. The client downloads a table only when its versionCode **rises**, so Help's
+  version is raised by 1,000,000 + the server's start time in minutes since 2026 (`helpVersionBump`). Until 2026-12-08 it
+  moved by crc32(url), which went *down* from 10.0.2.2 to 127.0.0.1, so the server inside the APK never sent the new links
+  (the help pages stayed blank). The server's `/help/` route
   (`internal/server/help.go`) serves a file from `-help-dir` (default `help/`, none written yet) or a placeholder with
   the topic's title and category saying the original page is no longer available (`TestHelpPages`).
 
@@ -963,7 +966,7 @@ keeps one offset profile per build (`PROFILES`) and picks the one whose original
 |---|---|---|
 | 1 libil2cpp.so (`App.InitialSetupScene.updateFrame`) | `0xDF2218` | `0xEA4B6C` |
 | 2 metadata literal | literal search | literal search (#8956) |
-| 3 manifest `networkSecurityConfig` | `@0x7f120002` → `@0x7f120000` | same (`resources.arsc` identical) |
+| 3 cleartext domains (`res/xml/network_security_config.xml`; manifest until 2026-12-08) | dmm.com, dmm.co.jp → root host, localhost | same (file identical) |
 | 5/6 classes.dex sites | `0x31F918 0x320038 0x32007E 0x32CAB4 0x32CB6C 0x32CC20 0x32CA48` | each −0x30 |
 | 6 `"{}"` string id in `const-string` | `0xA5CB` | `0xA5CA` |
 
@@ -973,10 +976,14 @@ keeps one offset profile per build (`PROFILES`) and picks the one whose original
    (`mov w9,#1` becomes `mov w9,#2`). This skips DMM login, and all API traffic then goes over direct HTTP.
 2. **Point at our server**: rewrite the single `https://game.grisaia-barcarolle.jp` string literal in
    `global-metadata.dat` (e.g. `http://10.0.2.2:8080` for the emulator host).
-3. **Allow cleartext HTTP**: the application's `networkSecurityConfig` is `@0x7f120002`
-   (`network_security_config.xml`, cleartext **only** for dmm.com/dmm.co.jp). Change the reference in the binary
-   `AndroidManifest.xml` to `@0x7f120000` (`app_network_security_config.xml`: base-config cleartext permitted),
-   or serve HTTPS with a CA the device trusts.
+3. **Allow cleartext HTTP to our server only**: the application's `networkSecurityConfig` is `@0x7f120002`
+   (`network_security_config.xml`, cleartext **only** for dmm.com/dmm.co.jp). Since 2026-12-08 (security review) both
+   patchers point its two `<domain>` text nodes at the root's host and `localhost` (`127.0.0.1` if the host is localhost;
+   Android refuses a domain listed twice). They append the two strings to the UTF-8 string pool and change the text
+   nodes' string index at chunk offset +16, and the manifest stays untouched. Before that, the manifest pointed at `@0x7f120000`
+   (`app_network_security_config.xml`, base-config cleartext permitted), which allowed plain HTTP to every host.
+   Verified on the emulator 2026-12-08 with the standalone APK (127.0.0.1): boot, login, and the help WebView all
+   work over plain HTTP. Unity's HTTP and the WebView both honour the per-host config.
 4. Re-sign the APK (any key; the package has no signature checks that we know of yet).
 5. **Skip the DMM SDK's online boot** (confirmed needed on the emulator, 2026-12-06). The launcher is
    `com.dmm.asdk.api.ui.DmmMainActivity`; its `onCreate` runs `InitializeEndpointsJob` (DMM endpoint fetch, then store

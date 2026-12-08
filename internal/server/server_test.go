@@ -98,7 +98,7 @@ func newTestServerWith(t *testing.T, opt func(*Config)) (*httptest.Server, strin
 	if _, err := ms.ApplyOverrides(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ms.HelpPages(testPublicURL); err != nil {
+	if _, err := ms.HelpPages(testPublicURL, time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
 	tables, err := LoadTables(gamedata.UserData, gamedata.Responses, gamedata.Endpoints)

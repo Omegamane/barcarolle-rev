@@ -22,6 +22,7 @@ const (
 	MetaName     = "assets/bin/Data/Managed/Metadata/global-metadata.dat"
 	BootName     = "assets/bin/Data/boot.config"
 	ManifestName = "AndroidManifest.xml"
+	NSCName      = "res/xml/network_security_config.xml"
 	DexName      = "classes.dex"
 
 	DefaultRoot = "http://10.0.2.2:8080"
@@ -33,10 +34,7 @@ var (
 	metaOld = []byte("https://game.grisaia-barcarolle.jp")
 )
 
-const (
-	nscOld = 0x7F120002 // @xml/network_security_config (cleartext only for dmm.com / dmm.co.jp)
-	nscNew = 0x7F120000 // @xml/app_network_security_config (base-config cleartext allowed)
-)
+const ()
 
 // Error is a patch or verification failure.
 type Error struct{ Msg string }
@@ -316,25 +314,93 @@ func axmlFindAttr(d []byte, element, attr string) ([]axmlAttr, error) {
 	return out, nil
 }
 
-func patchManifest(data []byte) ([]byte, error) {
-	hits, err := axmlFindAttr(data, "application", "networkSecurityConfig")
+// axmlTexts returns the file offsets of every text node's string index (ResXMLTree_cdataExt.data).
+func axmlTexts(d []byte) ([]int, error) {
+	if len(d) < 8 || binary.LittleEndian.Uint16(d) != 0x0003 {
+		return nil, errf("%s: not binary XML", NSCName)
+	}
+	var out []int
+	for off := 8; off+8 <= len(d); {
+		t, csz := binary.LittleEndian.Uint16(d[off:]), int(binary.LittleEndian.Uint32(d[off+4:]))
+		if csz < 8 || off+csz > len(d) {
+			return nil, errf("%s: bad chunk size at %#x", NSCName, off)
+		}
+		if t == 0x0104 && csz >= 20 {
+			out = append(out, off+16)
+		}
+		off += csz
+	}
+	return out, nil
+}
+
+// nscDomains are the domains the game's network_security_config.xml allows cleartext HTTP to, in file order.
+var nscDomains = [2]string{"dmm.com", "dmm.co.jp"}
+
+// patchNSC points the two cleartext domains of res/xml/network_security_config.xml at the server's host and at
+// localhost (127.0.0.1 when the host is localhost: Android refuses a domain listed twice). The game then may use
+// plain HTTP to our server only; before 2026-12-08 the manifest was pointed at app_network_security_config.xml,
+// whose base-config allows cleartext to every host.
+func patchNSC(d []byte, host string) ([]byte, error) {
+	if host == "" || len(host) > 0x7f || strings.ContainsAny(host, "/:[] ") {
+		return nil, errf("%s: %q is not a host name or IPv4 address", NSCName, host)
+	}
+	second := "localhost"
+	if host == second {
+		second = "127.0.0.1"
+	}
+	S, err := axmlStrings(d, 8)
 	if err != nil {
 		return nil, err
 	}
-	if len(hits) != 1 {
-		return nil, errf("%s: expected 1 <application networkSecurityConfig>, found %d", ManifestName, len(hits))
+	texts, err := axmlTexts(d)
+	if err != nil {
+		return nil, err
 	}
-	h := hits[0]
-	if h.dataType != 0x01 || h.data != nscOld {
-		return nil, errf("%s: networkSecurityConfig is type %#x value %#x, expected reference %#x",
-			ManifestName, h.dataType, h.data, nscOld)
+	var got []string
+	for _, p := range texts {
+		if i := int(binary.LittleEndian.Uint32(d[p:])); i < len(S) {
+			got = append(got, S[i])
+		}
 	}
-	b := bytes.Clone(data)
-	binary.LittleEndian.PutUint32(b[h.pos:], nscNew)
+	if len(got) != 2 || got[0] != nscDomains[0] || got[1] != nscDomains[1] {
+		return nil, errf("%s: expected the domains %v, found %q", NSCName, nscDomains, got)
+	}
+	b, k1, err := axmlAppendString(d, host)
+	if err != nil {
+		return nil, err
+	}
+	b, k2, err := axmlAppendString(b, second)
+	if err != nil {
+		return nil, err
+	}
+	if texts, err = axmlTexts(b); err != nil || len(texts) != 2 {
+		return nil, errf("%s: text nodes lost after the string pool grew", NSCName)
+	}
+	binary.LittleEndian.PutUint32(b[texts[0]:], uint32(k1))
+	binary.LittleEndian.PutUint32(b[texts[1]:], uint32(k2))
 	return b, nil
 }
 
-// ---------------------------------------------------------------------------- classes.dex
+// nscHosts reads the two cleartext domains of a network_security_config.xml (for Verify).
+func nscHosts(d []byte) ([]string, error) {
+	S, err := axmlStrings(d, 8)
+	if err != nil {
+		return nil, err
+	}
+	texts, err := axmlTexts(d)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, p := range texts {
+		i := int(binary.LittleEndian.Uint32(d[p:]))
+		if i >= len(S) {
+			return nil, errf("%s: bad string index", NSCName)
+		}
+		out = append(out, S[i])
+	}
+	return out, nil
+}
 
 func dexCheckHeader(d []byte, what string) error {
 	if len(d) < 0x70 || string(d[:4]) != "dex\n" {

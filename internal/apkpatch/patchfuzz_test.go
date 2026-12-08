@@ -31,9 +31,13 @@ func FuzzPatchManifest(f *testing.F) {
 	if b := originalEntry(f, "AndroidManifest.xml"); b != nil {
 		f.Add(b)
 	}
+	if b := originalEntry(f, NSCName); b != nil {
+		f.Add(b)
+	}
 	f.Add([]byte{3, 0, 8, 0, 0, 0, 0, 0})
 	f.Fuzz(func(t *testing.T, b []byte) {
-		guarded(t, func() { patchManifest(b) })
+		guarded(t, func() { patchNSC(b, "10.0.2.2") })
+		guarded(t, func() { nscHosts(b) })
 		guarded(t, func() { setApplicationClass(b, AppClass) })
 	})
 }
