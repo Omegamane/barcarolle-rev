@@ -1155,7 +1155,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       - `barcarolle serve` accepts this PC only unless given `-lan`. A WSL listener on 127.0.0.1 never reaches
         Windows, so the Windows emulator needs `-lan` there. `cmd/server`, the developer server, keeps `0.0.0.0`.
       - On Android 10 and older (the game's minSdk is 23), apps with storage permission can read `Android/data`.
-        The user chose a warning: one in `server.log` and one in the README.
+        The user chose a warning: one in `server.log` and one in the README and `docs/phone.md`.
       - The patcher on a damaged or crafted APK: the zip reader checks every offset and inflates at most the declared size
         (2 GB in total). The AXML string pool checks its counts before allocating; `FuzzPatchManifest` found an
         out-of-memory there. `Build` and `Verify` turn any other parser panic into an error.

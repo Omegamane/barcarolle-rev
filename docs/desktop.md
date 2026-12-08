@@ -1,0 +1,42 @@
+# The desktop program
+
+Once [setup](setup.md) steps 1 and 2 have produced the generated files (the asset manifest and the rebuilt screens), everything
+else runs from one executable, `barcarolle`: the server, the admin page and the APK patcher (a Go port of
+`tools/patch_client.py`, so it needs neither Python nor openssl). `tools/build_desktop.sh` builds it for Linux
+and Windows (`build/barcarolle`, `build/barcarolle.exe`) and the server for phones (`build/android/`, used by
+`patch -standalone`).
+
+Every build is static and records its commit (`go version -m build/barcarolle`). `tools/build_desktop.sh --release`
+builds only from a clean checkout of a tagged commit. It writes to `build/release/<tag>/` with a `SHA256SUMS`;
+publish the sums with the files. Builds are reproducible: the same tag built with the same Go version gives the same
+sums (checked with Go 1.27.4), so anyone can rebuild a release and compare.
+
+```
+barcarolle [serve]                 start the server (the default: double-clicking it does this)
+barcarolle setup -from-repo DIR    copy the game files from this repository into a data folder, then patch the APK
+barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http://192.168.x.y:8080)
+barcarolle patch -standalone       an APK with the server inside (a phone needs no PC)
+barcarolle verify FILE.apk         check a patched APK
+barcarolle admin                   open the admin page of the server inside the APK (phone on adb)
+barcarolle push                    copy the game's bundles onto the phone (only those it lacks)
+```
+
+`serve` accepts connections from this PC only, unless you add `-lan`. Use `-lan` for a phone over Wi-Fi, or
+when the program runs inside WSL and the emulator runs on Windows. With `-lan`, every device on your network can
+reach the game server; the admin page always stays local. `serve` prints a note when the APK's address needs `-lan`.
+
+It works on one **data folder**: `-data DIR`; else the folder named on the first line of `barcarolle-data.txt`
+next to the program; else `barcarolle-data/` next to it; else the repository it is started from. A data folder
+made by `setup` holds `master/`, `cache/` (about 5 GB), `bundle_deps.json`, `manifest/`, `rebuilt/`, `state/`
+(accounts, copied once and never overwritten), `logs/`, `key/` (the signing key, so new APKs upgrade the
+installed one), `apk/original.apk` and the patched APK. `config.json` remembers the address the APK was patched
+for, which `serve` uses for the help pages. **The data folder holds your game files: don't share it.**
+
+On Windows with the repository inside WSL, nothing has to be copied: put `barcarolle.exe` in a Windows folder
+and next to it a `barcarolle-data.txt` whose first line is the repository's Windows path (`wslpath -w .` prints
+it, e.g. `\\wsl.localhost\Ubuntu\home\you\barcarolle-rev`). Double-clicking the program then starts the
+server on that repository and opens the admin page. The Windows emulator reaches it as `10.0.2.2:8080`, without
+`-lan`. Run
+one server at a time: a server still running inside WSL holds port 8080.
+
+[Back to the README](../README.md)

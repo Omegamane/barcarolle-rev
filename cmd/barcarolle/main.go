@@ -11,8 +11,8 @@
 //	barcarolle android ...            (on the phone) the server inside the APK, started by the game
 //
 // The data folder is -data; else the folder named in barcarolle-data.txt next to the executable; else
-// "barcarolle-data" next to it; run from a repository checkout (raw/ present) without that folder, the
-// repository itself is used (its usual paths).
+// "barcarolle-data" next to it; run from a repository checkout (raw/ present) or from its build/ folder
+// without that folder, the repository itself is used (its usual paths).
 // It holds the player's own game files: never share it or the patched APK.
 package main
 
@@ -157,6 +157,10 @@ func resolve(flagDir string) layout {
 	}
 	if wd, err := os.Getwd(); err == nil && isRepo(wd) {
 		return repoLayout(wd)
+	}
+	// Built into the repository's build/ and double-clicked there: the working folder is build/.
+	if up := filepath.Dir(exeDir); isRepo(up) {
+		return repoLayout(up)
 	}
 	return packageLayout(def)
 }
@@ -348,7 +352,7 @@ func doPatch(l layout, po patchOpts) error {
 		fmt.Println("The APK connects over your network: start the server with: barcarolle serve -lan")
 	}
 	if *po.standalone {
-		fmt.Println("Then install it, start the game once, close it and run \"barcarolle push\" with the phone on adb: it copies the game's bundles (see the README).")
+		fmt.Println("Then install it, start the game once, close it and run \"barcarolle push\" with the phone on adb: it copies the game's bundles (README, \"Play on a phone\").")
 	}
 	return nil
 }
@@ -527,7 +531,7 @@ func setup(args []string) error {
 	}
 	if miss := l.missing(); len(miss) > 0 {
 		fmt.Printf("\nStill missing (the server needs them):\n  %s\n", strings.Join(miss, "\n  "))
-		fmt.Println("The asset manifest and the rebuilt screens are made by the Python tools in tools/ (see the README); then run setup -from-repo again.")
+		fmt.Println("The asset manifest and the rebuilt screens are made by the Python tools in tools/ (README, step 1; docs/setup.md); then run setup -from-repo again.")
 	}
 	if *noPatch {
 		return nil

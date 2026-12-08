@@ -1,0 +1,62 @@
+# The server inside the APK (phones)
+
+How the phone version works. The [README](../README.md#2a-play-on-a-phone) has the steps.
+
+`barcarolle patch -standalone` writes `barcarolle-x-standalone.apk`: the server runs on the phone itself,
+started with the game, and the game connects to `http://127.0.0.1:8080`. How it works:
+- The server is packed as `lib/<abi>/libbarcarolle.so` (a static Linux build for arm64, 32-bit ARM and, for x86_64
+  emulators, `libbarcarolle_x86_64.so`). Android unpacks it on install.
+- A small `classes2.dex` (written by the patcher, no Android SDK needed) subclasses the game's `Application` and
+  starts the server.
+- The server's data (master data, manifest, rebuilt screens, help pages: 8 MB) is in `assets/barcarolle/`. Your
+  accounts and event calendar also go in, but only as a starting point for a phone that has none (`-no-accounts`
+  leaves them out).
+- The server keeps its accounts and logs in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`.
+  `adb pull` copies them for a backup. On Android 10 and older, any app with storage permission can also read and
+  change that folder, including the accounts, the login tokens and the admin key. `server.log` warns about it. Install
+  only apps you trust on such a phone.
+- The admin page needs a key, because any other app on the phone could reach its port. The server makes the key on
+  its first start and keeps it in that folder, where only the game and adb can read it. To use the page, connect the
+  phone with adb and run `barcarolle admin` on the PC: it forwards the page to `http://127.0.0.1:8091/admin/`
+  (`-port`) and opens it with the key. The browser keeps the key in a cookie. Use `-adb PATH` when adb isn't on
+  the PATH, and `-s SERIAL` when more than one device is connected.
+
+The 5 GB of game bundles don't go in the APK. The game loads them from its Unity cache, and asks the server
+only for the ones it lacks. adb can't write into that cache, because the game creates its folders without group
+write access. So `barcarolle push` copies them into the server's folder instead. Install the APK, start the game
+once (it makes its folders and the admin key), then, with the phone on adb:
+
+```sh
+adb install -r barcarolle-x-standalone.apk     # then start the game once and close it
+barcarolle push                                # -adb PATH, -s SERIAL as for admin
+```
+
+`push` stops the game, compares the data folder's `cache/` with the bundles already on the phone and sends only
+the missing ones (all of them the first time: 10–15 minutes over USB; `-all` sends everything again). Run it again
+whenever you like: when the phone has every bundle, it says so and sends nothing.
+
+On its next start, the server moves the bundles into the game's Unity cache, which takes no extra space. Until each
+one has moved, the server sends it over HTTP. If the game's cache has fewer than about 17,000 bundles, `server.log`
+starts with a warning, and screens whose bundles are missing won't open. Even an emulator that already played
+against the desktop server needs this step: the game caches only the bundles it has opened.
+
+With the full cache, the game shows a black screen for up to a minute at every start (about 60 s on an x86_64
+emulator). Unity is checking its cache, and the original game did the same.
+
+The APKs are signed with the same key, so installing one over the other keeps the game's data. Each patched APK also gets a new `buildDate` in
+`boot.config`, derived from the server address. Without it, Unity would keep its extracted copy of the client
+metadata, and with it the server address of the first patched APK the device ran.
+
+## Troubleshooting
+
+- **A screen won't open:** a bundle is missing. Run `barcarolle push` again; it sends only what's missing.
+  `server.log` (in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`) starts with a warning
+  when the game's cache looks incomplete.
+- **"adb not found":** put the platform tools' folder on the PATH, or next to the program as `platform-tools/`,
+  or pass `-adb PATH`.
+- **"the server inside the APK hasn't run on this phone":** start the game once after installing, then try again.
+- **More than one device connected:** pass `-s SERIAL` (from `adb devices`).
+- **Don't uninstall the game** unless you've backed up `state/`: Android deletes its `Android/data` folder with it,
+  including the accounts and the 5 GB of bundles. Installing a new APK over the old one (`adb install -r`) keeps them.
+
+[Back to the README](../README.md)

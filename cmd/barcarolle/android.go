@@ -295,7 +295,7 @@ func checkUnityCache(dir string, now time.Time) {
 	}
 	if n < cacheBundles {
 		log.Printf("WARNING: the game's Unity cache (%s) holds only %d bundles of about 17,700: screens whose "+
-			"bundles are missing won't open. Copy the cache onto the phone (README, \"Server inside the APK\").", dir, n)
+			"bundles are missing won't open. Run \"barcarolle push\" on the PC (docs/phone.md).", dir, n)
 		return
 	}
 	log.Printf("Unity cache: %d bundles", n)
