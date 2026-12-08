@@ -295,7 +295,7 @@ func checkUnityCache(dir string, now time.Time) {
 	}
 	if n < cacheBundles {
 		log.Printf("WARNING: the game's Unity cache (%s) holds only %d bundles of about 17,700: screens whose "+
-			"bundles are missing won't open. Run \"barcarolle push\" on the PC (docs/phone.md).", dir, n)
+			"bundles are missing won't open. On the PC, choose 3 in the barcarolle menu (or run \"barcarolle push\").", dir, n)
 		return
 	}
 	log.Printf("Unity cache: %d bundles", n)
@@ -330,7 +330,10 @@ func touchInfo(p string, now time.Time) error {
 }
 
 // adbTool runs adb for the phone commands (admin, push).
-type adbTool struct{ path, serial string }
+type adbTool struct {
+	path, serial string
+	dirs         []string // more folders whose platform-tools/ may hold adb (the menu's folder)
+}
 
 func adbFlags(fs *flag.FlagSet) *adbTool {
 	t := &adbTool{}
@@ -354,17 +357,23 @@ func (t *adbTool) find() error {
 		t.path = p
 		return nil
 	}
-	// The platform tools unzipped next to this program, as a player on Windows is likely to do.
+	// The platform tools unzipped next to this program, as a player on Windows is likely to do, or
+	// downloaded by the menu.
+	name := "adb"
+	if runtime.GOOS == "windows" {
+		name = "adb.exe"
+	}
+	var dirs []string
 	if exe, err := os.Executable(); err == nil {
-		name := "adb"
-		if runtime.GOOS == "windows" {
-			name = "adb.exe"
-		}
-		for _, dir := range []string{filepath.Dir(exe), filepath.Join(filepath.Dir(exe), "platform-tools")} {
-			if st, err := os.Stat(filepath.Join(dir, name)); err == nil && !st.IsDir() {
-				t.path = filepath.Join(dir, name)
-				return nil
-			}
+		dirs = append(dirs, filepath.Dir(exe), filepath.Join(filepath.Dir(exe), "platform-tools"))
+	}
+	for _, d := range t.dirs {
+		dirs = append(dirs, filepath.Join(d, "platform-tools"))
+	}
+	for _, dir := range dirs {
+		if st, err := os.Stat(filepath.Join(dir, name)); err == nil && !st.IsDir() {
+			t.path = filepath.Join(dir, name)
+			return nil
 		}
 	}
 	return errors.New("adb not found: install the Android SDK platform tools (put their folder on the PATH or " +
@@ -408,14 +417,19 @@ func phoneAdmin(args []string) error {
 	if err := adb.find(); err != nil {
 		return err
 	}
+	return openPhoneAdmin(adb, *port)
+}
+
+// openPhoneAdmin forwards the phone's admin page to this PC and opens it with the phone's key.
+func openPhoneAdmin(adb *adbTool, port int) error {
 	key, err := adb.phoneKey()
 	if err != nil {
 		return err
 	}
-	if _, err := adb.run("forward", fmt.Sprintf("tcp:%d", *port), "tcp:8081"); err != nil {
+	if _, err := adb.run("forward", fmt.Sprintf("tcp:%d", port), "tcp:8081"); err != nil {
 		return err
 	}
-	url := fmt.Sprintf("http://127.0.0.1:%d/admin/", *port)
+	url := fmt.Sprintf("http://127.0.0.1:%d/admin/", port)
 	fmt.Printf("The phone's admin page is at %s (forwarded by adb while the phone stays connected).\n", url)
 	fmt.Println("Opening it in the browser with the phone's key; the browser then keeps it in a cookie.")
 	openBrowser(url + "?key=" + key)
@@ -431,13 +445,18 @@ func phonePush(args []string) error {
 	adb := adbFlags(fs)
 	all := fs.Bool("all", false, "send every bundle, even those the phone has")
 	fs.Parse(args)
-	l := resolve(*data)
+	if err := adb.find(); err != nil {
+		return err
+	}
+	return pushBundles(resolve(*data), adb, *all)
+}
+
+// pushBundles sends the bundles the phone lacks into the server's import folder (files/barcarolle/cache/);
+// the server inside the APK moves them into the game's Unity cache at its next start.
+func pushBundles(l layout, adb *adbTool, all bool) error {
 	local, err := listBundles(l.cache)
 	if err != nil || len(local) == 0 {
 		return fmt.Errorf("no bundles in %s (%v): run barcarolle setup first", l.cache, err)
-	}
-	if err := adb.find(); err != nil {
-		return err
 	}
 	if _, err := adb.phoneKey(); err != nil { // the game made its folders, so they belong to it, not to adb
 		return err
@@ -446,7 +465,7 @@ func phonePush(args []string) error {
 		return err
 	}
 	have := map[string]bool{}
-	if !*all {
+	if !all {
 		for _, dir := range []string{phoneFiles + "/UnityCache/Shared", phoneFiles + "/barcarolle/cache"} {
 			out, _ := adb.run("shell", "cd "+dir+" 2>/dev/null && find . -name __data")
 			for _, line := range strings.Split(string(out), "\n") {

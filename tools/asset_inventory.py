@@ -12,7 +12,7 @@ for dp, dns, fns in os.walk(root):
         name, h = rel.rsplit('/', 1)
         items.append({'name': name, 'hash128': h, 'size': os.path.getsize(os.path.join(dp, '__data')),
                       'cdn_path': asset_bundle_file_path(name)})
-items.sort(key=lambda x: x['name'])
+items.sort(key=lambda x: (x['name'], x['hash128']))
 json.dump(items, open(out, 'w'), indent=0)
 multi = {}
 for it in items: multi.setdefault(it['name'], []).append(it['hash128'])

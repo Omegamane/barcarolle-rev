@@ -1356,7 +1356,7 @@ def common_menu_icons():
     base = PREFAB_ROOT + "ui/common/header/menu/"
     code, helpk = cont[base + "menu_m_code.png"], cont[base + "menu_m_help.png"]
     tex = copy.deepcopy(c.t(helpk["Texture2D"]))
-    src = Image.open(os.path.join(REPO, "extracted", "assets", "ui", "common", "menu_m_help.png"))
+    src = c.obj[helpk["Texture2D"]].read().image  # decoded from the cached bundle itself
     preview, raw = title_icon(src)
     os.makedirs(os.path.join(OUT, "preview"), exist_ok=True)
     preview.save(os.path.join(OUT, "preview", "menu_m_title.png"))

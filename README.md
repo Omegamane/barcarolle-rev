@@ -26,77 +26,54 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
 ## What you need
 
 - **The game app, version 1.23.0** (an `.apk` file).
-- **The game's data from a phone that played it.** Copy two folders from the app's data folder
-  (`Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/`): `w.dgs.rel.mas`, and `UnityCache/Shared`
-  (about 5 GB).
-- **A computer** (Windows or Linux) with [Go](https://go.dev/dl/) 1.24 or newer and Python 3.10 or newer. On
-  Windows, run the commands below in WSL or Git Bash.
-- **An Android phone** (Android 6 or later, with about 6 GB free) **or an Android emulator** on the computer.
-- **adb**, from Google's free Android "platform tools". It installs the app and copies files to the phone.
+- **The game's data from a phone that played it**: the app's data folder,
+  `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files` (about 5 GB).
+- **A computer** running Windows or Linux, with [Python](https://www.python.org/downloads/) 3.10 or newer (on
+  Windows, tick "Add python.exe to PATH" when installing it). Python is used once, to prepare the game files.
+- **An Android phone** (Android 6 or later, with about 6 GB free) and a USB cable, **or an Android emulator** on
+  the computer.
 
 ## Getting started
 
-### 1. Prepare the game files (once, on the computer)
+1. **Download** `barcarolle-<version>-windows.zip` (or `-linux.zip`) and unzip it anywhere with about 6 GB free.
+   No release is published yet: until then, build the zips from this repository with `tools/build_desktop.sh`
+   (needs [Go](https://go.dev/dl/) 1.24+; see [the desktop program](docs/desktop.md)).
+2. **Put your game files** in its `game-files` folder: the `.apk`, and the `files` folder copied from the phone.
+3. **Start `barcarolle`** (on Windows, double-click `barcarolle.exe`). A menu opens:
 
-Put your files in the repository's `raw/` folder:
+   ```
+     1. Prepare the game files (once; about 10 minutes)
+     2. Phone: make the app, install it and copy the game data
+     3. Phone: copy missing game data again (if a screen won't open)
+     4. Phone: open the admin page
+     5. Emulator: make the app and install it, then start the server
+     6. Start the server (for the emulator)
+     0. Quit
+   ```
 
-```
-raw/apk/new.apk                the game app
-raw/w.dgs.rel.mas/             the data folder of that name
-raw/UnityCache/Shared/         the data folder of that name
-```
+4. **Choose 1**, once. It asks before downloading the few Python packages it needs.
+5. **Choose 2 for a phone**, or **5 for an emulator**. The menu asks before downloading Google's adb tool if it
+   isn't installed. For a phone, it explains how to turn on USB debugging when no phone is found. Copying the game
+   data to the phone takes 10–15 minutes the first time.
 
-Then run these commands in the repository folder. They install the Python helpers, index the game data,
-rebuild a few screens the phone never downloaded, and build the program. Some steps take a few minutes.
+On a phone, the server runs inside the app, so the computer isn't needed to play afterwards. Every start shows a
+black screen for up to a minute while the game checks its files. With an emulator, the server runs on the
+computer: start it again with 6 whenever you play. The phone version has been tested on an emulator so far, not
+yet on a real phone.
 
-```sh
-pip install --target .pydeps UnityPy pycryptodome msgpack capstone pyelftools
-PYTHONPATH=.pydeps python3 tools/asset_inventory.py raw/UnityCache/Shared notes/asset_inventory.json
-PYTHONPATH=.pydeps python3 tools/bundle_deps.py
-PYTHONPATH=.pydeps python3 tools/rebuild_ui.py
-PYTHONPATH=.pydeps python3 tools/make_manifest.py
-tools/build_desktop.sh
-```
-
-Everything these commands make stays on your computer, in `build/`. On Windows, the program is
-`build/barcarolle.exe`; type that wherever the steps below say `build/barcarolle`.
-[What these steps do](docs/setup.md).
-
-### 2a. Play on a phone
-
-The server runs inside the app itself, so once this is done the phone plays without the computer. This has
-only been tested on an emulator so far, not yet on a real phone.
-
-1. **Make the app:** `build/barcarolle patch -standalone`. This writes `build/barcarolle-x-standalone.apk`.
-2. **Connect the phone:** turn on USB debugging (Settings → About phone → tap "Build number" seven times, then
-   Developer options → USB debugging), plug the phone in and accept the prompt on it. `adb devices` should list it.
-3. **Install the app:** `adb install -r build/barcarolle-x-standalone.apk`. Start the game once, then close it
-   after about 20 seconds (a black screen is fine at this point).
-4. **Copy the game data:** `build/barcarolle push`. The first time takes 10–15 minutes.
-5. **Play.** The first start after copying takes a few minutes. After that, every start shows a black screen for
-   up to a minute while the game checks its files.
-
-Keep `build/debug-key/`: a newer version of the app installs over the old one only if it is signed with the
-same key. **Don't uninstall the game**: Android deletes its data with it, including your accounts. On Android 10
-or older, other apps allowed to read your storage can also read the game's data, so install only apps you trust
-on that phone. Read
-[how the phone version works](docs/phone.md) and its [troubleshooting](docs/phone.md#troubleshooting).
-
-### 2b. Play on an emulator, with the server on the computer
-
-1. **Make the app:** `build/barcarolle patch`. This writes `build/barcarolle-x-patched.apk`, which connects to
-   `10.0.2.2:8080` (the emulator's address for the computer it runs on).
-2. **Install the app:** `adb install -r build/barcarolle-x-patched.apk`.
-3. **Start the server:** run `build/barcarolle` (on Windows, double-click `build/barcarolle.exe`), and leave it
-   running.
-4. **Play.**
-
-To play on a phone over Wi-Fi with the server on the computer, see [the desktop program](docs/desktop.md).
+Good to know:
+- **Don't uninstall the game** from the phone: Android deletes its data with it, including your accounts.
+  Installing a newer app over it (choose 2 again) keeps everything.
+- **Keep the folder:** `build/debug-key` in it signs the app, and a newer app installs over the old one only if
+  it has the same key.
+- On Android 10 or older, other apps allowed to read your storage can also read the game's data, so install only
+  apps you trust on that phone.
+- [How the phone version works, and troubleshooting](docs/phone.md).
 
 ## Admin page, backups and moving accounts
 
-- **Admin page:** with the server on the computer, open <http://127.0.0.1:8081/admin/>. With the server in the
-  phone, connect the phone and run `build/barcarolle admin`.
+- **Admin page:** with the server on the computer, open <http://127.0.0.1:8081/admin/>. For a phone, connect it
+  and choose 4.
 - **Move to another device:** in the game, menu → 引き継ぎコード gives you a transfer code. Enter it on the other
   device's title screen (アカウント連携).
 - **Backups:** the admin page can export an account to a file.
@@ -108,8 +85,8 @@ To play on a phone over Wi-Fi with the server on the computer, see [the desktop 
 | | |
 |---|---|
 | [docs/status.md](docs/status.md) | What works, and what couldn't be brought back |
-| [docs/setup.md](docs/setup.md) | The manual setup with the Python tools and the development server |
-| [docs/desktop.md](docs/desktop.md) | The `barcarolle` program: every command, data folders, Windows + WSL, LAN play, release builds |
+| [docs/setup.md](docs/setup.md) | What the menu does, step by step by hand: the Python tools and the development server |
+| [docs/desktop.md](docs/desktop.md) | The `barcarolle` program: the menu, every command, data folders, Windows + WSL, LAN play, packages and releases |
 | [docs/phone.md](docs/phone.md) | The server inside the app: how it works, security notes, troubleshooting |
 | [docs/admin.md](docs/admin.md) | The admin page, account export/import and transfer |
 | [docs/development.md](docs/development.md) | Code layout, tests, regression replays, reverse-engineering tools |

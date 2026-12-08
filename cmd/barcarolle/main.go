@@ -1,6 +1,7 @@
 // Command barcarolle is the desktop program: the whole server plus the APK patcher in one executable,
-// working on one data folder. Double-clicking it (no arguments) starts the server.
+// working on one data folder. Double-clicking it (no arguments, in a console) opens the menu (menu.go).
 //
+//	barcarolle menu                   the player's menu: prepare, phone, emulator, server
 //	barcarolle [serve]                start the server (game API, asset CDN, admin page)
 //	barcarolle setup -from-repo DIR   fill the data folder from a barcarolle-rev checkout, then patch the APK
 //	barcarolle patch [-root URL]      patch the APK in the data folder again (another server address)
@@ -41,7 +42,9 @@ import (
 const usage = `barcarolle: Grisaia Barcarolle X server and APK patcher (personal and preservation use only)
 
 Commands:
-  barcarolle [serve]                 start the server (the default; double-click does this)
+  barcarolle menu                    the menu: prepare the game files, set up a phone or an emulator, start the
+                                     server (what a double-click opens)
+  barcarolle serve                   start the server (also the default when not started from a terminal)
   barcarolle setup -from-repo DIR    copy the game files from a barcarolle-rev checkout into the data
                                      folder (resumable; accounts are copied only once), then patch the APK
   barcarolle patch [-root URL]       patch the original APK again, e.g. for a phone on your network
@@ -60,11 +63,16 @@ func main() {
 	args := os.Args[1:]
 	double := len(args) == 0 // started by a double-click (or with no arguments)
 	cmd := "serve"
+	if double && isTerminal(os.Stdin) { // a double-click (or no arguments in a terminal): the menu
+		cmd = "menu"
+	}
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		cmd, args = args[0], args[1:]
 	}
 	var err error
 	switch cmd {
+	case "menu":
+		err = runMenu()
 	case "serve":
 		err = serve(args, double)
 	case "setup":
@@ -296,6 +304,7 @@ func openBrowser(url string) {
 type patchOpts struct {
 	root                         *string
 	skip, standalone, noAccounts *bool
+	quiet                        bool // the menu: one line instead of the patch report and the next-step hints
 }
 
 func patchFlags(fs *flag.FlagSet) patchOpts {
@@ -338,6 +347,9 @@ func doPatch(l layout, po patchOpts) error {
 		opts.Embed = e
 		opts.Out = filepath.Join(filepath.Dir(l.out), standaloneName)
 	}
+	if po.quiet {
+		opts.Log = io.Discard
+	}
 	if err := apkpatch.Build(opts); err != nil {
 		return err
 	}
@@ -347,12 +359,16 @@ func doPatch(l layout, po patchOpts) error {
 			return err
 		}
 	}
+	if po.quiet {
+		fmt.Printf("  %s (all checks passed)\n", opts.Out)
+		return nil
+	}
 	fmt.Printf("\nInstall it with: adb install -r %s\n", opts.Out)
 	if !*po.standalone && lanHint("127.0.0.1:8080", opts.Root, false) != "" {
 		fmt.Println("The APK connects over your network: start the server with: barcarolle serve -lan")
 	}
 	if *po.standalone {
-		fmt.Println("Then install it, start the game once, close it and run \"barcarolle push\" with the phone on adb: it copies the game's bundles (README, \"Play on a phone\").")
+		fmt.Println("Then install it, start the game once, close it and run \"barcarolle push\" with the phone on adb: it copies the game's bundles (README, \"Getting started\").")
 	}
 	return nil
 }

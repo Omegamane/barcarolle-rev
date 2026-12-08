@@ -11,8 +11,20 @@ builds only from a clean checkout of a tagged commit. It writes to `build/releas
 publish the sums with the files. Builds are reproducible: the same tag built with the same Go version gives the same
 sums (checked with Go 1.27.4), so anyone can rebuild a release and compare.
 
+Started without arguments in a console (a double-click), it opens **the menu** (`barcarolle menu`), which runs
+everything below for a player: it moves the files from `game-files/` into `raw/`, installs the pinned Python
+packages into `.pydeps` (`.pydeps-windows` on Windows) after asking, runs the four tools of [setup](setup.md)
+step 2, patches the APK, offers to download Google's platform tools (HTTPS from dl.google.com, unpacked into
+`platform-tools/`, only after asking), waits for a device, installs the app and copies the bundles. It works in
+the folder that has `tools/`: a player package, or this repository (also when the program sits in `build/`).
+
+**Player packages.** `tools/build_desktop.sh` also writes `barcarolle-<version>-windows.zip` and `-linux.zip`:
+the program, the servers for phones, the Python tools, the bundle lists, the docs and an empty `game-files/`.
+They hold no game files.
+
 ```
-barcarolle [serve]                 start the server (the default: double-clicking it does this)
+barcarolle menu                    the menu (what a double-click opens)
+barcarolle [serve]                 start the server (the default when not started from a terminal)
 barcarolle setup -from-repo DIR    copy the game files from this repository into a data folder, then patch the APK
 barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http://192.168.x.y:8080)
 barcarolle patch -standalone       an APK with the server inside (a phone needs no PC)

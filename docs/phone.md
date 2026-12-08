@@ -1,6 +1,6 @@
 # The server inside the APK (phones)
 
-How the phone version works. The [README](../README.md#2a-play-on-a-phone) has the steps.
+How the phone version works. The [README](../README.md#getting-started) has the steps; the menu (choices 2–4) runs the commands below for you.
 
 `barcarolle patch -standalone` writes `barcarolle-x-standalone.apk`: the server runs on the phone itself,
 started with the game, and the game connects to `http://127.0.0.1:8080`. How it works:
