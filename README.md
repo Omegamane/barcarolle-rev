@@ -138,6 +138,11 @@ else runs from one executable, `barcarolle`: the server, the admin page and the 
 and Windows (`build/barcarolle`, `build/barcarolle.exe`) and the server for phones (`build/android/`, used by
 `patch -standalone`).
 
+Every build is static and records its commit (`go version -m build/barcarolle`). `tools/build_desktop.sh --release`
+builds only from a clean checkout of a tagged commit. It writes to `build/release/<tag>/` with a `SHA256SUMS`;
+publish the sums with the files. Builds are reproducible: the same tag built with the same Go version gives the same
+sums (checked with Go 1.27.4), so anyone can rebuild a release and compare.
+
 ```
 barcarolle [serve]                 start the server (the default: double-clicking it does this)
 barcarolle setup -from-repo DIR    copy the game files from this repository into a data folder, then patch the APK
