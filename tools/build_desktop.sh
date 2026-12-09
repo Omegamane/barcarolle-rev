@@ -51,7 +51,7 @@ for osname, exe in (("windows", "barcarolle.exe"), ("linux", "barcarolle")):
     files = [(exe, os.path.join(out, exe), 0o755)] + common
     with zipfile.ZipFile(os.path.join(out, name + ".zip"), "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         def add(arc, data, mode):
-            zi = zipfile.ZipInfo(f"{name}/{arc}", when)
+            zi = zipfile.ZipInfo(f"barcarolle/{arc}", when)  # short: Windows paths stop at 260 characters
             zi.external_attr = (0o100000 | mode) << 16
             zi.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(zi, data)

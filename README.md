@@ -35,10 +35,13 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
 
 ## Getting started
 
-1. **Download** `barcarolle-<version>-windows.zip` (or `-linux.zip`) and unzip it anywhere with about 6 GB free.
+1. **Download** `barcarolle-<version>-windows.zip` (or `-linux.zip`) and unzip it on a drive with about 6 GB free,
+   in a short folder such as `D:\barcarolle` (Windows can't handle the game's long file paths in deep folders).
    No release is published yet: until then, build the zips from this repository with `tools/build_desktop.sh`
    (needs [Go](https://go.dev/dl/) 1.24+; see [the desktop program](docs/desktop.md)).
-2. **Put your game files** in its `game-files` folder: the `.apk`, and the `files` folder copied from the phone.
+2. **Put your game files** in its `game-files` folder: the `.apk`, and the `w.dgs.rel.mas` and `UnityCache`
+   folders from the phone's `files` folder. Or leave them where they are: in step 4 the menu asks for their folder,
+   and you drag it onto the window. If Windows says "Destination Path Too Long" while copying, use that instead.
 3. **Start `barcarolle`** (on Windows, double-click `barcarolle.exe`). A menu opens:
 
    ```

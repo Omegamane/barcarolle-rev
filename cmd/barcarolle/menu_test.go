@@ -2,12 +2,14 @@ package main
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -128,5 +130,56 @@ func TestPythonCheck(t *testing.T) {
 	}
 	if err := run(t.TempDir()); err == nil {
 		t.Error("an empty folder passed the check")
+	}
+}
+
+func TestGatherFromDroppedFolder(t *testing.T) {
+	root, src := t.TempDir(), filepath.Join(t.TempDir(), "raw data")
+	put := func(rel, body string) {
+		p := filepath.Join(src, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(body), 0o644)
+	}
+	put("app/files/w.dgs.rel.mas/m!1", "m")
+	put("app/files/UnityCache/Shared/global.assetbundle/aa/__data", "d")
+	put("game.apk", "apk")
+	os.MkdirAll(filepath.Join(root, "game-files"), 0o755)
+	// A wrong path first, then the folder as a terminal drops it (quoted, it has a space).
+	in := "/no/such/folder\n\"" + src + "\"\n"
+	m := &menu{root: root, l: repoLayout(root), in: bufio.NewReader(strings.NewReader(in))}
+	if err := m.gatherGameFiles(); err != nil {
+		t.Fatal(err)
+	}
+	if !m.haveGameFiles() {
+		t.Fatalf("still missing: %v", m.missingGameFiles())
+	}
+	if b, _ := os.ReadFile(filepath.Join(m.l.cache, "global.assetbundle", "aa", "__data")); string(b) != "d" {
+		t.Errorf("cache copy: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(src, "game.apk")); err != nil {
+		t.Error("the player's own files were moved, not copied")
+	}
+	for _, p := range []string{m.l.cache, m.l.master, m.l.apk} {
+		if exists(p + ".partial") {
+			t.Errorf("%s.partial left behind", p)
+		}
+	}
+	// Enter alone goes back.
+	m2 := &menu{root: t.TempDir(), in: bufio.NewReader(strings.NewReader("\n"))}
+	m2.l = repoLayout(m2.root)
+	if err := m2.gatherGameFiles(); err != errBack {
+		t.Errorf("empty answer: %v", err)
+	}
+}
+
+func TestCleanDroppedPath(t *testing.T) {
+	for in, want := range map[string]string{
+		`  "C:\Users\me\raw data"  `: `C:\Users\me\raw data`,
+		`'/home/me/raw data'`:        `/home/me/raw data`,
+		`/home/me/plain`:             `/home/me/plain`,
+	} {
+		if got := cleanDroppedPath(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
 	}
 }

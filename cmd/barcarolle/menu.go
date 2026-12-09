@@ -176,14 +176,18 @@ func (m *menu) status() {
 	fmt.Printf("  Folder:      %s\n  Game files:  %s\n  Prepared:    %s\n  adb:         %s\n", m.l.dir, files, prep, adb)
 }
 
-const gameFilesReadme = `Put your copy of the game in this folder:
+const gameFilesReadme = `Your copy of the game goes in this folder:
 
   - the game app, version 1.23.0 (one .apk file)
-  - the game's data, copied from a phone that played it: the folder
+  - the game's data, from a phone that played it: the w.dgs.rel.mas and UnityCache folders inside
       Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files
-    (only its w.dgs.rel.mas and UnityCache folders are needed; about 5 GB)
+    (about 5 GB)
 
 Then start barcarolle and choose 1. It moves the files from here into the raw folder.
+
+Or leave them where they are: choose 1, and when it asks, drag their folder onto its window.
+It copies them itself. (Windows Explorer may refuse to copy UnityCache with "Destination Path Too
+Long": its paths are long. The copy made by barcarolle has no such limit.)
 Never share these files, or the app barcarolle makes from them.
 `
 
@@ -209,6 +213,9 @@ func lineEnd() string {
 func (m *menu) prepare() error {
 	if m.root == "" {
 		return errors.New("this folder has no tools/ folder: use the barcarolle package (or a repository checkout)")
+	}
+	if err := m.pathTooLong(); err != nil {
+		return err
 	}
 	if err := m.gatherGameFiles(); err != nil {
 		return err
@@ -264,66 +271,160 @@ func (m *menu) prepare() error {
 	return nil
 }
 
-// gatherGameFiles moves what the player put in game-files/ into the raw/ layout the tools read.
-func (m *menu) gatherGameFiles() error {
-	if m.haveGameFiles() {
-		return nil
-	}
-	src := filepath.Join(m.root, "game-files")
-	var apks []string
-	var master, cache string
-	filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+// gameFiles is what a folder holds of the game: .apk files, the master data, the bundle cache.
+type gameFiles struct {
+	apks          []string
+	master, cache string
+}
+
+func (g gameFiles) empty() bool { return len(g.apks) == 0 && g.master == "" && g.cache == "" }
+
+// findGameFiles looks for the game's files in dir (at most depth folders down), or takes dir itself when
+// it is an .apk file or one of the two folders.
+func findGameFiles(dir string, depth int) gameFiles {
+	var g gameFiles
+	base := strings.Count(filepath.Clean(dir), string(filepath.Separator))
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
 		switch {
 		case d.IsDir() && d.Name() == "w.dgs.rel.mas":
-			master = p
+			g.master = p
 			return filepath.SkipDir
 		case d.IsDir() && d.Name() == "Shared" && filepath.Base(filepath.Dir(p)) == "UnityCache":
-			cache = p
+			g.cache = p
+			return filepath.SkipDir
+		case d.IsDir() && d.Name() == "UnityCache" && exists(filepath.Join(p, "Shared")):
+			g.cache = filepath.Join(p, "Shared")
+			return filepath.SkipDir
+		case d.IsDir() && strings.Count(filepath.Clean(p), string(filepath.Separator))-base >= depth:
 			return filepath.SkipDir
 		case !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".apk"):
-			apks = append(apks, p)
+			g.apks = append(g.apks, p)
 		}
 		return nil
 	})
-	moves := []struct{ from, to, what string }{}
-	add := func(from, to, what string) error {
-		if exists(to) {
-			return nil
+	return g
+}
+
+func (m *menu) missingGameFiles() []string {
+	var out []string
+	for _, f := range []struct{ path, what string }{
+		{m.l.apk, "the game app (.apk, version 1.23.0)"},
+		{m.l.master, "the w.dgs.rel.mas folder"},
+		{m.l.cache, "the UnityCache folder"},
+	} {
+		if !exists(f.path) {
+			out = append(out, f.what)
 		}
-		if from == "" {
-			return fmt.Errorf("%s not found in %s (see the README.txt there)", what, src)
-		}
-		moves = append(moves, struct{ from, to, what string }{from, to, what})
+	}
+	return out
+}
+
+// gatherGameFiles puts the game's files into the raw/ layout the tools read: what the player put in
+// game-files/ is moved there (instant on the same disk); anything still missing is copied from a folder
+// the player drags onto the window. The program copies itself because Windows Explorer refuses paths
+// over 260 characters, and the bundle cache has paths of 126 characters inside UnityCache alone.
+func (m *menu) gatherGameFiles() error {
+	if m.haveGameFiles() {
 		return nil
 	}
-	if len(apks) > 1 {
-		return fmt.Errorf("%s holds %d .apk files; keep only the game app, version 1.23.0:\n  %s", src, len(apks),
-			strings.Join(apks, "\n  "))
+	if err := m.place(findGameFiles(filepath.Join(m.root, "game-files"), 8), true); err != nil {
+		return err
 	}
-	apk := ""
-	if len(apks) == 1 {
-		apk = apks[0]
-	}
-	for _, e := range []error{
-		add(apk, m.l.apk, "the game app (.apk)"),
-		add(master, m.l.master, "the w.dgs.rel.mas folder"),
-		add(cache, m.l.cache, "the UnityCache/Shared folder"),
-	} {
-		if e != nil {
-			return e
+	for !m.haveGameFiles() {
+		fmt.Printf("\nStill needed: %s.\n", strings.Join(m.missingGameFiles(), ", "))
+		fmt.Println("Drag the folder that holds them (for example the phone's \"files\" folder, or the folder with the .apk)")
+		fmt.Println("onto this window, or type its path, then press Enter. The files are copied from there.")
+		a, ok := m.ask("Folder (Enter alone goes back): ")
+		if !ok || a == "" {
+			return errBack
 		}
-	}
-	for _, mv := range moves {
-		fmt.Printf("Moving %s into %s\n", mv.what, filepath.Dir(mv.to))
-		if err := os.MkdirAll(filepath.Dir(mv.to), 0o755); err != nil {
+		dir := cleanDroppedPath(a)
+		if _, err := os.Stat(dir); err != nil {
+			fmt.Println("  not found:", dir)
+			continue
+		}
+		g := findGameFiles(dir, 6)
+		if g.empty() {
+			fmt.Println("  none of the game's files are in", dir)
+			continue
+		}
+		if err := m.place(g, false); err != nil {
 			return err
 		}
-		if err := os.Rename(mv.from, mv.to); err != nil {
-			return fmt.Errorf("moving %s: %v", mv.from, err)
+	}
+	return nil
+}
+
+// cleanDroppedPath undoes what a terminal adds to a dragged path: quotes, and on Linux backslash escapes.
+func cleanDroppedPath(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) >= 2 && (s[0] == '"' || s[0] == '\'') && s[len(s)-1] == s[0] {
+		s = s[1 : len(s)-1]
+	} else if runtime.GOOS != "windows" {
+		s = strings.ReplaceAll(s, "\\ ", " ")
+	}
+	return s
+}
+
+// place moves (same disk) or copies the files found into raw/. A copy goes into a .partial folder first,
+// so an interrupted one never looks complete; running it again resumes it.
+func (m *menu) place(g gameFiles, move bool) error {
+	if !exists(m.l.apk) && len(g.apks) > 1 {
+		return fmt.Errorf("found %d .apk files; keep only the game app, version 1.23.0:\n  %s", len(g.apks),
+			strings.Join(g.apks, "\n  "))
+	}
+	apk := ""
+	if len(g.apks) == 1 {
+		apk = g.apks[0]
+	}
+	for _, f := range []struct{ from, to, what string }{
+		{apk, m.l.apk, "the game app"},
+		{g.master, m.l.master, "the w.dgs.rel.mas folder"},
+		{g.cache, m.l.cache, "the UnityCache folder"},
+	} {
+		if f.from == "" || exists(f.to) {
+			continue
 		}
+		if err := os.MkdirAll(filepath.Dir(f.to), 0o755); err != nil {
+			return err
+		}
+		if move {
+			fmt.Printf("Moving %s into %s\n", f.what, filepath.Dir(f.to))
+			if os.Rename(f.from, f.to) == nil {
+				continue
+			}
+			// Another disk: copy instead.
+		}
+		partial := f.to + ".partial"
+		need := bytesToCopy(f.from, partial)
+		if free := freeBytes(filepath.Dir(f.to)); free >= 0 && need+256<<20 > free {
+			return fmt.Errorf("not enough disk space for %s: it needs %s more, %s is free in %s (keep 256 MB spare)",
+				f.what, human(need), human(free), filepath.Dir(f.to))
+		}
+		fmt.Printf("Copying %s from %s (%s)...\n", f.what, f.from, human(need))
+		if _, _, err := copyTree(f.from, partial); err != nil {
+			return fmt.Errorf("copying %s: %v (choose 1 again to resume)", f.what, err)
+		}
+		if err := os.Rename(partial, f.to); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// pathTooLong reports whether this folder sits too deep for the Python tools on Windows, which (unless
+// long paths are turned on in the registry) can't open paths over 259 characters.
+func (m *menu) pathTooLong() error {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	const longest = 130 // the longest bundle path inside UnityCache/Shared is 126 characters
+	if n := len(m.l.cache) + 1 + longest; n > 259 {
+		return fmt.Errorf("this folder's path is too long for Windows (%d characters; the bundles need %d more): move the "+
+			"barcarolle folder to a short path, for example D:\\barcarolle, and start it again from there", len(m.root), longest+24)
 	}
 	return nil
 }
