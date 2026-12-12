@@ -30,7 +30,7 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
   `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files` (about 5 GB).
 - **A computer** running Windows or Linux, with [Python](https://www.python.org/downloads/) 3.10 or newer (on
   Windows, tick "Add python.exe to PATH" when installing it). Python is used once, to prepare the game files.
-- **An Android phone** (Android 6 or later, with about 6 GB free) and a USB cable, **or an Android emulator** on
+- **An Android phone** (Android 6 or later, with about 6 GB free) on the same Wi-Fi as the computer, **or an Android emulator** on
   the computer.
 
 ## Getting started
@@ -55,9 +55,10 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
    ```
 
 4. **Choose 1**, once. It asks before downloading the few Python packages it needs.
-5. **Choose 2 for a phone**, or **5 for an emulator**. The menu asks before downloading Google's adb tool if it
-   isn't installed. For a phone, it explains how to turn on USB debugging when no phone is found. Copying the game
-   data to the phone takes 10–15 minutes the first time.
+5. **Choose 2 for a phone**, or **5 for an emulator**. For a phone, pick **Wi-Fi**: the menu makes the app, you copy
+   it to the phone any way you like (cloud drive, chat app, cable) and install it, then open the game while the menu
+   waits. The game fetches its data from the computer over Wi-Fi, 10–20 minutes the first time. (A USB cable with
+   adb works too; the menu then asks before downloading Google's adb tool, and explains how to turn on USB debugging.)
 
 On a phone, the server runs inside the app, so the computer isn't needed to play afterwards. Every start shows a
 black screen for up to a minute while the game checks its files. With an emulator, the server runs on the

@@ -47,13 +47,34 @@ The APKs are signed with the same key, so installing one over the other keeps th
 `boot.config`, derived from the server address. Without it, Unity would keep its extracted copy of the client
 metadata, and with it the server address of the first patched APK the device ran.
 
+## Wi-Fi transfer (no cable)
+
+On Android 11 and newer, no other app may write into the game's folder, so a file manager can't copy the game
+data there. Instead, the menu's choice 2 → Wi-Fi makes the app with a small `transfer.json` inside: a random code,
+the computer's home-network addresses and the size and SHA-256 checksum of every bundle the game uses. While the
+menu waits, the computer shares exactly those files on port 8095, read-only, to requests carrying the code.
+
+On the phone, the server inside the app fetches the bundles it lacks from the first address that answers (it keeps
+looking for 30 minutes), with four connections. It checks each file's size and checksum before writing it into the
+game's cache, so nothing else on the network can slip in a changed file. A bundle the game asks for before it
+arrived is fetched first, so the game works during the transfer. When the phone has every bundle it tells the
+computer, and from then on it never touches the network. Progress is in `server.log`.
+
+- Both must be on the same network. A guest Wi-Fi that isolates devices won't work.
+- On Windows, allow barcarolle on private networks if the firewall asks.
+- The Linux program inside WSL can't be reached by the phone: use `barcarolle.exe`.
+- Choice 3 → Wi-Fi shares again with the same code (for missing bundles later). If the computer's address
+  changed, make the app again with choice 2 and install it over the old one; nothing is lost.
+
 ## Troubleshooting
 
-- **A screen won't open:** a bundle is missing. Run `barcarolle push` again; it sends only what's missing.
+- **A screen won't open:** a bundle is missing. Choose 3 in the menu (Wi-Fi or cable); it sends only what's missing.
   `server.log` (in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`) starts with a warning
   when the game's cache looks incomplete.
 - **"adb not found":** put the platform tools' folder on the PATH, or next to the program as `platform-tools/`,
   or pass `-adb PATH`.
+- **Wi-Fi: the phone never connects:** check both are on the same network (not a guest network), that the
+  firewall allowed barcarolle, and that the menu is still sharing. `server.log` lists the addresses tried.
 - **"the server inside the APK hasn't run on this phone":** start the game once after installing, then try again.
 - **More than one device connected:** pass `-s SERIAL` (from `adb devices`).
 - **Don't uninstall the game** unless you've backed up `state/`: Android deletes its `Android/data` folder with it,

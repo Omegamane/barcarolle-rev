@@ -31,6 +31,9 @@ type Config struct {
 	// CacheFallback is a second bundle cache, tried when CacheDir lacks a bundle (the server inside the APK:
 	// bundles being moved from its import folder into the game's own Unity cache).
 	CacheFallback string
+	// BundleFetch, when set, is asked for a bundle found in neither cache, and returns the path of its __data
+	// (the server inside the APK fetching it from the PC over Wi-Fi while the transfer runs).
+	BundleFetch func(name, hash128 string) (string, error)
 	// AdminKey, when set, must be given once as ?key= on any admin URL (it is then kept in a cookie). The server
 	// inside the APK sets it: any other app on the phone can reach its loopback admin port.
 	AdminKey string
@@ -239,6 +242,17 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logReco
 		}
 	}
 	f, err := os.Open(file)
+	if file != "" && err != nil && s.cfg.BundleFetch != nil {
+		if b, ok := s.cfg.Bundles[rel]; ok && b.Dir == "" {
+			if p, ferr := s.cfg.BundleFetch(b.Name, b.Hash128); ferr == nil {
+				if f, err = os.Open(p); err == nil {
+					rec.Note += " (fetched from the PC)"
+				}
+			} else {
+				err = ferr
+			}
+		}
+	}
 	if file == "" || err != nil {
 		if rec.Note == "" {
 			rec.Note = "bundle not cached"

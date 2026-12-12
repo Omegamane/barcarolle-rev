@@ -176,6 +176,9 @@ func resolve(flagDir string) layout {
 // config remembers the address the APK was patched for, so serve links the help pages under it.
 type config struct {
 	Root string `json:"root"`
+	// The Wi-Fi transfer of the last app made for it: the code and the addresses it tries (wifi.go).
+	TransferToken string   `json:"transferToken,omitempty"`
+	TransferURLs  []string `json:"transferURLs,omitempty"`
 }
 
 func (l layout) loadConfig() config {
@@ -280,6 +283,11 @@ func lanHint(addr, publicURL string, wsl bool) string {
 
 // isWSL reports whether this runs inside the Windows Subsystem for Linux.
 func isWSL() bool {
+	if runtime.GOOS != "linux" {
+		// On Windows, "/proc/..." is resolved on the current drive, which is the WSL share when the program
+		// runs from there: the Windows program would think it runs inside WSL.
+		return false
+	}
 	b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
 	return strings.Contains(strings.ToLower(string(b)), "microsoft")
 }
@@ -304,7 +312,8 @@ func openBrowser(url string) {
 type patchOpts struct {
 	root                         *string
 	skip, standalone, noAccounts *bool
-	quiet                        bool // the menu: one line instead of the patch report and the next-step hints
+	quiet                        bool            // the menu: one line instead of the patch report and the next-step hints
+	wifi                         *transferConfig // with standalone: the app fetches missing bundles from this PC
 }
 
 func patchFlags(fs *flag.FlagSet) patchOpts {
@@ -343,6 +352,13 @@ func doPatch(l layout, po patchOpts) error {
 		e, err := embedFiles(l, !*po.noAccounts)
 		if err != nil {
 			return err
+		}
+		if po.wifi != nil {
+			b, err := json.Marshal(po.wifi)
+			if err != nil {
+				return err
+			}
+			e.Assets[transferFile] = b
 		}
 		opts.Embed = e
 		opts.Out = filepath.Join(filepath.Dir(l.out), standaloneName)

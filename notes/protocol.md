@@ -1133,6 +1133,19 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       The import now sets each `__info` time to now before the move, and every start marks entries unused for
       30 days as used (`checkUnityCache`; 9,733 marked in 24 s with none lost). The server keeps no copy, so a
       device left unplayed for over 120 days could still lose some; push the cache again then.
+    - **Wi-Fi transfer** (2026-12-12, Android 11+ forbids other apps writing into `Android/data`, so a file manager can't
+      replace adb): `barcarolle menu` 2/3 → Wi-Fi. The patcher puts `transfer.json` in `assets/barcarolle/`: a random
+      128-bit token, the PC's private IPv4 URLs (port 8095) and `{size, sha256}` per `<name>/<hash128>` from
+      `bundle_deps.json` (sums cached in `transfer-sums.json` by size + mtime). The PC serves `/<token>/ping`,
+      `/<token>/b/<key>` (listed keys only, read-only) and `/<token>/done` while the menu waits; wrong token = 404.
+      The phone (`cmd/barcarolle/wifi.go`) runs after `importCache`/`checkUnityCache`: if bundles are missing it
+      looks for the PC (3 s per URL, every 10 s, 30 min), fetches with 4 workers × 3 tries into `files/barcarolle/.wifi/`,
+      checks size and sha256, writes `__info` (`-1`, now, `1`, `__data`) and renames into the Unity cache. A bundle the
+      game asks for first is fetched on demand (`server.Config.BundleFetch`). Nothing missing = no network at all.
+      `TestWifiTransfer`. Doesn't work from WSL (the phone can't reach it): the menu says to use the .exe.
+      Verified on the emulator 2026-12-12 after `pm clear`: 17,618 bundles (4.5 GB) in 22 min, 0 failed; title and
+      opening movie fetched on demand meanwhile; the next start made no request. The emulator's NAT capped it (~3.5 MB/s);
+      bulk workers now pause while an on-demand fetch runs, so the game isn't starved on a slow network.
     - **A minute of black screen at every start with the full cache.** `FileManager.<initCachingSystem>d__35`
       (`0x9ee5cc`) waits for `Caching.ready`. Unity sets it only after scanning every cache entry, so the time between the
       manifest request and GameStartup grows with the cache: 1.6 s with 289 bundles, 51–63 s with 17,713 on the x86_64

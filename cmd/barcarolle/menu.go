@@ -470,9 +470,36 @@ func (m *menu) needPrepared() error {
 	return nil
 }
 
+// cable asks how the game data reaches the phone: true for a USB cable and adb, false for Wi-Fi.
+func (m *menu) cable() (bool, error) {
+	fmt.Print(`
+How should the game data get onto the phone?
+  1. Over Wi-Fi: no cable. The phone and this computer must be on the same network.
+  2. With a USB cable (needs USB debugging turned on in the phone's Developer options).
+`)
+	for {
+		a, ok := m.ask("Choose 1 or 2 (Enter alone goes back): ")
+		switch {
+		case !ok || a == "":
+			return false, errBack
+		case a == "1":
+			return false, nil
+		case a == "2":
+			return true, nil
+		}
+	}
+}
+
 func (m *menu) phone() error {
 	if err := m.needPrepared(); err != nil {
 		return err
+	}
+	usb, err := m.cable()
+	if err != nil {
+		return err
+	}
+	if !usb {
+		return m.phoneWifi(true)
 	}
 	if err := m.ensureADB(); err != nil {
 		return err
@@ -510,6 +537,13 @@ func (m *menu) phoneAgain() error {
 	if err := m.needPrepared(); err != nil {
 		return err
 	}
+	usb, err := m.cable()
+	if err != nil {
+		return err
+	}
+	if !usb {
+		return m.phoneWifi(false)
+	}
 	if err := m.ensureADB(); err != nil {
 		return err
 	}
@@ -521,6 +555,69 @@ func (m *menu) phoneAgain() error {
 	}
 	m.adb.run("shell", "am", "start", "-n", gameActivity)
 	return nil
+}
+
+// phoneWifi makes the app for a Wi-Fi transfer (makeApp) or reuses the last one's code, then shares the
+// game data until the player stops it.
+func (m *menu) phoneWifi(makeApp bool) error {
+	if isWSL() {
+		return errors.New("the phone can't reach a program running inside WSL: use barcarolle.exe on Windows for the Wi-Fi transfer")
+	}
+	urls := lanURLs()
+	if len(urls) == 0 {
+		return errors.New("this computer has no home-network address: connect it to the Wi-Fi or Ethernet the phone uses")
+	}
+	c := m.l.loadConfig()
+	if !makeApp && c.TransferToken == "" {
+		return errors.New("no app was made for a Wi-Fi transfer yet: choose 2 first")
+	}
+	step := func(n int, s string) {
+		total := 2
+		if makeApp {
+			total = 3
+		}
+		fmt.Printf("\n[%d/%d] %s\n", n, total, s)
+	}
+	step(1, "Checking the game data (the first time takes a minute or two)...")
+	sums, err := bundleSums(m.l)
+	if err != nil {
+		return err
+	}
+	cfg := &transferConfig{Token: c.TransferToken, URLs: c.TransferURLs, Bundles: sums}
+	if makeApp {
+		cfg.Token, cfg.URLs = newToken(), urls
+		step(2, "Making the app (the server goes inside it, with this computer's address)...")
+		po := newPatchOpts("", true)
+		po.wifi = cfg
+		if err := doPatch(m.l, po); err != nil {
+			return err
+		}
+		c = m.l.loadConfig()
+		c.TransferToken, c.TransferURLs = cfg.Token, cfg.URLs
+		if err := m.l.saveConfig(c); err != nil {
+			return err
+		}
+		fmt.Printf(`
+Now, on the phone:
+  1. Copy the app to it any way you like (a cloud drive, a chat app, a USB stick or cable):
+       %s
+  2. Open it there and install it (allow "install unknown apps" if the phone asks; if it warns about an
+     unknown app, choose to install anyway).
+  3. Open the game. Keep this window open meanwhile: the game fetches its data from here, which takes
+     10-20 minutes the first time. The game works meanwhile, but screens open slowly until it's done.
+`, filepath.Join(filepath.Dir(m.l.out), standaloneName))
+	} else if strings.Join(urls, " ") != strings.Join(c.TransferURLs, " ") {
+		fmt.Printf("\nNote: this computer's address changed since the app was made (now %s, the app tries %s).\n"+
+			"If the phone doesn't connect, make the app again with 2 and install it over the old one.\n",
+			strings.Join(urls, ", "), strings.Join(c.TransferURLs, ", "))
+	} else {
+		fmt.Println("\nOpen the game on the phone (close it first if it's running): it fetches what it lacks from here.")
+	}
+	if runtime.GOOS == "windows" {
+		fmt.Println("If Windows asks whether to allow barcarolle on networks, allow it on private networks.")
+	}
+	step(map[bool]int{true: 3, false: 2}[makeApp], "Waiting for the phone...")
+	return serveTransfer(m.l.cache, cfg, m.in)
 }
 
 func (m *menu) phoneAdmin() error {

@@ -80,9 +80,15 @@ func androidServe(args []string) error {
 	unity := ""
 	if ext := externalFiles(*files); ext != "" {
 		unity = filepath.Join(ext, "UnityCache", "Shared")
+	}
+	wifi := loadTransfer(dir, unity) // an app made for a Wi-Fi transfer: fetch missing bundles from the PC
+	if unity != "" {
 		go func() {
 			importCache(l.cache, unity)
-			checkUnityCache(unity, time.Now())
+			checkUnityCache(unity, time.Now(), wifi != nil)
+			if wifi != nil {
+				wifi.run()
+			}
 		}()
 	}
 	pruneLogs(l.logs, 30*24*time.Hour)
@@ -91,6 +97,9 @@ func androidServe(args []string) error {
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
 	o.CacheFallback = unity // bundles not moved yet are in l.cache, the rest in the game's cache
+	if wifi != nil {
+		o.BundleFetch = wifi.fetchBundle // asked for before the transfer brought it: fetched first
+	}
 	if o.AdminKey, err = adminKey(filepath.Join(dir, adminKeyFile)); err != nil {
 		return err
 	}
@@ -122,7 +131,7 @@ func unpackAssets(apk, dir string) error {
 		return err
 	}
 	defer zr.Close()
-	for _, sub := range []string{"master", "rebuilt", "manifest", "help"} {
+	for _, sub := range []string{"master", "rebuilt", "manifest", "help", transferFile} {
 		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
 			return err
 		}
@@ -278,7 +287,8 @@ const cacheBundles = 17000
 // copying it. Unity deletes cached bundles unused for 150 days (Caching expirationDelay's default; the game
 // keeps it) when the game starts, and the copied ones date from when the original game ran, so without the
 // refresh it deleted them (seen on the emulator 2026-12-08: 7,623 of 17,694 gone).
-func checkUnityCache(dir string, now time.Time) {
+// wifi: an app made for a Wi-Fi transfer, which fetches the missing bundles itself.
+func checkUnityCache(dir string, now time.Time, wifi bool) {
 	n, touched := 0, 0
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Name() != "__info" || filepath.Dir(p) == dir {
@@ -292,6 +302,10 @@ func checkUnityCache(dir string, now time.Time) {
 	})
 	if touched > 0 {
 		log.Printf("Unity cache: %d bundles marked as used now (Unity deletes those unused for 150 days)", touched)
+	}
+	if n < cacheBundles && wifi {
+		log.Printf("Unity cache: %d bundles of about 17,700; the Wi-Fi transfer fetches the rest from the PC", n)
+		return
 	}
 	if n < cacheBundles {
 		log.Printf("WARNING: the game's Unity cache (%s) holds only %d bundles of about 17,700: screens whose "+
