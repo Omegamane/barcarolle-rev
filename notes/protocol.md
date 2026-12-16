@@ -1165,6 +1165,16 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       (1.9 GB) in 1 min 17 s, 0 failed; Unity cache 17,619 (as after the Wi-Fi transfer), opening movie, guest login, no
       error codes. So the one-at-a-time route works, and the whole copy is minutes, not the Wi-Fi's 22. The cache warning
       after a partial set now says to install the data apps not installed yet (it said "barcarolle push").
+    - **A bundle the game deletes from its own cache** (found on the emulator 2026-12-16, raid 1009): every battle asked
+      the in-APK server for `battle/screen_effect/burst_cutin/1.assetbundle` (cdbccac9…) and got 404, because the
+      server serves from the game's Unity cache and the file was gone (folder `burst_cutin/` left empty). After a
+      download, `FileManager.loadAssetBundleFile` calls `Caching.ClearOtherCachedVersions(assetBundleName, hash)`, and
+      Unity takes `burst_cutin/1.assetbundle` for an old version of the sibling bundle `burst_cutin.assetbundle` (its
+      folder minus the extension) and deletes it. The original CDN, and the desktop server (21 fetches on 12-06..08),
+      simply sent it again. It is the only such pair in the game (`app.NestedBundles` finds them from bundle_deps.json).
+      Fix: `patch -standalone` puts these bundles into `assets/barcarolle/keep/<name>/<hash>/__data` (197 KB), and the
+      server serves them from `keep/` (`Options.KeepDir`), as the desktop serves from raw/. `TestNestedBundles`
+      Verified on the emulator 2026-12-16: the next raid fight got the cut-in (200, "kept copy").
     - **A minute of black screen at every start with the full cache.** `FileManager.<initCachingSystem>d__35`
       (`0x9ee5cc`) waits for `Caching.ready`. Unity sets it only after scanning every cache entry, so the time between the
       manifest request and GameStartup grows with the cache: 1.6 s with 289 bundles, 51–63 s with 17,713 on the x86_64

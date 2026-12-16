@@ -63,6 +63,8 @@ type Bundle struct {
 	// Dir is the folder holding <Name>/<Hash128>/__data; empty means Config.CacheDir. Rebuilt UI
 	// bundles (tools/rebuild_ui.py) live in build/rebuilt.
 	Dir string `json:"-"`
+	// Kept: a copy the phone keeps because the game deletes it from its own cache (app.NestedBundles).
+	Kept bool `json:"-"`
 }
 
 // Server implements http.Handler.
@@ -234,7 +236,9 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logReco
 			}
 		}
 		rec.Note = b.Name + " " + b.Hash128
-		if b.Dir != "" {
+		if b.Kept {
+			rec.Note += " (kept copy)"
+		} else if b.Dir != "" {
 			rec.Note += " (rebuilt)"
 		}
 		if p := r.URL.Query().Get("param"); p != "" && p != b.Hash128 {

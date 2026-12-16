@@ -10,7 +10,9 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -31,6 +33,9 @@ type Options struct {
 	BundleFetch  func(name, hash128 string) (string, error)
 	BundleDeps   string // bundle list (tools/bundle_deps.py)
 	RebuiltDir   string // rebuilt bundles and their bundles.json (tools/rebuild_ui.py)
+	// KeepDir holds copies (<name>/<hash128>/__data) served in place of CacheDir's: for the phone, where
+	// CacheDir is the game's own cache and the game deletes the NestedBundles from it.
+	KeepDir string
 	Manifest     string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
 	DB           string // player data file
 	LogDir       string // JSONL request logs
@@ -172,6 +177,14 @@ func Build(o Options) (*server.Server, error) {
 		}
 		log.Printf("bundles: %d from %s", len(bundles), o.CacheDir)
 	}
+	if o.KeepDir != "" {
+		for k, b := range bundles {
+			if _, err := os.Stat(filepath.Join(o.KeepDir, filepath.FromSlash(b.Name), b.Hash128, "__data")); err == nil {
+				b.Dir, b.Kept = o.KeepDir, true
+				bundles[k] = b
+			}
+		}
+	}
 	if b, err := os.ReadFile(filepath.Join(o.RebuiltDir, "bundles.json")); err == nil {
 		var list map[string]server.Bundle
 		if err := json.Unmarshal(b, &list); err != nil {
@@ -237,4 +250,30 @@ func serveHTTP(ln net.Listener, h http.Handler) error {
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 20 * time.Second, ReadTimeout: 2 * time.Minute,
 		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	return srv.Serve(ln)
+}
+
+// NestedBundles returns the bundles stored inside another bundle's cache folder once its
+// ".assetbundle" is dropped (battle/screen_effect/burst_cutin/1.assetbundle under
+// battle/screen_effect/burst_cutin.assetbundle). The client calls Caching.ClearOtherCachedVersions
+// after downloading a bundle (FileManager.loadAssetBundleFile), and Unity then takes such a folder
+// for an old version and deletes it: the game asks for the bundle again at every use (21 times on
+// 12-06..08), so the server needs a copy outside the game's cache. Seen on the emulator 2026-12-16.
+func NestedBundles(names []string) []string {
+	bases := map[string]bool{}
+	for _, n := range names {
+		if b, ok := strings.CutSuffix(n, ".assetbundle"); ok {
+			bases[b] = true
+		}
+	}
+	var out []string
+	for _, n := range names {
+		for p := path.Dir(n); p != "." && p != "/"; p = path.Dir(p) {
+			if bases[p] {
+				out = append(out, n)
+				break
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }

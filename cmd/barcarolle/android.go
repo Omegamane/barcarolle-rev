@@ -105,6 +105,7 @@ func androidServe(args []string) error {
 	o.Addr, o.AdminAddr, o.PublicURL = "127.0.0.1:8080", "127.0.0.1:8081", "http://127.0.0.1:8080"
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
+	o.KeepDir = filepath.Join(dir, "keep") // bundles the game deletes from its own cache (app.NestedBundles)
 	o.CacheFallback = unity // bundles not moved yet are in l.cache, the rest in the game's cache
 	// A bundle the game asks for before the copy or the transfer brought it: fetched first.
 	var fetch []func(name, hash string) (string, error)
@@ -155,7 +156,7 @@ func unpackAssets(apk, dir string) error {
 		return err
 	}
 	defer zr.Close()
-	for _, sub := range []string{"master", "rebuilt", "manifest", "help", transferFile} {
+	for _, sub := range []string{"master", "rebuilt", "manifest", "help", "keep", transferFile} {
 		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
 			return err
 		}

@@ -456,6 +456,25 @@ func embedFiles(l layout, accounts bool) (*apkpatch.Embed, error) {
 			return nil, err
 		}
 	}
+	// The bundles the game deletes from its own cache (app.NestedBundles): the phone keeps a copy.
+	if b, err := os.ReadFile(l.deps); err == nil {
+		var deps map[string]struct {
+			Hash128 string `json:"hash128"`
+		}
+		if err := json.Unmarshal(b, &deps); err != nil {
+			return nil, fmt.Errorf("%s: %w", l.deps, err)
+		}
+		names := make([]string, 0, len(deps))
+		for n := range deps {
+			names = append(names, n)
+		}
+		for _, n := range app.NestedBundles(names) {
+			rel := n + "/" + deps[n].Hash128 + "/__data"
+			if err := add(filepath.Join(l.cache, filepath.FromSlash(rel)), "keep/"+rel, false); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if accounts {
 		for _, s := range []struct{ src, dst string }{{l.db, "seed/state/users.json"}, {l.calendar, "seed/state/calendar.json"}} {
 			if err := add(s.src, s.dst, false); err != nil {
