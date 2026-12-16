@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -150,6 +151,18 @@ func v1Files(entries []*entry, k *Key) (mf, sf, rsaBlob []byte) {
 }
 
 func v1Text(entries []*entry) (mf, sf []byte) {
+	var names, digests []string
+	for _, e := range entries {
+		if len(e.name) > 0 && e.name[len(e.name)-1] == '/' {
+			continue
+		}
+		names, digests = append(names, e.name), append(digests, b64sha256(e.data))
+	}
+	return v1TextDigests(names, digests)
+}
+
+// v1TextDigests is v1Text from each entry's name and base64 SHA-256 (for data apps, hashed while written).
+func v1TextDigests(names, digests []string) (mf, sf []byte) {
 	head := []byte("Manifest-Version: 1.0\r\nCreated-By: " + createdBy + "\r\n\r\n")
 	type section struct {
 		name string
@@ -157,13 +170,10 @@ func v1Text(entries []*entry) (mf, sf []byte) {
 	}
 	var secs []section
 	mf = append(mf, head...)
-	for _, e := range entries {
-		if len(e.name) > 0 && e.name[len(e.name)-1] == '/' {
-			continue
-		}
-		sec := append(mfLine("Name: "+e.name), mfLine("SHA-256-Digest: "+b64sha256(e.data))...)
+	for i, name := range names {
+		sec := append(mfLine("Name: "+name), mfLine("SHA-256-Digest: "+digests[i])...)
 		sec = append(sec, "\r\n"...)
-		secs = append(secs, section{e.name, sec})
+		secs = append(secs, section{name, sec})
 		mf = append(mf, sec...)
 	}
 	sf = []byte("Signature-Version: 1.0\r\nCreated-By: " + createdBy + "\r\n")
@@ -233,27 +243,48 @@ func lp(b []byte) []byte {
 
 func u32(v uint32) []byte { b := make([]byte, 4); binary.LittleEndian.PutUint32(b, v); return b }
 
-func v2ContentDigest(apk []byte, cdOff, cdEnd, eocdPos, sigBlockOff int) []byte {
-	eocd := bytes.Clone(apk[eocdPos:])
-	binary.LittleEndian.PutUint32(eocd[16:], uint32(sigBlockOff))
-	var chunks [][]byte
-	for _, sec := range [][]byte{apk[:sigBlockOff], apk[cdOff:cdEnd], eocd} {
-		for i := 0; i < len(sec); i += 1 << 20 {
-			c := sec[i:min(i+1<<20, len(sec))]
+// v2Digest is the v2 content digest: each section (the entries, the central directory, the EOCD) cut
+// into 1 MB chunks, each chunk hashed, then the chunk hashes hashed.
+type v2Digest struct{ chunks [][]byte }
+
+func (d *v2Digest) section(r io.Reader) error {
+	buf := make([]byte, 1<<20)
+	for {
+		n, err := io.ReadFull(r, buf)
+		if n > 0 {
 			h := sha256.New()
 			h.Write([]byte{0xa5})
-			h.Write(u32(uint32(len(c))))
-			h.Write(c)
-			chunks = append(chunks, h.Sum(nil))
+			h.Write(u32(uint32(n)))
+			h.Write(buf[:n])
+			d.chunks = append(d.chunks, h.Sum(nil))
+		}
+		if err == io.EOF || err == io.ErrUnexpectedEOF {
+			return nil
+		}
+		if err != nil {
+			return err
 		}
 	}
+}
+
+func (d *v2Digest) sum() []byte {
 	h := sha256.New()
 	h.Write([]byte{0x5a})
-	h.Write(u32(uint32(len(chunks))))
-	for _, c := range chunks {
+	h.Write(u32(uint32(len(d.chunks))))
+	for _, c := range d.chunks {
 		h.Write(c)
 	}
 	return h.Sum(nil)
+}
+
+func v2ContentDigest(apk []byte, cdOff, cdEnd, eocdPos, sigBlockOff int) []byte {
+	eocd := bytes.Clone(apk[eocdPos:])
+	binary.LittleEndian.PutUint32(eocd[16:], uint32(sigBlockOff))
+	var d v2Digest
+	for _, sec := range [][]byte{apk[:sigBlockOff], apk[cdOff:cdEnd], eocd} {
+		d.section(bytes.NewReader(sec))
+	}
+	return d.sum()
 }
 
 func v2Sign(apk []byte, k *Key) ([]byte, error) {
@@ -262,6 +293,18 @@ func v2Sign(apk []byte, k *Key) ([]byte, error) {
 		return nil, err
 	}
 	digest := v2ContentDigest(apk, cdOff, cdOff+cdSize, eocdPos, cdOff)
+	block := v2Block(digest, k)
+	eocd := bytes.Clone(apk[eocdPos:])
+	binary.LittleEndian.PutUint32(eocd[16:], uint32(cdOff+len(block)))
+	out := make([]byte, 0, len(apk)+len(block))
+	out = append(out, apk[:cdOff]...)
+	out = append(out, block...)
+	out = append(out, apk[cdOff:eocdPos]...)
+	return append(out, eocd...), nil
+}
+
+// v2Block is the APK Signing Block for a content digest.
+func v2Block(digest []byte, k *Key) []byte {
 	signedData := append(append(lp(lp(append(u32(sigRSAPKCS1SHA256), lp(digest)...))), lp(lp(k.cert.Raw))...), lp(nil)...)
 	signer := append(append(lp(signedData), lp(lp(append(u32(sigRSAPKCS1SHA256), lp(k.sign(signedData))...)))...),
 		lp(k.cert.RawSubjectPublicKeyInfo)...)
@@ -275,14 +318,7 @@ func v2Sign(apk []byte, k *Key) ([]byte, error) {
 	binary.LittleEndian.PutUint64(block, size)
 	block = append(block, pair...)
 	block = binary.LittleEndian.AppendUint64(block, size)
-	block = append(block, apkSigMagic...)
-	eocd := bytes.Clone(apk[eocdPos:])
-	binary.LittleEndian.PutUint32(eocd[16:], uint32(cdOff+len(block)))
-	out := make([]byte, 0, len(apk)+len(block))
-	out = append(out, apk[:cdOff]...)
-	out = append(out, block...)
-	out = append(out, apk[cdOff:eocdPos]...)
-	return append(out, eocd...), nil
+	return append(block, apkSigMagic...)
 }
 
 // v2Verify re-parses the v2 block independently and returns the signer certificate.

@@ -12,12 +12,22 @@ package apkpatch
 //	            String apk = ai.sourceDir, lib = ai.nativeLibraryDir;
 //	            String exe = lib.concat("x86_64".equals(System.getProperty("os.arch"))
 //	                    ? "/libbarcarolle_x86_64.so" : "/libbarcarolle.so");
-//	            new ProcessBuilder(new String[]{exe, "android", "-apk", apk, "-lib", lib,
-//	                    "-files", getFilesDir().getPath()}).start();
+//	            String[] args = {exe, "android", "-apk", apk, "-lib", lib, "-files", getFilesDir().getPath(),
+//	                    "-data", "", "-data", "", "-data", "", "-data", ""};
+//	            PackageManager pm = getPackageManager();
+//	            for (int i = 0; i < 4; i++) { // the data apps (DataPackages) installed: their APKs
+//	                try {
+//	                    args[9 + 2 * i] = pm.getApplicationInfo(DataPackages[i], 0).sourceDir;
+//	                } catch (Throwable t) {
+//	                }
+//	            }
+//	            new ProcessBuilder(args).start();
 //	        } catch (Throwable t) {
 //	        }
 //	    }
 //	}
+//
+// (The loop is unrolled, one try block per data app.)
 //
 // The manifest's <application android:name> is pointed at it (setApplicationClass). Android unpacks
 // lib/<abi>/lib*.so on install (extractNativeLibs="true"), and files in the native library folder may
@@ -80,9 +90,14 @@ func (a *dexAsm) invokeStatic(m dexMethod, regs ...int)  { a.invoke(0x71, m, reg
 func (a *dexAsm) moveResult(r int)                       { a.u(0x0a | uint16(r)<<8) }
 func (a *dexAsm) moveResultObject(r int)                 { a.u(0x0c | uint16(r)<<8) }
 func (a *dexAsm) constString(r int, s string)            { a.u(0x1a|uint16(r)<<8, a.d.stringIdx(s)) }
-func (a *dexAsm) const4(r, v int)                        { a.u(0x12 | uint16(r)<<8 | uint16(v&0xf)<<12) }
-func (a *dexAsm) const16(r, v int)                       { a.u(0x13|uint16(r)<<8, uint16(v)) }
-func (a *dexAsm) newInstance(r int, t string)            { a.u(0x22|uint16(r)<<8, a.d.typeIdx(t)) }
+func (a *dexAsm) const4(r, v int) {
+	if v < -8 || v > 7 {
+		panic("const/4 out of range")
+	}
+	a.u(0x12 | uint16(r)<<8 | uint16(v&0xf)<<12)
+}
+func (a *dexAsm) const16(r, v int)            { a.u(0x13|uint16(r)<<8, uint16(v)) }
+func (a *dexAsm) newInstance(r int, t string) { a.u(0x22|uint16(r)<<8, a.d.typeIdx(t)) }
 func (a *dexAsm) newArray(dst, size int, t string) {
 	a.u(0x23|uint16(dst)<<8|uint16(size)<<12, a.d.typeIdx(t))
 }
@@ -96,9 +111,11 @@ func (a *dexAsm) returnVoid()          { a.u(0x0e) }
 type dexCode struct {
 	registers, ins, outs int
 	insns                []uint16
-	tryStart, tryEnd     int // code units; tryEnd == 0: no try block
-	handler              int // catch-all handler address
+	tries                []dexTry // sorted, not overlapping
 }
+
+// dexTry is a try block (code units [start, end)) with a catch-all handler at handler.
+type dexTry struct{ start, end, handler int }
 
 type dexBuilder struct {
 	collect bool
@@ -171,6 +188,7 @@ const (
 	tString  = "Ljava/lang/String;"
 	tFile    = "Ljava/io/File;"
 	tPB      = "Ljava/lang/ProcessBuilder;"
+	tPM      = "Landroid/content/pm/PackageManager;"
 )
 
 // appClassCode is the class's two methods (see the comment at the top).
@@ -204,10 +222,18 @@ func appClassCode(d *dexBuilder) (initCode, onCreate dexCode) {
 	a.invokeVirtual(dexMethod{tFile, "getPath", tString, ""}, 3)
 	a.moveResultObject(3)
 	args := []any{2, "android", "-apk", 7, "-lib", 0, "-files", 3}
+	dataSlot := len(args) + 1
+	for range DataPackages {
+		args = append(args, "-data", "")
+	}
 	a.const16(4, len(args))
 	a.newArray(4, 4, "["+tString)
 	for i, v := range args {
-		a.const4(5, i)
+		if i <= 7 {
+			a.const4(5, i)
+		} else {
+			a.const16(5, i) // const/4 holds -8..7 only
+		}
 		r := 6
 		switch x := v.(type) {
 		case int:
@@ -217,14 +243,30 @@ func appClassCode(d *dexBuilder) (initCode, onCreate dexCode) {
 		}
 		a.aputObject(r, 4, 5)
 	}
+	a.invokeVirtual(dexMethod{tContext, "getPackageManager", tPM, ""}, this)
+	a.moveResultObject(0)
+	tries := []dexTry{{start: try, end: len(a.code)}} // handler: filled in below
+	for i, pkg := range DataPackages {
+		s := len(a.code)
+		a.constString(1, pkg)
+		a.const4(2, 0)
+		a.invokeVirtual(dexMethod{tPM, "getApplicationInfo", tAppInfo, tString + ",I"}, 0, 1, 2)
+		a.moveResultObject(1)
+		a.igetObject(1, 1, dexField{tAppInfo, "sourceDir", tString})
+		a.const16(2, dataSlot+2*i)
+		a.aputObject(1, 4, 2)
+		tries = append(tries, dexTry{start: s, end: len(a.code), handler: len(a.code)}) // not installed: go on
+	}
+	s := len(a.code)
 	a.newInstance(5, tPB)
 	a.invokeDirect(dexMethod{tPB, "<init>", "V", "[" + tString}, 5, 4)
 	a.invokeVirtual(dexMethod{tPB, "start", "Ljava/lang/Process;", ""}, 5)
-	end := len(a.code)
+	tries = append(tries, dexTry{start: s, end: len(a.code)})
 	a.returnVoid()
 	handler := len(a.code)
 	a.returnVoid()
-	onCreate = dexCode{registers: 9, ins: 1, outs: 2, insns: a.code, tryStart: try, tryEnd: end, handler: handler}
+	tries[0].handler, tries[len(tries)-1].handler = handler, handler
+	onCreate = dexCode{registers: 9, ins: 1, outs: 3, insns: a.code, tries: tries}
 	return
 }
 
@@ -349,29 +391,43 @@ func appDex() []byte {
 	for _, c := range []dexCode{initCode, onCreate} {
 		w.align4()
 		codeOffs = append(codeOffs, uint32(len(w.b)))
-		tries := 0
-		if c.tryEnd > 0 {
-			tries = 1
-		}
 		w.u16(uint16(c.registers))
 		w.u16(uint16(c.ins))
 		w.u16(uint16(c.outs))
-		w.u16(uint16(tries))
+		w.u16(uint16(len(c.tries)))
 		w.u32(0) // debug info
 		w.u32(uint32(len(c.insns)))
 		for _, x := range c.insns {
 			w.u16(x)
 		}
-		if tries > 0 {
+		if len(c.tries) > 0 {
 			if len(c.insns)%2 == 1 {
 				w.u16(0)
 			}
-			w.u32(uint32(c.tryStart))
-			w.u16(uint16(c.tryEnd - c.tryStart))
-			w.u16(1) // handler offset in the list: after its size byte
-			w.uleb(1)
-			w.b = append(w.b, 0) // sleb128 0: no typed catches, a catch-all follows
-			w.uleb(uint32(c.handler))
+			// The handler list: its size, then one entry per distinct handler address, each "no typed
+			// catches" (sleb128 0) and the catch-all address. A try item points at its entry by byte offset.
+			var addrs []int
+			at := map[int]int{}
+			for _, t := range c.tries {
+				if _, ok := at[t.handler]; !ok {
+					at[t.handler] = len(addrs)
+					addrs = append(addrs, t.handler)
+				}
+			}
+			list := &dexBuf{}
+			list.uleb(uint32(len(addrs)))
+			offs := make([]int, len(addrs))
+			for i, h := range addrs {
+				offs[i] = len(list.b)
+				list.b = append(list.b, 0)
+				list.uleb(uint32(h))
+			}
+			for _, t := range c.tries {
+				w.u32(uint32(t.start))
+				w.u16(uint16(t.end - t.start))
+				w.u16(uint16(offs[at[t.handler]]))
+			}
+			w.b = append(w.b, list.b...)
 		}
 	}
 	// type lists (proto parameters)

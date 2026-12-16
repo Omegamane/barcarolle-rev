@@ -537,3 +537,112 @@ func patchBootConfig(d []byte, root string) ([]byte, error) {
 	}
 	return append(append(append([]byte{}, pre...), strconv.FormatInt(n, 10)...), post...), nil
 }
+
+// addQueries declares packages in a <queries> element before <application>: from Android 11, an app sees
+// (and may look up) only the other packages it names there. The server-in-the-APK build names the data
+// apps (DataPackages). It is no permission and changes nothing else.
+func addQueries(d []byte, pkgs []string) ([]byte, error) {
+	S, err := axmlStrings(d, 8)
+	if err != nil {
+		return nil, err
+	}
+	out := d
+	index := func(s string) (uint32, error) {
+		for i, x := range S {
+			if x == s {
+				return uint32(i), nil
+			}
+		}
+		var i int
+		var err error
+		if out, i, err = axmlAppendString(out, s); err != nil {
+			return 0, err
+		}
+		S = append(S, s)
+		return uint32(i), nil
+	}
+	qi, err := index("queries")
+	if err != nil {
+		return nil, err
+	}
+	pi, err := index("package")
+	if err != nil {
+		return nil, err
+	}
+	var pkgIdx []uint32
+	for _, p := range pkgs {
+		i, err := index(p)
+		if err != nil {
+			return nil, err
+		}
+		pkgIdx = append(pkgIdx, i)
+	}
+	hits, err := axmlFindAttr(out, "application", "name")
+	if err != nil {
+		return nil, err
+	}
+	if len(hits) != 1 {
+		return nil, errf("%s: expected one <application android:name>, found %d", ManifestName, len(hits))
+	}
+	le := binary.LittleEndian
+	a := hits[0].pos - 16 // the attribute record: namespace, name, raw value, Res_value
+	nsIdx, nameIdx := le.Uint32(out[a:]), le.Uint32(out[a+4:])
+	app := -1 // the <application> start element
+	for off := 8; off+8 <= len(out); {
+		t, csz := le.Uint16(out[off:]), int(le.Uint32(out[off+4:]))
+		if csz <= 0 {
+			return nil, errf("%s: bad chunk size at %#x", ManifestName, off)
+		}
+		if t == 0x0102 && off < a && a < off+csz {
+			app = off
+			break
+		}
+		off += csz
+	}
+	if app < 0 {
+		return nil, errf("%s: no <application> element", ManifestName)
+	}
+	line := le.Uint32(out[app+8:])
+	const none = 0xFFFFFFFF
+	node := func(typ uint16, size int, name uint32) []byte {
+		var c []byte
+		c = le.AppendUint16(c, typ)
+		c = le.AppendUint16(c, 16)
+		c = le.AppendUint32(c, uint32(size))
+		c = le.AppendUint32(c, line)
+		c = le.AppendUint32(c, none)
+		c = le.AppendUint32(c, none)
+		return le.AppendUint32(c, name)
+	}
+	start := func(name uint32, attrs int) []byte {
+		c := node(0x0102, 36+20*attrs, name)
+		c = le.AppendUint16(c, 20)
+		c = le.AppendUint16(c, 20)
+		c = le.AppendUint16(c, uint16(attrs))
+		return append(c, 0, 0, 0, 0, 0, 0)
+	}
+	q := start(qi, 0)
+	for _, p := range pkgIdx {
+		q = append(q, start(pi, 1)...)
+		q = le.AppendUint32(q, nsIdx)
+		q = le.AppendUint32(q, nameIdx)
+		q = le.AppendUint32(q, p)
+		q = le.AppendUint16(q, 8)
+		q = append(q, 0, 0x03)
+		q = le.AppendUint32(q, p)
+		q = append(q, node(0x0103, 24, pi)...)
+	}
+	q = append(q, node(0x0103, 24, qi)...)
+	res := append(append(append([]byte{}, out[:app]...), q...), out[app:]...)
+	le.PutUint32(res[4:], uint32(len(res)))
+	return res, nil
+}
+
+// standaloneManifest is the manifest of the server-in-the-APK build.
+func standaloneManifest(d []byte) ([]byte, error) {
+	m, err := setApplicationClass(d, AppClass)
+	if err != nil {
+		return nil, err
+	}
+	return addQueries(m, DataPackages)
+}

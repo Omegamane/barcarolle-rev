@@ -31,6 +31,7 @@ barcarolle patch -standalone       an APK with the server inside (a phone needs 
 barcarolle verify FILE.apk         check a patched APK
 barcarolle admin                   open the admin page of the server inside the APK (phone on adb)
 barcarolle push                    copy the game's bundles onto the phone (only those it lacks)
+barcarolle data-apps               the game's bundles as data apps (APKs) for a phone with no network or cable
 ```
 
 `serve` accepts connections from this PC only, unless you add `-lan`. Use `-lan` for a phone over Wi-Fi, or

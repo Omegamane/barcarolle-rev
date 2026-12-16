@@ -57,8 +57,10 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
 4. **Choose 1**, once. It asks before downloading the few Python packages it needs.
 5. **Choose 2 for a phone**, or **5 for an emulator**. For a phone, pick **Wi-Fi**: the menu makes the app, you copy
    it to the phone any way you like (cloud drive, chat app, cable) and install it, then open the game while the menu
-   waits. The game fetches its data from the computer over Wi-Fi, 10–20 minutes the first time. (A USB cable with
-   adb works too; the menu then asks before downloading Google's adb tool, and explains how to turn on USB debugging.)
+   waits. The game fetches its data from the computer over Wi-Fi, 10–20 minutes the first time. Two other ways:
+   **data apps** (three extra APKs under 2 GB each that you copy over yourself and uninstall afterwards; no network
+   needed, [details](docs/phone.md#data-apps-no-network)), or a USB cable with adb (the menu then asks before
+   downloading Google's adb tool, and explains how to turn on USB debugging).
 
 On a phone, the server runs inside the app, so the computer isn't needed to play afterwards. Every start shows a
 black screen for up to a minute while the game checks its files. With an emulator, the server runs on the

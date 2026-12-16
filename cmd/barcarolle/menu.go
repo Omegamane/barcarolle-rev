@@ -470,22 +470,35 @@ func (m *menu) needPrepared() error {
 	return nil
 }
 
-// cable asks how the game data reaches the phone: true for a USB cable and adb, false for Wi-Fi.
-func (m *menu) cable() (bool, error) {
+// How the game data gets onto the phone.
+type transport int
+
+const (
+	viaWifi transport = iota
+	viaUSB
+	viaDataApps
+)
+
+// transport asks how the game data reaches the phone.
+func (m *menu) transport() (transport, error) {
 	fmt.Print(`
 How should the game data get onto the phone?
   1. Over Wi-Fi: no cable. The phone and this computer must be on the same network.
   2. With a USB cable (needs USB debugging turned on in the phone's Developer options).
+  3. As data apps: three more APKs (under 2 GB each) that you copy to the phone yourself (USB stick,
+     cloud drive, Quick Share...) and install with the game. No network needed; uninstall them afterwards.
 `)
 	for {
-		a, ok := m.ask("Choose 1 or 2 (Enter alone goes back): ")
+		a, ok := m.ask("Choose 1, 2 or 3 (Enter alone goes back): ")
 		switch {
 		case !ok || a == "":
-			return false, errBack
+			return 0, errBack
 		case a == "1":
-			return false, nil
+			return viaWifi, nil
 		case a == "2":
-			return true, nil
+			return viaUSB, nil
+		case a == "3":
+			return viaDataApps, nil
 		}
 	}
 }
@@ -494,12 +507,15 @@ func (m *menu) phone() error {
 	if err := m.needPrepared(); err != nil {
 		return err
 	}
-	usb, err := m.cable()
+	via, err := m.transport()
 	if err != nil {
 		return err
 	}
-	if !usb {
+	switch via {
+	case viaWifi:
 		return m.phoneWifi(true)
+	case viaDataApps:
+		return m.phoneDataApps(true)
 	}
 	if err := m.ensureADB(); err != nil {
 		return err
@@ -537,12 +553,15 @@ func (m *menu) phoneAgain() error {
 	if err := m.needPrepared(); err != nil {
 		return err
 	}
-	usb, err := m.cable()
+	via, err := m.transport()
 	if err != nil {
 		return err
 	}
-	if !usb {
+	switch via {
+	case viaWifi:
 		return m.phoneWifi(false)
+	case viaDataApps:
+		return m.phoneDataApps(false)
 	}
 	if err := m.ensureADB(); err != nil {
 		return err
@@ -618,6 +637,42 @@ Now, on the phone:
 	}
 	step(map[bool]int{true: 3, false: 2}[makeApp], "Waiting for the phone...")
 	return serveTransfer(m.l.cache, cfg, m.in)
+}
+
+// phoneDataApps makes the data apps (and, with makeApp, the game app) for a phone the player copies
+// files to themselves.
+func (m *menu) phoneDataApps(makeApp bool) error {
+	total := 1
+	if makeApp {
+		total = 2
+	}
+	if makeApp {
+		fmt.Printf("\n[1/%d] Making the app (the server goes inside it)...\n", total)
+		if err := doPatch(m.l, newPatchOpts("", true)); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("\n[%d/%d] Making the data apps (about 3 minutes; they take 4.5 GB on this computer)...\n", total, total)
+	paths, err := makeDataApps(m.l, true)
+	if err != nil {
+		return err
+	}
+	fmt.Println("\nNow, on the phone:\n  1. Copy these files to it any way you like (each is under 2 GB):")
+	if makeApp {
+		fmt.Printf("       %s\n", filepath.Join(filepath.Dir(m.l.out), standaloneName))
+	}
+	for _, p := range paths {
+		fmt.Printf("       %s\n", p)
+	}
+	fmt.Printf(`  2. Install them all (allow "install unknown apps" if the phone asks; if it warns about an unknown
+     app, choose to install anyway). The data apps show no icon: they only carry the game data.
+  3. Open the game and play to the home screen: meanwhile it copies the data into its own folder.
+  4. Uninstall the data apps (Settings > Apps > "Barcarolle data 1 of %d" and the others). The game keeps
+     its copy. If a screen won't open later, install them again and open the game: it copies what's missing.
+This needs about 9.5 GB free on the phone for a while. With less, install one data app at a time: install it,
+open the game for a few minutes, close it, uninstall the data app, then the next one.
+`, len(paths))
+	return nil
 }
 
 func (m *menu) phoneAdmin() error {

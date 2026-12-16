@@ -134,7 +134,7 @@ func Build(opts Options) (err error) {
 		if seen["classes2.dex"] {
 			return errf("the APK already has a classes2.dex")
 		}
-		patchers[ManifestName] = func(d []byte) ([]byte, error) { return setApplicationClass(d, AppClass) }
+		patchers[ManifestName] = standaloneManifest
 	}
 	var entries []*entry
 	var sigSlots []int
@@ -360,14 +360,14 @@ func Verify(path, origPath, root string, log io.Writer) (err error) {
 	xo, xn := zo.get(ManifestName).data, z.get(ManifestName).data
 	if embedded {
 		// The server-in-the-APK manifest: only the application class changed.
-		m, err := setApplicationClass(xo, AppClass)
+		m, err := standaloneManifest(xo)
 		if err != nil || !bytes.Equal(m, xn) {
 			return errf("%s: not the expected server-in-the-APK manifest", ManifestName)
 		}
 		if err := dexCheckHeader(z.get("classes2.dex").data, "classes2.dex"); err != nil {
 			return err
 		}
-		logf(log, "  %s: <application android:name> = %s; classes2.dex valid", ManifestName, AppClass)
+		logf(log, "  %s: <application android:name> = %s, <queries> for the data apps; classes2.dex valid", ManifestName, AppClass)
 	}
 	if err := verifyNSC(zo.get(NSCName).data, z.get(NSCName).data, root, log); err != nil {
 		return err

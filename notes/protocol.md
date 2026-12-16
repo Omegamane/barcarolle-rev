@@ -1146,6 +1146,25 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       Verified on the emulator 2026-12-12 after `pm clear`: 17,618 bundles (4.5 GB) in 22 min, 0 failed; title and
       opening movie fetched on demand meanwhile; the next start made no request. The emulator's NAT capped it (~3.5 MB/s);
       bulk workers now pause while an on-demand fetch runs, so the game isn't starved on a slow network.
+    - **Data apps** (2026-12-16, no network, no cable): `barcarolle data-apps` / menu 2 → data apps writes the bundles
+      into code-free APKs `barcarolle.data1`–`4` (`internal/apkpatch/dataapk.go`: binary manifest written from scratch,
+      `hasCode=false`, minSdk 23, target 30; entries stored and 4-aligned under `assets/bundles/<name>/<hash128>`; streamed
+      with CRCs patched in, then v1 + v2 signed by reading the file back; parts ≤ 1,900 MiB, so no Zip64 and under chat-app
+      limits: 1.9 + 1.9 + 0.8 GB, built in 2.5 min). The standalone game manifest gets a second `<queries>` naming the four
+      packages (the game's own has `com.dmm.app.store`); classes2.dex calls `getPackageManager().getApplicationInfo(pkg,
+      0).sourceDir` for each in its own try block and passes `-data <path>` ("" when not installed). The server copies
+      missing bundles out of them (CRC checked by archive/zip), on demand first, then says "data apps: done".
+      Found on the emulator (Android 17): our code-free APK installs (0.8 GB in 18 s); installed APKs are
+      `-rw-r--r-- system` in `drwxrwx--x`/`drwxrwxr-x` folders, so the game's process reads them; the game found and
+      opened data app 3 (2,157 bundles). The 1.9 GB part was refused for space (2.5 GB free: Android keeps a reserve).
+      The old dex loaded array indexes with `const/4` (range -8..7): fine for the 8 arguments, wrong past them (seen
+      with the emulator's `/apex/com.android.art/bin/dexdump`); indexes over 7 now use `const/16`.
+      **Real copy verified on the emulator 2026-12-16** (after `pm clear`, 6.5 GB free): data apps 1 + 3 installed (1.9 GB
+      in 60 s), game opened: 5,032 bundles (2.6 GB) copied in 39 s, 0 failed; the title stayed white (its bundles are in
+      data app 2: on-demand 404 "not in the data apps"). Uninstalled 1 + 3, installed 2 (62 s), opened: 12,586 bundles
+      (1.9 GB) in 1 min 17 s, 0 failed; Unity cache 17,619 (as after the Wi-Fi transfer), opening movie, guest login, no
+      error codes. So the one-at-a-time route works, and the whole copy is minutes, not the Wi-Fi's 22. The cache warning
+      after a partial set now says to install the data apps not installed yet (it said "barcarolle push").
     - **A minute of black screen at every start with the full cache.** `FileManager.<initCachingSystem>d__35`
       (`0x9ee5cc`) waits for `Caching.ready`. Unity sets it only after scanning every cache entry, so the time between the
       manifest request and GameStartup grows with the cache: 1.6 s with 289 bundles, 51–63 s with 17,713 on the x86_64

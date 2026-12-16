@@ -66,9 +66,29 @@ computer, and from then on it never touches the network. Progress is in `server.
 - Choice 3 → Wi-Fi shares again with the same code (for missing bundles later). If the computer's address
   changed, make the app again with choice 2 and install it over the old one; nothing is lost.
 
+## Data apps (no network)
+
+For a phone that can't reach the computer: choice 2 → data apps writes the game's bundles into three
+**data apps** (`build/data-apps/barcarolle-data-N-of-3.apk`, 1.9, 1.9 and 0.8 GB), next to the game app. They
+are ordinary APKs with no code and no icon: copy them to the phone any way you like (a USB stick, a cloud drive,
+Quick Share; each is under 2 GB, which chat apps and drives commonly accept), install them, and open the game.
+
+At every start, the game's start-up code asks Android for the data apps' APK files (the game's manifest names
+them in `<queries>`, which Android 11+ requires to see another app; it is no permission). The server inside the
+game copies the bundles its cache lacks out of them, and copies a bundle the game asks for first right away.
+`server.log` says when it's done ("data apps: done"); uninstall the data apps then. The game keeps its copy.
+
+- Space: the data apps and the game's copy take 4.5 GB each, so about 9.5 GB must be free for a while. With less,
+  install one data app at a time: install it, open the game for a few minutes (on the emulator a 1.9 GB data app took under 1.5 minutes),
+  close it, uninstall it, then the next. The title may stay white until the last one is copied.
+- Too early? Uninstalling before the copy finished does no harm: install the data apps again and open the game.
+- Needs a game app from v0.1.0-rc.4 or later (older ones don't look for data apps). Choice 3 → data apps makes
+  only the data apps, for an app installed earlier.
+- `barcarolle data-apps` makes them from the command line.
+
 ## Troubleshooting
 
-- **A screen won't open:** a bundle is missing. Choose 3 in the menu (Wi-Fi or cable); it sends only what's missing.
+- **A screen won't open:** a bundle is missing. Choose 3 in the menu (Wi-Fi, cable or data apps); it sends only what's missing.
   `server.log` (in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`) starts with a warning
   when the game's cache looks incomplete.
 - **"adb not found":** put the platform tools' folder on the PATH, or next to the program as `platform-tools/`,

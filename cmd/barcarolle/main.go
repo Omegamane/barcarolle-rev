@@ -54,6 +54,9 @@ Commands:
                                      (the phone connected with adb; the page needs the phone's key)
   barcarolle push                    copy the game's bundles onto the phone over adb (only those it
                                      lacks); for the server inside the APK
+  barcarolle data-apps               put the game's bundles into a few data apps (APKs) for a phone with
+                                     no network or cable: install them with the game, open the game once,
+                                     then uninstall them
 
 Every command takes -data DIR. Without it: the folder named in barcarolle-data.txt next to this
 program, else barcarolle-data next to it, else the repository it is run from. Run "barcarolle <command> -h" for a command's options.
@@ -87,6 +90,8 @@ func main() {
 		err = phoneAdmin(args)
 	case "push":
 		err = phonePush(args)
+	case "data-apps":
+		err = dataAppsCmd(args)
 	case "help":
 		fmt.Print(usage)
 	default:

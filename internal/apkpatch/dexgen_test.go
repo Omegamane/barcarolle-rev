@@ -2,6 +2,7 @@ package apkpatch
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"testing"
 )
@@ -52,6 +53,20 @@ func TestAppDex(t *testing.T) {
 	if p := os.Getenv("DEX_OUT"); p != "" {
 		os.WriteFile(p, b, 0o644)
 	}
+	// onCreate's try blocks: sorted, not overlapping, inside the code, each handler an instruction start,
+	// and one per data app.
+	d := &dexBuilder{collect: true, strs: map[string]int{}, types: map[string]int{}, protos: map[dexProto]int{},
+		fields: map[dexField]int{}, methods: map[dexMethod]int{}}
+	_, on := appClassCode(d)
+	if len(on.tries) != 2+len(DataPackages) {
+		t.Fatalf("%d try blocks", len(on.tries))
+	}
+	for i, tr := range on.tries {
+		if tr.start >= tr.end || tr.end > len(on.insns) || tr.handler >= len(on.insns) ||
+			(i > 0 && tr.start < on.tries[i-1].end) {
+			t.Fatalf("try %d: %+v", i, tr)
+		}
+	}
 }
 
 func TestSetApplicationClass(t *testing.T) {
@@ -82,6 +97,64 @@ func TestSetApplicationClass(t *testing.T) {
 	}
 	if a, _ := axmlFindAttr(out, "application", "networkSecurityConfig"); len(a) != 1 || a[0].data != 0x7F120002 {
 		t.Fatal("networkSecurityConfig changed")
+	}
+	if p := os.Getenv("AXML_OUT"); p != "" {
+		os.WriteFile(p, out, 0o644)
+	}
+}
+
+// TestAddQueries checks the standalone manifest: the data apps declared in <queries>, the rest unchanged.
+func TestAddQueries(t *testing.T) {
+	apk, err := os.ReadFile("../../raw/apk/new.apk")
+	if err != nil {
+		t.Skip("raw/apk/new.apk not present")
+	}
+	z, err := readZip(apk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := z.get(ManifestName).data
+	out, err := standaloneManifest(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strs, _ := axmlStrings(out, 8)
+	hits, _ := axmlFindAttr(out, "package", "name")
+	if len(hits) != 1+len(DataPackages) || strs[hits[0].data] != "com.dmm.app.store" { // the game's own, then ours
+		t.Fatalf("%d <package> elements", len(hits))
+	}
+	for i, h := range hits[1:] {
+		if h.dataType != 0x03 || strs[h.data] != DataPackages[i] {
+			t.Fatalf("<package> %d = %q", i, strs[h.data])
+		}
+	}
+	if a, _ := axmlFindAttr(out, "application", "name"); len(a) != 1 || strs[a[0].data] != AppClass {
+		t.Fatal("application name lost")
+	}
+	// The chunks still tile the document, and every element of the original is still there, in order.
+	le := binary.LittleEndian
+	names := func(d []byte) (els []string) {
+		S, _ := axmlStrings(d, 8)
+		off := 8
+		for off+8 <= len(d) {
+			if le.Uint16(d[off:]) == 0x0102 {
+				els = append(els, S[le.Uint32(d[off+20:])])
+			}
+			off += int(le.Uint32(d[off+4:]))
+		}
+		if off != len(d) || int(le.Uint32(d[4:])) != len(d) {
+			t.Fatalf("chunks end at %d of %d", off, len(d))
+		}
+		return els
+	}
+	before, after := names(m), names(out)
+	i := len(after) - 1
+	for i >= 0 && after[i] != "queries" {
+		i--
+	}
+	kept := append(append([]string{}, after[:i]...), after[i+1+len(DataPackages):]...)
+	if fmt.Sprint(kept) != fmt.Sprint(before) {
+		t.Fatalf("elements changed:\n%v\n%v", before, kept)
 	}
 	if p := os.Getenv("AXML_OUT"); p != "" {
 		os.WriteFile(p, out, 0o644)

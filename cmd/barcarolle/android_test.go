@@ -70,7 +70,7 @@ func TestCheckUnityCacheRefresh(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	checkUnityCache(dir, now, false)
+	checkUnityCache(dir, now, false, false)
 	want := map[string]string{"__info": files["__info"], "old.assetbundle/a/__info": info(now.Unix()),
 		"new.assetbundle/b/__info": files["new.assetbundle/b/__info"]}
 	for rel, w := range want {

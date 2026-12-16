@@ -32,6 +32,11 @@ func androidServe(args []string) error {
 	apk := fs.String("apk", "", "the installed APK (its "+apkpatch.AssetsDir+" holds the server's data)")
 	lib := fs.String("lib", "", "the app's native library folder")
 	files := fs.String("files", "", "the app's private files folder")
+	var dataAPKs []string // the data apps' APKs, found by the start-up code ("" for each one not installed)
+	fs.Func("data", "a data app's APK (repeatable; dataapps.go)", func(v string) error {
+		dataAPKs = append(dataAPKs, v)
+		return nil
+	})
 	fs.Parse(args)
 	if *apk == "" || *files == "" {
 		return errors.New("android: -apk and -files are required (the game starts this itself)")
@@ -81,11 +86,15 @@ func androidServe(args []string) error {
 	if ext := externalFiles(*files); ext != "" {
 		unity = filepath.Join(ext, "UnityCache", "Shared")
 	}
-	wifi := loadTransfer(dir, unity) // an app made for a Wi-Fi transfer: fetch missing bundles from the PC
+	wifi := loadTransfer(dir, unity)           // an app made for a Wi-Fi transfer: fetch missing bundles from the PC
+	data := openDataApps(dataAPKs, dir, unity) // data apps installed: copy their bundles into the game's cache
 	if unity != "" {
 		go func() {
 			importCache(l.cache, unity)
-			checkUnityCache(unity, time.Now(), wifi != nil)
+			if data != nil {
+				data.run()
+			}
+			checkUnityCache(unity, time.Now(), wifi != nil, data != nil)
 			if wifi != nil {
 				wifi.run()
 			}
@@ -97,8 +106,23 @@ func androidServe(args []string) error {
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
 	o.CacheFallback = unity // bundles not moved yet are in l.cache, the rest in the game's cache
+	// A bundle the game asks for before the copy or the transfer brought it: fetched first.
+	var fetch []func(name, hash string) (string, error)
+	if data != nil {
+		fetch = append(fetch, data.fetchBundle)
+	}
 	if wifi != nil {
-		o.BundleFetch = wifi.fetchBundle // asked for before the transfer brought it: fetched first
+		fetch = append(fetch, wifi.fetchBundle)
+	}
+	if len(fetch) > 0 {
+		o.BundleFetch = func(name, hash string) (p string, err error) {
+			for _, f := range fetch {
+				if p, err = f(name, hash); err == nil {
+					return p, nil
+				}
+			}
+			return "", err
+		}
 	}
 	if o.AdminKey, err = adminKey(filepath.Join(dir, adminKeyFile)); err != nil {
 		return err
@@ -287,8 +311,9 @@ const cacheBundles = 17000
 // copying it. Unity deletes cached bundles unused for 150 days (Caching expirationDelay's default; the game
 // keeps it) when the game starts, and the copied ones date from when the original game ran, so without the
 // refresh it deleted them (seen on the emulator 2026-12-08: 7,623 of 17,694 gone).
-// wifi: an app made for a Wi-Fi transfer, which fetches the missing bundles itself.
-func checkUnityCache(dir string, now time.Time, wifi bool) {
+// wifi: an app made for a Wi-Fi transfer, which fetches the missing bundles itself. data: data apps were
+// installed (and copied), so the rest is in the ones not installed yet.
+func checkUnityCache(dir string, now time.Time, wifi, data bool) {
 	n, touched := 0, 0
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Name() != "__info" || filepath.Dir(p) == dir {
@@ -307,9 +332,14 @@ func checkUnityCache(dir string, now time.Time, wifi bool) {
 		log.Printf("Unity cache: %d bundles of about 17,700; the Wi-Fi transfer fetches the rest from the PC", n)
 		return
 	}
+	if n < cacheBundles && data {
+		log.Printf("WARNING: the game's Unity cache holds only %d bundles of about 17,700: install the data apps "+
+			"not installed yet (Barcarolle data 1, 2...) and open the game again; screens whose bundles are missing won't open.", n)
+		return
+	}
 	if n < cacheBundles {
 		log.Printf("WARNING: the game's Unity cache (%s) holds only %d bundles of about 17,700: screens whose "+
-			"bundles are missing won't open. On the PC, choose 3 in the barcarolle menu (or run \"barcarolle push\").", dir, n)
+			"bundles are missing won't open. On the PC, choose 3 in the barcarolle menu (Wi-Fi, USB or data apps).", dir, n)
 		return
 	}
 	log.Printf("Unity cache: %d bundles", n)
