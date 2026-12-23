@@ -27,11 +27,16 @@ import (
 // class (internal/apkpatch/dexgen.go) as <nativeLibraryDir>/libbarcarolle.so android -apk ... -files ...
 // Nobody reads its stdout or stderr, so everything goes to <files>/barcarolle/server.log. It listens on
 // 127.0.0.1 only and exits when the game's process is gone.
+//
+// It must not start other programs: Android (before 12 for pidfd_open, every version seen by Go's authors for
+// faccessat2) kills an app's process for system calls os/exec makes in a GOOS=linux build. The server died
+// that way before opening its port, and the game stayed on a black screen.
 func androidServe(args []string) error {
 	fs := flag.NewFlagSet("android", flag.ExitOnError)
 	apk := fs.String("apk", "", "the installed APK (its "+apkpatch.AssetsDir+" holds the server's data)")
 	lib := fs.String("lib", "", "the app's native library folder")
 	files := fs.String("files", "", "the app's private files folder")
+	sdkFlag := fs.String("sdk", "", "the phone's Android API level")
 	var dataAPKs []string // the data apps' APKs, found by the start-up code ("" for each one not installed)
 	fs.Func("data", "a data app's APK (repeatable; dataapps.go)", func(v string) error {
 		dataAPKs = append(dataAPKs, v)
@@ -64,7 +69,7 @@ func androidServe(args []string) error {
 	log.SetOutput(f)
 	log.Printf("barcarolle android: pid %d, parent %d, lib %s, data %s", os.Getpid(), os.Getppid(), *lib, dir)
 
-	if sdk := androidSDK(); sdk > 0 && sdk < 30 {
+	if sdk, _ := strconv.Atoi(*sdkFlag); sdk > 0 && sdk < 30 {
 		log.Printf("WARNING: Android API %d (10 or older): apps with storage permission can read and change this folder "+
 			"(accounts, login tokens, the admin key). Install only apps you trust on this phone.", sdk)
 	}
@@ -106,7 +111,7 @@ func androidServe(args []string) error {
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
 	o.KeepDir = filepath.Join(dir, "keep") // bundles the game deletes from its own cache (app.NestedBundles)
-	o.CacheFallback = unity // bundles not moved yet are in l.cache, the rest in the game's cache
+	o.CacheFallback = unity                // bundles not moved yet are in l.cache, the rest in the game's cache
 	// A bundle the game asks for before the copy or the transfer brought it: fetched first.
 	var fetch []func(name, hash string) (string, error)
 	if data != nil {
@@ -604,14 +609,4 @@ func linkBundles(src, dst string, rels []string) error {
 		}
 	}
 	return nil
-}
-
-// androidSDK is the phone's API level (getprop ro.build.version.sdk), 0 if unknown.
-func androidSDK() int {
-	out, err := exec.Command("getprop", "ro.build.version.sdk").Output()
-	if err != nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
-	return n
 }

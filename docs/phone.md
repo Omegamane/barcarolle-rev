@@ -88,6 +88,8 @@ game copies the bundles its cache lacks out of them, and copies a bundle the gam
 
 ## Troubleshooting
 
+- **Only a black screen, for more than 10 minutes:** apps made with v0.1.0-rc.4 or older can't start their server on
+  many phones. Make the app again with a newer version (choice 2) and install it over the old one; nothing is lost.
 - **A screen won't open:** a bundle is missing. Choose 3 in the menu (Wi-Fi, cable or data apps); it sends only what's missing.
   `server.log` (in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`) starts with a warning
   when the game's cache looks incomplete.

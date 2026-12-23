@@ -13,11 +13,11 @@ package apkpatch
 //	            String exe = lib.concat("x86_64".equals(System.getProperty("os.arch"))
 //	                    ? "/libbarcarolle_x86_64.so" : "/libbarcarolle.so");
 //	            String[] args = {exe, "android", "-apk", apk, "-lib", lib, "-files", getFilesDir().getPath(),
-//	                    "-data", "", "-data", "", "-data", "", "-data", ""};
+//	                    "-sdk", Build.VERSION.SDK, "-data", "", "-data", "", "-data", "", "-data", ""};
 //	            PackageManager pm = getPackageManager();
 //	            for (int i = 0; i < 4; i++) { // the data apps (DataPackages) installed: their APKs
 //	                try {
-//	                    args[9 + 2 * i] = pm.getApplicationInfo(DataPackages[i], 0).sourceDir;
+//	                    args[11 + 2 * i] = pm.getApplicationInfo(DataPackages[i], 0).sourceDir;
 //	                } catch (Throwable t) {
 //	                }
 //	            }
@@ -105,8 +105,9 @@ func (a *dexAsm) aputObject(val, arr, idx int) { a.u(0x4d|uint16(val)<<8, uint16
 func (a *dexAsm) igetObject(dst, obj int, f dexField) {
 	a.u(0x54|uint16(dst)<<8|uint16(obj)<<12, a.d.fieldIdx(f))
 }
-func (a *dexAsm) ifEqz(r int, off int) { a.u(0x38|uint16(r)<<8, uint16(int16(off))) }
-func (a *dexAsm) returnVoid()          { a.u(0x0e) }
+func (a *dexAsm) sgetObject(dst int, f dexField) { a.u(0x62|uint16(dst)<<8, a.d.fieldIdx(f)) }
+func (a *dexAsm) ifEqz(r int, off int)           { a.u(0x38|uint16(r)<<8, uint16(int16(off))) }
+func (a *dexAsm) returnVoid()                    { a.u(0x0e) }
 
 type dexCode struct {
 	registers, ins, outs int
@@ -221,7 +222,8 @@ func appClassCode(d *dexBuilder) (initCode, onCreate dexCode) {
 	a.moveResultObject(3)
 	a.invokeVirtual(dexMethod{tFile, "getPath", tString, ""}, 3)
 	a.moveResultObject(3)
-	args := []any{2, "android", "-apk", 7, "-lib", 0, "-files", 3}
+	a.sgetObject(1, dexField{"Landroid/os/Build$VERSION;", "SDK", tString}) // a String, unlike SDK_INT
+	args := []any{2, "android", "-apk", 7, "-lib", 0, "-files", 3, "-sdk", 1}
 	dataSlot := len(args) + 1
 	for range DataPackages {
 		args = append(args, "-data", "")

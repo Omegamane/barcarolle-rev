@@ -1100,6 +1100,9 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       whose `onCreate` calls `super.onCreate()` and then starts
       `<nativeLibraryDir>/libbarcarolle.so android -apk <sourceDir> -lib <nativeLibraryDir> -files <filesDir>`
       (`libbarcarolle_x86_64.so` when `os.arch` is x86_64) with `ProcessBuilder`, inside a catch-all.
+      It passes the API level as `-sdk` (`Build.VERSION.SDK`): the server must not start other programs, because Go's
+      os/exec in a Linux build uses `faccessat2` and `pidfd_open`, which many Android versions answer by killing the
+      app's process (SIGSYS). Up to v0.1.0-rc.4 it ran `getprop` and died that way on a real phone: a black screen.
     - `AndroidManifest.xml`: `<application android:name>` points at it (the class name is appended to the string pool, so
       no index moves).
     - The server binaries, packed as libraries. `extractNativeLibs="true"` makes Android unpack `lib/<abi>/lib*.so`, and
