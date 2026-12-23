@@ -1215,6 +1215,11 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     `il2cpp/unity.ver` as a little-endian int64 (638138546846953060 = the original's). Every patched APK had kept the original
     value, so a device kept the address of the first patched APK it ran. The patchers now set it to
     `buildDate + 1 + crc32(root)`.
+13. **libunity.so, CVE-2025-59489** (2026-12-23, both patchers, both ABIs): Unity before 2021.1.29f1 lets another app on the
+    phone start the game with the option `xrsdk-pre-init-library` and load its own library inside it. The original game
+    (2021.1.28f1) has the hole. The option's first byte (arm64 `0xD5B2F0`, armv7 `0xB44AFE` in v1.23.0) is now `C0`,
+    which another app's Java string can't produce there. Unity's patcher for finished APKs changes the same byte, to `8`.
+    Checked byte for byte and booted on the emulator; the attack itself wasn't tried (Windows Defender blocks the command).
 
 ## Open items (carried into Phases 3–4)
 

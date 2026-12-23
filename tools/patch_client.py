@@ -11,6 +11,8 @@ profile whose original bytes match the input APK is used (offsets below are v1.0
   2b. boot.config: buildDate -> buildDate + 1 + crc32(root). Unity extracts global-metadata.dat to
      Android/data/<package>/files/il2cpp/ and extracts it again only when buildDate (kept in il2cpp/unity.ver)
      changes, so without this a device keeps the server address of the first patched APK it ran.
+  2c. lib/*/libunity.so: the option xrsdk-pre-init-library made impossible to give (CVE-2025-59489: another
+     app could start the game with it and run its own code inside; fixed in Unity 2021.1.29f1).
   3. res/xml/network_security_config.xml: the two cleartext domains (dmm.com, dmm.co.jp) -> the root's host
      and localhost (127.0.0.1 if the host is localhost), so the game may use plain HTTP to our server only.
      (Until 2026-12-08 the manifest pointed at app_network_security_config instead: cleartext to every host.)
@@ -728,11 +730,24 @@ def patch_boot_config(data: bytes, root: str) -> bytes:
     return pre + str(new).encode() + post
 
 
+UNITY = ("lib/arm64-v8a/libunity.so", "lib/armeabi-v7a/libunity.so")
+UNITY_OPTION = b"xrsdk-pre-init-library\0"
+
+
+def patch_unity(data: bytes) -> bytes:
+    """Unity's own patcher changes the same byte (x to 8); 0xC0 can't come from another app's Java string."""
+    if data.count(UNITY_OPTION) != 1:
+        raise PatchError(f"libunity.so: {data.count(UNITY_OPTION)} copies of the option of CVE-2025-59489, expected 1")
+    i = data.index(UNITY_OPTION)
+    return data[:i] + b"\xc0" + data[i + 1:]
+
+
 PATCHERS = {LIB: lambda d, a: patch_lib(d, a.skip_tutorial_battles),
             META: lambda d, a: patch_metadata(d, a.root.encode("ascii")),
             BOOT: lambda d, a: patch_boot_config(d, a.root),
             NSC: lambda d, a: patch_nsc(d, root_host(a.root)),
-            DEX: lambda d, a: patch_dex(d)}
+            DEX: lambda d, a: patch_dex(d),
+            **{n: lambda d, a: patch_unity(d) for n in UNITY}}
 
 
 def build(args):
@@ -828,6 +843,10 @@ def verify(path, orig_path, root=None):
     if form is None:
         raise PatchError(f"{LIB}: unexpected diff {d_lib}")
     print(f"  {LIB}: exactly the expected patches ({len(d_lib)} ranges; @{LIB_OFF:#x} now {LIB_NEW.hex(' ')}{form})")
+    for n in UNITY:
+        if z.read(n) != patch_unity(zo.read(n)):
+            raise PatchError(f"{n}: the fix for CVE-2025-59489 is missing, or something else changed")
+    print(f"  libunity.so ({len(UNITY)}): CVE-2025-59489 closed; no other bytes changed")
     bo, bn = zo.read(BOOT), z.read(BOOT)
     pre, old_date, post, _ = boot_build_date(bo, "")
     if not (bn.startswith(pre) and bn.endswith(post) and bn[len(pre):len(bn) - len(post)].isdigit()

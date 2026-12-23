@@ -530,6 +530,26 @@ func bootBuildDate(d []byte, root string) (pre []byte, old int64, post []byte, n
 	return d[:a], old, d[a+b:], old + 1 + int64(crc32.ChecksumIEEE([]byte(root))), nil
 }
 
+// UnityNames are the engine libraries, one per ABI.
+var UnityNames = []string{"lib/arm64-v8a/libunity.so", "lib/armeabi-v7a/libunity.so"}
+
+// unityOption is the start-up option behind CVE-2025-59489: in Unity before 2021.1.29f1, any app on the phone
+// could start the game with -xrsdk-pre-init-library <path> and have it load that library as its own code.
+const unityOption = "xrsdk-pre-init-library\x00" // with its end
+
+// patchUnity makes the option impossible to give. Unity's own patcher for finished APKs changes the same byte (x to 8);
+// 0xC0, which it uses for the mono option, can't come from another app at all: Java strings never encode to it
+// before an 'r'. The game doesn't use the option (boot.config doesn't name it).
+func patchUnity(d []byte) ([]byte, error) {
+	name := []byte(unityOption)
+	if n := bytes.Count(d, name); n != 1 {
+		return nil, errf("libunity.so: %d copies of the option of CVE-2025-59489, expected 1", n)
+	}
+	out := bytes.Clone(d)
+	out[bytes.Index(d, name)] = 0xC0
+	return out, nil
+}
+
 func patchBootConfig(d []byte, root string) ([]byte, error) {
 	pre, _, post, n, err := bootBuildDate(d, root)
 	if err != nil {

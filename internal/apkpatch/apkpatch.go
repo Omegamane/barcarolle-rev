@@ -112,7 +112,7 @@ func Build(opts Options) (err error) {
 		}
 		seen[e.name] = true
 	}
-	for _, need := range []string{LibName, MetaName, ManifestName, DexName, NSCName} {
+	for _, need := range append([]string{LibName, MetaName, BootName, ManifestName, DexName, NSCName}, UnityNames...) {
 		if !seen[need] {
 			return errf("%s not in APK", need)
 		}
@@ -129,6 +129,9 @@ func Build(opts Options) (err error) {
 		BootName: func(d []byte) ([]byte, error) { return patchBootConfig(d, root) },
 		NSCName:  func(d []byte) ([]byte, error) { return patchNSC(d, host) },
 		DexName:  func(d []byte) ([]byte, error) { return patchDex(prof, d) },
+	}
+	for _, n := range UnityNames {
+		patchers[n] = patchUnity
 	}
 	if opts.Embed != nil {
 		if seen["classes2.dex"] {
@@ -219,7 +222,7 @@ func diffRanges(x, y []byte) ([]span, bool) {
 }
 
 // Verify checks a patched APK against its original: the same entries (methods, CRCs, alignment), only
-// the expected bytes changed in the four patched files, and valid v1 and v2 signatures. root may be "".
+// the expected bytes changed in the patched files, and valid v1 and v2 signatures. root may be "".
 func Verify(path, origPath, root string, log io.Writer) (err error) {
 	defer damaged(&err)
 	logf(log, "verifying %s", path)
@@ -272,6 +275,9 @@ func Verify(path, origPath, root string, log io.Writer) (err error) {
 	}
 	patched := map[string]bool{LibName: true, MetaName: true, BootName: true, NSCName: true, DexName: true,
 		ManifestName: embedded}
+	for _, n := range UnityNames {
+		patched[n] = true
+	}
 	for n, oi := range oldE {
 		ni := newE[n]
 		if ni == nil {
@@ -312,6 +318,13 @@ func Verify(path, origPath, root string, log io.Writer) (err error) {
 		return errf("%s: unexpected diff (%d ranges)", LibName, len(dl))
 	}
 	logf(log, "  %s: exactly the expected patches (%d ranges; @%#x now % x%s)", LibName, len(dl), prof.libOff, libNew, form)
+
+	for _, n := range UnityNames {
+		if want, err := patchUnity(zo.get(n).data); err != nil || !bytes.Equal(want, z.get(n).data) {
+			return errf("%s: the fix for CVE-2025-59489 is missing, or something else changed", n)
+		}
+	}
+	logf(log, "  libunity.so (%d): CVE-2025-59489 closed; no other bytes changed", len(UnityNames))
 
 	bo, bn := zo.get(BootName).data, z.get(BootName).data
 	pre, oldDate, post, _, err := bootBuildDate(bo, "")

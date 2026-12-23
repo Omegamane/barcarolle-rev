@@ -148,6 +148,12 @@ func (m *menu) yes(prompt string) bool {
 	return ok && (a == "" || strings.EqualFold(a, "y") || strings.EqualFold(a, "yes"))
 }
 
+// yesOrNo asks a question whose default is no.
+func (m *menu) yesOrNo(prompt string) bool {
+	a, ok := m.ask(prompt + " [y/N] ")
+	return ok && (strings.EqualFold(a, "y") || strings.EqualFold(a, "yes"))
+}
+
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func (m *menu) haveGameFiles() bool {
@@ -520,8 +526,9 @@ func (m *menu) phone() error {
 	if err := m.ensureADB(); err != nil {
 		return err
 	}
+	po := m.phoneOpts()
 	fmt.Println("\n[1/4] Making the app (the server goes inside it)...")
-	if err := doPatch(m.l, newPatchOpts("", true)); err != nil {
+	if err := doPatch(m.l, po); err != nil {
 		return err
 	}
 	apk := filepath.Join(filepath.Dir(m.l.out), standaloneName)
@@ -605,8 +612,8 @@ func (m *menu) phoneWifi(makeApp bool) error {
 	cfg := &transferConfig{Token: c.TransferToken, URLs: c.TransferURLs, Bundles: sums}
 	if makeApp {
 		cfg.Token, cfg.URLs = newToken(), urls
+		po := m.phoneOpts()
 		step(2, "Making the app (the server goes inside it, with this computer's address)...")
-		po := newPatchOpts("", true)
 		po.wifi = cfg
 		if err := doPatch(m.l, po); err != nil {
 			return err
@@ -647,8 +654,9 @@ func (m *menu) phoneDataApps(makeApp bool) error {
 		total = 2
 	}
 	if makeApp {
+		po := m.phoneOpts()
 		fmt.Printf("\n[1/%d] Making the app (the server goes inside it)...\n", total)
-		if err := doPatch(m.l, newPatchOpts("", true)); err != nil {
+		if err := doPatch(m.l, po); err != nil {
 			return err
 		}
 	}
@@ -807,6 +815,20 @@ func (m *menu) serve() error {
 func newPatchOpts(root string, standalone bool) patchOpts {
 	f := false
 	return patchOpts{root: &root, skip: &f, standalone: &standalone, noAccounts: &f, quiet: true}
+}
+
+// phoneOpts are the options for the phone's app. This computer's accounts go into it only when the player says
+// so: they come with their login tokens, so whoever gets the app gets the accounts.
+func (m *menu) phoneOpts() patchOpts {
+	po := newPatchOpts("", true)
+	noAccounts := true
+	if exists(m.l.db) {
+		fmt.Println("\nThis computer has game accounts. You can copy them into the app, so a phone without any starts with them.\n" +
+			"Anyone you give that app to could then play as you. (A phone that already has accounts keeps its own.)")
+		noAccounts = !m.yesOrNo("Copy this computer's accounts into the app?")
+	}
+	po.noAccounts = &noAccounts
+	return po
 }
 
 // ---------------------------------------------------------------------------- adb download

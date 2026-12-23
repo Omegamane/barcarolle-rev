@@ -66,3 +66,20 @@ func TestMfLine(t *testing.T) {
 		t.Fatalf("round trip: %q", joined)
 	}
 }
+
+// TestPatchUnity checks the fix for CVE-2025-59489: one byte, and no second or missing option accepted.
+func TestPatchUnity(t *testing.T) {
+	in := []byte("abc\x00xrsdk-pre-init-library\x00XRSDK")
+	out, err := patchUnity(in)
+	if err != nil || string(out) != "abc\x00\xc0rsdk-pre-init-library\x00XRSDK" {
+		t.Fatalf("%q, %v", out, err)
+	}
+	if in[4] != 'x' {
+		t.Fatal("the input was changed")
+	}
+	for _, bad := range [][]byte{nil, out, append(append([]byte{}, in...), in...)} {
+		if _, err := patchUnity(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

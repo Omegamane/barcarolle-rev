@@ -15,6 +15,16 @@
 set -e
 cd "$(dirname "$0")/.."
 out=build
+[ -x .tools/go/bin/go ] && PATH="$PWD/.tools/go/bin:$PATH" # a newer Go kept with the project
+# Go releases with known holes in the packages we use (govulncheck) don't make a release.
+mingo=1.27.5
+if [ "$1" = "--release" ]; then
+	gov=$(go env GOVERSION | sed 's/^go//; s/[ -].*//')
+	if [ "$(printf '%s\n%s\n' "$mingo" "$gov" | sort -V | head -1)" != "$mingo" ]; then
+		echo "release: Go $gov is too old; use $mingo or later (or unpack it as .tools/go)" >&2
+		exit 1
+	fi
+fi
 if [ "$1" = "--release" ]; then
 	if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 		echo "release: the checkout has uncommitted changes; commit or stash them first" >&2

@@ -8,9 +8,10 @@ started with the game, and the game connects to `http://127.0.0.1:8080`. How it 
   emulators, `libbarcarolle_x86_64.so`). Android unpacks it on install.
 - A small `classes2.dex` (written by the patcher, no Android SDK needed) subclasses the game's `Application` and
   starts the server.
-- The server's data (master data, manifest, rebuilt screens, help pages: 8 MB) is in `assets/barcarolle/`. Your
-  accounts and event calendar also go in, but only as a starting point for a phone that has none (`-no-accounts`
-  leaves them out).
+- The server's data (master data, manifest, rebuilt screens, help pages: 8 MB) is in `assets/barcarolle/`. The
+  menu asks whether your accounts and event calendar should go in too (default: no), as a starting point for a phone
+  that has none. They carry their login tokens, so anyone you give that app to could play as you. The `patch` command
+  includes them unless you pass `-no-accounts`.
 - The server keeps its accounts and logs in `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/`.
   `adb pull` copies them for a backup. On Android 10 and older, any app with storage permission can also read and
   change that folder, including the accounts, the login tokens and the admin key. `server.log` warns about it. Install

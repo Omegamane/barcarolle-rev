@@ -183,3 +183,19 @@ func TestCleanDroppedPath(t *testing.T) {
 		}
 	}
 }
+
+// TestPhoneOptsAccounts: accounts (with their login tokens) go into the phone's app only after a yes.
+func TestPhoneOptsAccounts(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "users.json")
+	os.WriteFile(db, []byte("{}"), 0o600)
+	for in, want := range map[string]bool{"\n": false, "": false, "n\n": false, "x\n": false, "y\n": true, "YES\n": true} {
+		m := &menu{l: layout{db: db}, in: bufio.NewReader(strings.NewReader(in))}
+		if got := !*m.phoneOpts().noAccounts; got != want {
+			t.Errorf("answer %q: accounts included %v, want %v", in, got, want)
+		}
+	}
+	m := &menu{l: layout{db: db + ".none"}, in: bufio.NewReader(strings.NewReader("y\n"))}
+	if !*m.phoneOpts().noAccounts {
+		t.Error("no accounts file: nothing to ask")
+	}
+}
