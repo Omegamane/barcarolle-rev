@@ -26,13 +26,16 @@
   #log { font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; max-height: 160px; overflow: auto;
          border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
   .err { color: var(--warn); }
+  #notice { border: 1px solid var(--warn); border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+  @media (max-width: 700px) { table { display: block; overflow-x: auto; } button, select, input { min-height: 36px; } }
   .badge { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 12px; background: #2e9d5a; color: #fff; }
   .muted { opacity: .7; }
 </style>
 </head>
 <body>
 <h1>barcarolle-rev admin</h1>
-<p class="hint">Only reachable from this computer. Changes show in the game after it changes screens; restarting the app always shows everything.</p>
+<div id="notice" hidden></div>
+<p class="hint">Only reachable from this device. Changes show in the game after it changes screens; restarting the app always shows everything.</p>
 
 <h2>Accounts</h2>
 <table id="players"><thead><tr><th></th><th>Owner</th><th>Game ID</th><th>Name</th><th>Rank</th>
@@ -95,7 +98,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
-let catalog = [], owner = 0;
+let catalog = [], owner = 0, asleep = false;
 
 function log(msg, isErr) {
   const d = document.createElement("div");
@@ -103,9 +106,31 @@ function log(msg, isErr) {
   if (isErr) d.className = "err";
   $("#log").prepend(d);
 }
+function notice(msg) { $("#notice").textContent = msg; $("#notice").hidden = !msg; }
+// The private link's code: after the # it never leaves the browser by itself; every request carries it.
+async function request(path, body) {
+  const code = decodeURIComponent(location.hash.slice(1)).replace(/[^\x21-\x7e]/g, "");
+  const opt = { headers: {}, signal: AbortSignal.timeout(15000) };
+  if (code) { opt.headers["X-Barcarolle-Code"] = code; opt.headers["X-Barcarolle-Sent"] = String(Date.now()); }
+  if (body) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch("/admin/api/" + path, opt); }
+  catch (e) {
+    asleep = true;
+    notice("The game's server isn't answering. On a phone, Android puts the game to sleep about a minute after you leave it: switch to the game for a moment, then come back here.");
+    throw new Error("no answer from the server");
+  }
+  if (r.status === 403) {
+    notice(code ? "This link's code isn't right for this app. Open the link that was shown when the app was made."
+      : "This page needs its private link: the one shown when the app was made, with a code at the end.");
+    throw new Error("not allowed: the private link's code is missing or wrong");
+  }
+  asleep = false;
+  notice("");
+  return r;
+}
 async function api(path, body) {
-  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
-  const r = await fetch("/admin/api/" + path, opt);
+  const r = await request(path, body);
   const v = await r.json();
   if (!r.ok) throw new Error(v.error || r.statusText);
   return v;
@@ -143,6 +168,7 @@ function fillItems() {
 }
 async function loadCatalog() {
   catalog = await api("catalog");
+  $("#kind").textContent = "";
   catalog.forEach((k, i) => $("#kind").add(new Option(k.name, i)));
   fillItems();
 }
@@ -182,7 +208,18 @@ document.querySelectorAll("[data-unlock]").forEach(b => b.onclick = () => act("u
 $("#reset").onclick = () => confirm(`Reset owner ${owner} to a new starter account? Everything they have is lost.`) && act("reset", { owner }, loadPlayers);
 $("#delete").onclick = () => confirm(`Delete owner ${owner}? This can't be undone.`) &&
   act("delete", { owner }, () => { owner = 0; $("#account").hidden = true; return loadPlayers(); });
-$("#export").onclick = () => { location.href = "/admin/api/export?owner=" + owner; log(`export of owner ${owner} downloaded`); };
+$("#export").onclick = async () => {
+  try {
+    const r = await request("export?owner=" + owner);
+    if (!r.ok) throw new Error(await r.text());
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = (/filename="([^"]+)"/.exec(r.headers.get("Content-Disposition")) || [])[1] || "barcarolle-account.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    log(`export of owner ${owner} downloaded`);
+  } catch (e) { log(e.message, true); }
+};
 $("#import").onchange = async e => {
   const f = e.target.files[0]; e.target.value = "";
   if (!f) return;
@@ -199,7 +236,10 @@ $("#tcode").onclick = async () => {
 };
 $("#rotation").onclick = () => act("calendar", { kind: "rotation" }, loadEvents);
 
-Promise.all([loadPlayers(), loadCatalog(), loadEvents()]).catch(e => log(e.message, true));
+const load = () => Promise.all([loadPlayers(), loadCatalog(), loadEvents()]).catch(e => log(e.message, true));
+window.onhashchange = load; // another link opened in the same tab
+document.addEventListener("visibilitychange", () => { if (!document.hidden && asleep) load(); }); // back from the game
+load();
 </script>
 </body>
 </html>

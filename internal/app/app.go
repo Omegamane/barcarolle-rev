@@ -44,6 +44,7 @@ type Options struct {
 	DevGrant     int    // give this owner a test pack at startup
 	AdminAddr    string // admin page (loopback only; empty = off)
 	AdminKey     string // required by the admin page when set (server.Config.AdminKey)
+	AdminLink    string // hash of the private link's code (server.Config.AdminLinkHash)
 	CalendarPath string // event calendar chosen in the admin page
 	PublicURL    string // address the device reaches this server at (help pages are linked under it)
 	HelpDir      string // help pages that replace the official site's
@@ -224,6 +225,7 @@ func Build(o Options) (*server.Server, error) {
 		CacheFallback:    o.CacheFallback,
 		BundleFetch:      o.BundleFetch,
 		AdminKey:         o.AdminKey,
+		AdminLinkHash:    o.AdminLink,
 		Bundles:          bundles,
 		UnknownErrorCode: o.UnknownCode,
 		Strict:           o.Strict,

@@ -133,8 +133,9 @@ func androidServe(args []string) error {
 	if o.AdminKey, err = adminKey(filepath.Join(dir, adminKeyFile)); err != nil {
 		return err
 	}
+	o.AdminLink = loadAdminLink(dir)
 	err = app.Run(o, func(adminURL string) {
-		log.Printf("ready: game server %s, admin page %s (needs the key in %s: open it from a PC with `barcarolle admin`)",
+		log.Printf("ready: game server %s, admin page %s (needs the private link shown when the app was made, or the key in %s: `barcarolle admin` on a PC)",
 			o.Addr, adminURL, adminKeyFile)
 	})
 	if errors.Is(err, syscall.EADDRINUSE) {
@@ -161,7 +162,7 @@ func unpackAssets(apk, dir string) error {
 		return err
 	}
 	defer zr.Close()
-	for _, sub := range []string{"master", "rebuilt", "manifest", "help", "keep", transferFile} {
+	for _, sub := range []string{"master", "rebuilt", "manifest", "help", "keep", transferFile, adminLinkFile} {
 		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
 			return err
 		}

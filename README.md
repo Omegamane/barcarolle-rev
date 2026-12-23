@@ -77,8 +77,9 @@ Good to know:
 
 ## Admin page, backups and moving accounts
 
-- **Admin page:** with the server on the computer, open <http://127.0.0.1:8081/admin/>. For a phone, connect it
-  and choose 4.
+- **Admin page:** with the server on the computer, open <http://127.0.0.1:8081/admin/>. For a phone, the program
+  shows a private link when it makes the app: open it in the phone's browser while the game is running (4 in the menu
+  shows it again, or opens the page on the computer with the phone connected).
 - **Move to another device:** in the game, menu → 引き継ぎコード gives you a transfer code. Enter it on the other
   device's title screen (アカウント連携).
 - **Backups:** the admin page can export an account to a file.

@@ -37,7 +37,9 @@ type Config struct {
 	// AdminKey, when set, must be given once as ?key= on any admin URL (it is then kept in a cookie). The server
 	// inside the APK sets it: any other app on the phone can reach its loopback admin port.
 	AdminKey string
-	Bundles  map[string]Bundle // CDN path -> cached bundle
+	// AdminLinkHash, when set with AdminKey, also lets in requests with the code it was made from (AdminLinkHash).
+	AdminLinkHash string
+	Bundles       map[string]Bundle // CDN path -> cached bundle
 	// UnknownErrorCode is the X-Error-Code for endpoints the server doesn't know (13000 DbConnectFailed).
 	UnknownErrorCode int
 	// Strict disables the generic (shape-only) replies for endpoints without a handler.

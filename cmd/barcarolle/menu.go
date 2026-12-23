@@ -488,6 +488,7 @@ Done: the game is starting on the phone. This first start takes a few minutes wh
 into place; after that, every start shows a black screen for up to a minute. The computer isn't needed to play.
 Don't uninstall the game: Android would delete your accounts with it.
 `)
+	fmt.Print(m.l.adminLinkText())
 	return nil
 }
 
@@ -567,6 +568,7 @@ Now, on the phone:
   3. Open the game. Keep this window open meanwhile: the game fetches its data from here, which takes
      10-20 minutes the first time. The game works meanwhile, but screens open slowly until it's done.
 `, filepath.Join(filepath.Dir(m.l.out), standaloneName))
+		fmt.Print(m.l.adminLinkText())
 	} else if strings.Join(urls, " ") != strings.Join(c.TransferURLs, " ") {
 		fmt.Printf("\nNote: this computer's address changed since the app was made (now %s, the app tries %s).\n"+
 			"If the phone doesn't connect, make the app again with 2 and install it over the old one.\n",
@@ -615,10 +617,19 @@ func (m *menu) phoneDataApps(makeApp bool) error {
 This needs about 9.5 GB free on the phone for a while. With less, install one data app at a time: install it,
 open the game for a few minutes, close it, uninstall the data app, then the next one.
 `, len(paths))
+	if makeApp {
+		fmt.Print(m.l.adminLinkText())
+	}
 	return nil
 }
 
 func (m *menu) phoneAdmin() error {
+	if text := m.l.adminLinkText(); text != "" {
+		fmt.Print(text)
+		if !m.yesOrNo("Open the page on this computer instead (the phone connected, with USB debugging on)?") {
+			return nil
+		}
+	}
 	if err := m.ensureADB(); err != nil {
 		return err
 	}

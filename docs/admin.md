@@ -4,7 +4,16 @@
 
 - **Server on your PC:** open <http://127.0.0.1:8081/admin/> on the same computer. `-admin ADDR` changes the
   address; it must stay a loopback address, so other devices can't reach it. `-admin ""` turns it off.
-- **Server inside the APK (phone):** connect the phone with adb and run `barcarolle admin` on the PC. It forwards
+- **Server inside the APK (phone), without a PC:** when the menu (or `barcarolle patch -standalone`) makes the app, it
+  shows a private link, `http://127.0.0.1:8081/admin/#` and a code. Send it to the phone. Open the game, switch to
+  the phone's browser and open the link there; a bookmark keeps it. Menu choice 4 shows the link again, and later
+  apps made in the same folder keep it.
+  - Android puts the game to sleep about a minute after you leave it. The page then says that the game isn't
+    answering: switch to the game for a moment and come back. A change sent to a sleeping game is not made later.
+  - Keep the link to yourself: whoever has it can change the accounts in the game on that phone. Open it only while
+    the game is running. Otherwise another app could take the page's place and read the code.
+  - For a new link, delete `adminCode` from `state/desktop.json`, make the app again and install it over the old one.
+- **Server inside the APK (phone), from a PC:** connect the phone with adb and run `barcarolle admin` on the PC. It forwards
   the page to `http://127.0.0.1:8091/admin/` (`-port`) and opens it in your browser. The page needs a key that only
   the game and adb can read, because any other app on the phone could reach its port. The program reads the key
   for you, and the browser keeps it in a cookie. Use `-adb PATH` when adb isn't found, and `-s SERIAL` when more

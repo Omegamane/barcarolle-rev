@@ -1249,6 +1249,18 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       - Deleting an old rebuilt bundle checks the hash from `bundles.json` first (it could have pointed outside the folder).
       govulncheck clean with Go 1.27.5; `FuzzOpen`, `FuzzReadZip`, `FuzzDecode` 45 s each; Defender finds nothing in
       `barcarolle.exe` and the arm64 server; packages hold no game files or scripts.
+    - **Private link to the phone's admin page (2026-12-23, after rc.7; needs a recheck before the next tag):** for players
+      without adb. The PC makes a 100-bit code (`adminlink.go`, kept in `state/desktop.json`, mode 600); the APK holds only
+      SHA-256 of it (`assets/barcarolle/admin-link`), since other apps can read an installed APK. The link is
+      `http://127.0.0.1:8081/admin/#<code>`. The page itself (static, no data) opens without a key and sends the code as
+      `X-Barcarolle-Code` with each request. No cookie: browsers send those to every port of 127.0.0.1, so another app could
+      collect it. A custom header needs a CORS preflight, which is never answered; `frame-ancestors 'none'`.
+      - Android freezes the game (and its server) 60-90 s after it leaves the screen (emulator, API 37; `cch` in `dumpsys
+        activity oom`). A frozen server's sockets still accept, so a change could have been made on waking, after a retry:
+        POSTs with a code carry `X-Barcarolle-Sent` and are refused after 10 s; the page gives up after 15 s.
+      - Left: an app that listens on 8081 while the game is not running can read the code when the player opens the link.
+      - Seen on the emulator (Chrome): the page with the link, without and with a wrong code (no data), the notice while the
+        game slept and the reload after coming back, an export; the PC way (`admin-key` and cookie) still works.
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

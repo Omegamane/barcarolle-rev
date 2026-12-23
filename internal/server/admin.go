@@ -27,11 +27,16 @@ package server
 // Requests must name a loopback host (no DNS rebinding) and POSTs must be JSON (a page on another
 // site can't send that without a CORS preflight, which is never answered). With Config.AdminKey set,
 // they must also carry the key: ?key= once (answered with a cookie and a redirect without it), then the cookie.
+// With Config.AdminLinkHash set, the page itself opens without a key and sends the code after its address's # with
+// every request (X-Barcarolle-Code). That is the way for the phone's own browser. It gets no cookie: browsers send
+// those to every port of 127.0.0.1, so another app on the phone could collect one.
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"crypto/subtle"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,7 +66,8 @@ func (s *Server) AdminHandler() http.Handler {
 	})
 	mux.HandleFunc("GET /admin/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Write(adminPage)
 	})
 	get := func(path string, fn func(r *http.Request) (any, error)) {
@@ -94,18 +100,63 @@ func (s *Server) AdminHandler() http.Handler {
 		}
 		s.adminReply(w, r, s.adminImport)
 	})
-	return adminGuard(adminKeyGuard(s.cfg.AdminKey, mux))
+	return adminGuard(adminKeyGuard(s.cfg.AdminKey, s.cfg.AdminLinkHash, mux))
 }
 
 const adminCookie = "barcarolle_admin"
 
-// adminKeyGuard refuses requests without the admin key (see the package comment); key "" lets all through.
-func adminKeyGuard(key string, h http.Handler) http.Handler {
+// adminCodeHeader carries the private link's code.
+const adminCodeHeader = "X-Barcarolle-Code"
+
+// adminSentHeader is when the page sent a change (Unix milliseconds). Android freezes the game a minute or so after
+// the player switches to the browser. A change sent then would wait and be made when the game wakes up, long after
+// the page gave up on it and the player tried again. The page gives up after 15 seconds, so adminMaxAge is shorter.
+const adminSentHeader = "X-Barcarolle-Sent"
+
+const adminMaxAge = 10 * time.Second
+
+func sentJustNow(r *http.Request) bool {
+	ms, err := strconv.ParseInt(r.Header.Get(adminSentHeader), 10, 64)
+	return err == nil && time.Since(time.UnixMilli(ms)).Abs() <= adminMaxAge // the same phone's clock
+}
+
+// AdminLinkHash is what the app keeps of a private link's code. Case, dashes and look-alike letters don't matter,
+// so a code can be typed by hand.
+func AdminLinkHash(code string) string {
+	code = strings.NewReplacer("-", "", " ", "", "o", "0", "i", "1", "l", "1").Replace(strings.ToLower(code))
+	h := sha256.Sum256([]byte("barcarolle admin link " + code))
+	return hex.EncodeToString(h[:])
+}
+
+// ValidAdminLinkHash reports whether h can be a hash from AdminLinkHash.
+func ValidAdminLinkHash(h string) bool {
+	b, err := hex.DecodeString(h)
+	return err == nil && len(b) == sha256.Size
+}
+
+// adminKeyGuard refuses requests without the admin key or the private link's code (see the package comment);
+// key "" lets all through.
+func adminKeyGuard(key, linkHash string, h http.Handler) http.Handler {
 	if key == "" {
 		return h
 	}
 	same := func(v string) bool { return subtle.ConstantTimeCompare([]byte(v), []byte(key)) == 1 }
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ValidAdminLinkHash(linkHash) {
+			code := r.Header.Get(adminCodeHeader)
+			if code != "" && subtle.ConstantTimeCompare([]byte(AdminLinkHash(code)), []byte(strings.ToLower(linkHash))) == 1 {
+				if r.Method != http.MethodGet && !sentJustNow(r) {
+					http.Error(w, "admin: this change waited too long and was not made", http.StatusRequestTimeout)
+					return
+				}
+				h.ServeHTTP(w, r)
+				return
+			}
+			if r.Method == http.MethodGet && r.URL.Path == "/admin/" && r.URL.RawQuery == "" { // the page, no data in it
+				h.ServeHTTP(w, r)
+				return
+			}
+		}
 		if q := r.URL.Query(); q.Has("key") {
 			if !same(q.Get("key")) {
 				http.Error(w, "admin: wrong key", http.StatusForbidden)

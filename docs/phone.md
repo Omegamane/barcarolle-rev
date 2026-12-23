@@ -17,7 +17,8 @@ started with the game, and the game connects to `http://127.0.0.1:8080`. How it 
   change that folder, including the accounts, the login tokens and the admin key. `server.log` warns about it. Install
   only apps you trust on such a phone.
 - The admin page needs a key, because any other app on the phone could reach its port. The server makes the key on
-  its first start and keeps it in that folder, where only the game and adb can read it. To use the page, connect the
+  its first start and keeps it in that folder, where only the game and adb can read it. Without a PC, open the private
+  link shown when the app was made in the phone's browser ([Admin page](admin.md)). From a PC, connect the
   phone with adb and run `barcarolle admin` on the PC: it forwards the page to `http://127.0.0.1:8091/admin/`
   (`-port`) and opens it with the key. The browser keeps the key in a cookie. Use `-adb PATH` when adb isn't on
   the PATH, and `-s SERIAL` when more than one device is connected.

@@ -38,6 +38,7 @@ import (
 
 	"barcarolle-rev/internal/apkpatch"
 	"barcarolle-rev/internal/app"
+	"barcarolle-rev/internal/server"
 )
 
 const usage = `barcarolle: Grisaia Barcarolle X server and APK patcher (personal and preservation use only)
@@ -200,6 +201,8 @@ type config struct {
 	// The Wi-Fi transfer of the last app made for it: the code and the addresses it tries (wifi.go).
 	TransferToken string   `json:"transferToken,omitempty"`
 	TransferURLs  []string `json:"transferURLs,omitempty"`
+	// The code in the private link to the phone's admin page (adminlink.go).
+	AdminCode string `json:"adminCode,omitempty"`
 }
 
 func (l layout) loadConfig() config {
@@ -215,7 +218,10 @@ func (l layout) saveConfig(c config) error {
 		return err
 	}
 	b, _ := json.MarshalIndent(c, "", "  ")
-	return os.WriteFile(l.conf, append(b, '\n'), 0o644)
+	if err := os.WriteFile(l.conf, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(l.conf, 0o600) // it holds codes; older versions made it readable for everyone
 }
 
 // missing lists what serve needs and the data folder lacks.
@@ -381,6 +387,11 @@ func doPatch(l layout, po patchOpts) error {
 			}
 			e.Assets[transferFile] = b
 		}
+		code, err := l.adminCode()
+		if err != nil {
+			return err
+		}
+		e.Assets[adminLinkFile] = []byte(server.AdminLinkHash(code) + "\n")
 		opts.Embed = e
 		opts.Out = filepath.Join(filepath.Dir(l.out), standaloneName)
 	}
@@ -406,6 +417,7 @@ func doPatch(l layout, po patchOpts) error {
 	}
 	if *po.standalone {
 		fmt.Println("Then install it, start the game once, close it and run \"barcarolle push\" with the phone on adb: it copies the game's bundles (README, \"Getting started\").")
+		fmt.Print(l.adminLinkText())
 	}
 	return nil
 }
