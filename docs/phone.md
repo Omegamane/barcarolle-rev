@@ -33,8 +33,10 @@ barcarolle push                                # -adb PATH, -s SERIAL as for adm
 ```
 
 `push` stops the game, compares the data folder's `cache/` with the bundles already on the phone and sends only
-the missing ones (all of them the first time: 10–15 minutes over USB; `-all` sends everything again). Run it again
-whenever you like: when the phone has every bundle, it says so and sends nothing.
+the missing ones (all of them the first time: a few minutes, up to 15 with a slow cable; `-all` sends everything
+again). They go in parts of about 500 MB, which the phone unpacks one by one, so the PC and the phone each need that
+much space on top. When the connection drops, it tries again. If it still fails, run it again: it goes on where it
+stopped. When the phone has every bundle, it says so and sends nothing.
 
 On its next start, the server moves the bundles into the game's Unity cache, which takes no extra space. Until each
 one has moved, the server sends it over HTTP. If the game's cache has fewer than about 17,000 bundles, `server.log`

@@ -824,8 +824,11 @@ deleted from `tools/`; commit f917886 has them:
 - Seen on the emulator 2026-12-23 with Go-made bundles: home, menu with the title icon, item list, help, transfer code popup,
   profile name dialog. With a new guest the same day: the whole prologue, i.e. guides 1-6, masks 1 and 2 (openings on the
   card and the burst buttons, taps elsewhere blocked), Ar-Dra T's cut-in, then home; every API call returned error code 0.
-- `barcarolle push` run under WSL with the Windows `adb.exe` had sent nothing after 80 s (12,662 bundles; adb first lists
-  every file across the WSL boundary). Tar pieces of 500 MB, unpacked on the device into `barcarolle/cache/`, took about 10 s each.
+- **`barcarolle push` (2026-12-23, `push.go`):** `adb push` of the folder stalled under WSL with the Windows `adb.exe`
+  (nothing sent after 80 s). It now sends tar parts of 500 MB through `/data/local/tmp`, unpacked into
+  `barcarolle/cache/`, retries a lost connection, resends bundles cut short and compares the phone's list at the end.
+  Emulator: 350 MB in 14 s from WSL, 219 MB in 6 s from Windows (`DEVICE_ADB=... go test -run TestSendPartsDevice`).
+  Phones without `tar` get the old way.
 
 ## Rebuilt UI bundles (Phase 7, `internal/prepare`)
 

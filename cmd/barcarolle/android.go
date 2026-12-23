@@ -514,52 +514,45 @@ func pushBundles(l layout, adb *adbTool, all bool) error {
 	if _, err := adb.run("shell", "am", "force-stop", gamePackage); err != nil {
 		return err
 	}
-	have := map[string]bool{}
+	game, waiting := map[string]int64{}, map[string]int64{}
+	dst := phoneFiles + "/barcarolle/cache"
+	list := func() (err error) {
+		if game, err = bundlesOn(adb, phoneFiles+"/UnityCache/Shared"); err == nil {
+			waiting, err = bundlesOn(adb, dst)
+		}
+		return err
+	}
+	// Leftovers of a push that was cut off.
+	staging := filepath.Join(l.dir, ".push")
+	os.RemoveAll(staging)
+	adb.run("shell", "rm -f "+phoneTmp+"/"+partOnPhone)
 	if !all {
-		for _, dir := range []string{phoneFiles + "/UnityCache/Shared", phoneFiles + "/barcarolle/cache"} {
-			out, _ := adb.run("shell", "cd "+dir+" 2>/dev/null && find . -name __data")
-			for _, line := range strings.Split(string(out), "\n") {
-				if rel := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(line), "./"), "/__data"); rel != "" {
-					have[rel] = true
-				}
-			}
+		if err := retry(list); err != nil {
+			return err
 		}
 	}
-	var missing []string
-	var size int64
-	for _, b := range local {
-		if !have[b.rel] {
-			missing = append(missing, b.rel)
-			size += b.size
-		}
-	}
+	missing, size := missingBundles(local, game, waiting)
 	fmt.Printf("bundles: %d in %s, %d on the phone, %d to send (%s)\n", len(local), l.cache, len(local)-len(missing),
 		len(missing), human(size))
 	if len(missing) == 0 {
 		fmt.Println("The phone has every bundle.")
 		return nil
 	}
-	src := l.cache
-	if len(missing) < len(local) {
-		// Hard links of the missing bundles only (no extra disk space); if the disk can't link, send everything.
-		staging := filepath.Join(l.dir, ".push")
-		os.RemoveAll(staging)
-		defer os.RemoveAll(staging)
-		if err := linkBundles(l.cache, staging, missing); err != nil {
-			fmt.Printf("  (can't link the files here: %v; sending the whole cache instead)\n", err)
-		} else {
-			src = staging
-		}
+	defer os.RemoveAll(staging)
+	fmt.Println("sending (all of the game data takes a few minutes, up to 15 with a slow cable)...")
+	if out, _ := adb.run("shell", "command -v tar"); strings.Contains(string(out), "tar") {
+		err = sendParts(adb, l.cache, staging, dst, missing, partSize)
+	} else {
+		err = pushFolder(l, adb, staging, dst, missing)
 	}
-	if _, err := adb.run("shell", "mkdir", "-p", phoneFiles+"/barcarolle/cache"); err != nil {
+	if err != nil {
 		return err
 	}
-	fmt.Println("sending (about 6 MB/s over USB; the whole cache takes 10-15 minutes)...")
-	cmd := exec.Command(adb.path, adb.args([]string{"push", src + string(filepath.Separator) + ".",
-		phoneFiles + "/barcarolle/cache/"})...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("adb push: %w", err)
+	if err := retry(list); err != nil {
+		return err
+	}
+	if left, _ := missingBundles(local, game, waiting); len(left) > 0 {
+		return fmt.Errorf("%d bundles didn't arrive on the phone: run this again", len(left))
 	}
 	fmt.Println("Done. Start the game: its server moves the bundles into the game's cache (about a minute for all of them).")
 	return nil
@@ -591,9 +584,10 @@ func listBundles(dir string) ([]cachedBundle, error) {
 	return out, err
 }
 
-// linkBundles hard-links the files of the bundles rels from src into dst (same layout).
-func linkBundles(src, dst string, rels []string) error {
-	for _, rel := range rels {
+// linkBundles hard-links the files of the bundles from src into dst (same layout).
+func linkBundles(src, dst string, bundles []cachedBundle) error {
+	for _, b := range bundles {
+		rel := b.rel
 		from, to := filepath.Join(src, filepath.FromSlash(rel)), filepath.Join(dst, filepath.FromSlash(rel))
 		if err := os.MkdirAll(to, 0o755); err != nil {
 			return err

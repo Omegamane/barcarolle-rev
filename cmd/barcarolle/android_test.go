@@ -141,7 +141,7 @@ func TestListAndLinkBundles(t *testing.T) {
 	if err != nil || len(got) != 2 {
 		t.Fatalf("listBundles: %v, %v", got, err)
 	}
-	if err := linkBundles(src, dst, []string{"ui/quest/common.assetbundle/aa"}); err != nil {
+	if err := linkBundles(src, dst, []cachedBundle{{rel: "ui/quest/common.assetbundle/aa"}}); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(filepath.Join(dst, "ui/quest/common.assetbundle/aa/__info")); err != nil || len(b) == 0 {
