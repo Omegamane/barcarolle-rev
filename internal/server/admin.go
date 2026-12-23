@@ -120,6 +120,10 @@ func sentJustNow(r *http.Request) bool {
 	return err == nil && time.Since(time.UnixMilli(ms)).Abs() <= adminMaxAge // the same phone's clock
 }
 
+func tooLate(w http.ResponseWriter) {
+	http.Error(w, "admin: this change waited too long and was not made", http.StatusRequestTimeout)
+}
+
 // AdminLinkHash is what the app keeps of a private link's code. Case, dashes and look-alike letters don't matter,
 // so a code can be typed by hand.
 func AdminLinkHash(code string) string {
@@ -146,7 +150,7 @@ func adminKeyGuard(key, linkHash string, h http.Handler) http.Handler {
 			code := r.Header.Get(adminCodeHeader)
 			if code != "" && subtle.ConstantTimeCompare([]byte(AdminLinkHash(code)), []byte(strings.ToLower(linkHash))) == 1 {
 				if r.Method != http.MethodGet && !sentJustNow(r) {
-					http.Error(w, "admin: this change waited too long and was not made", http.StatusRequestTimeout)
+					tooLate(w)
 					return
 				}
 				h.ServeHTTP(w, r)
@@ -199,6 +203,10 @@ func (s *Server) adminReply(w http.ResponseWriter, r *http.Request, fn func(r *h
 	if r.Method == http.MethodPost {
 		body, _ = io.ReadAll(io.LimitReader(r.Body, 64<<20))
 		r.Body = io.NopCloser(bytes.NewReader(body))
+		if r.Header.Get(adminCodeHeader) != "" && !sentJustNow(r) { // frozen while the body arrived
+			tooLate(w)
+			return
+		}
 	}
 	v, err := fn(r)
 	w.Header().Set("Content-Type", "application/json")

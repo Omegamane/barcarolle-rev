@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -105,6 +106,64 @@ func TestAdminLink(t *testing.T) {
 		h := adminKeyGuard(key, bad, ok)
 		if a, b := do(h, "GET", page, ""), do(h, "GET", api, code); a != 403 || b != 403 {
 			t.Errorf("hash %q: page %d, api %d", bad, a, b)
+		}
+	}
+}
+
+// slowBody is a request body whose end arrives after d.
+type slowBody struct {
+	io.Reader
+	d time.Duration
+}
+
+func (b *slowBody) Read(p []byte) (int, error) {
+	n, err := b.Reader.Read(p)
+	if err == io.EOF {
+		time.Sleep(b.d)
+	}
+	return n, err
+}
+
+// TestAdminLinkChanges gives stones through the link: once in time, once too late, and once with a body that
+// arrives too late.
+func TestAdminLinkChanges(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	c := login(t, ts)
+	oid := int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId")))
+	const code = "abcd-ef01-jkmn-pqrs-tvwx"
+	srv.cfg.AdminKey, srv.cfg.AdminLinkHash = strings.Repeat("ab", 16), AdminLinkHash(code)
+	h := srv.AdminHandler()
+	give := func(code string, age, slow time.Duration) int {
+		body := fmt.Sprintf(`{"owner":%d,"kind":%d,"id":0,"amount":500}`, oid, rewardFreePaymentStone)
+		r := httptest.NewRequest("POST", "http://127.0.0.1:8081/admin/api/grant", &slowBody{strings.NewReader(body), slow})
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set(adminCodeHeader, code)
+		r.Header.Set(adminSentHeader, fmt.Sprint(time.Now().Add(-age).UnixMilli()))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	stones := func() int64 { return int64(n(c.fetchData("OwnerInfoFetch", "freePaymentStoneCount"))) }
+	start := stones()
+	for _, s := range []struct {
+		name      string
+		code      string
+		age, slow time.Duration
+		want      int
+		stones    int64
+	}{
+		{"in time", code, 0, 0, 200, 500},
+		{"too late", code, adminMaxAge + time.Second, 0, 408, 500},
+		{"body too late", code, adminMaxAge - 300*time.Millisecond, 600 * time.Millisecond, 408, 500},
+		{"wrong code", "aaaa-bbbb-cccc-dddd-eeee", 0, 0, 403, 500},
+	} {
+		if got := give(s.code, s.age, s.slow); got != s.want {
+			t.Errorf("%s: %d, want %d", s.name, got, s.want)
+		}
+		if got := stones() - start; got != s.stones {
+			t.Errorf("%s: %d stones given, want %d", s.name, got, s.stones)
 		}
 	}
 }
