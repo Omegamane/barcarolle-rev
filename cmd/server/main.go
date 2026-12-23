@@ -11,6 +11,7 @@ package main
 import (
 	"flag"
 	"log"
+	"time"
 
 	"barcarolle-rev/internal/app"
 )
@@ -35,6 +36,14 @@ func main() {
 	flag.StringVar(&o.PublicURL, "public-url", o.PublicURL, "address the device reaches this server at (the APK's patched root); the help screen's pages are linked under it")
 	flag.StringVar(&o.HelpDir, "help-dir", o.HelpDir, "help pages that replace the official site's (missing ones get a placeholder)")
 	flag.BoolVar(&o.SkipTutorial, "skip-tutorial", false, "create new guests with the tutorial done (no prologue); the default needs the current patched APK")
+	clock := flag.String("clock", "", `dev only: run at another time, for time-based checks: "+50w", "+1d12h" or a time in Japan, "2027-01-04 04:58" (needs its own -db, -calendar and -log-dir)`)
 	flag.Parse()
+	if *clock != "" {
+		off, err := setClock(&o, *clock)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("CLOCK MOVED %v ahead: it is %s in Japan for this server and the game", off.Round(time.Minute), o.Now().In(jst).Format("2006-01-02 (Mon) 15:04"))
+	}
 	log.Fatal(app.Run(o, nil))
 }

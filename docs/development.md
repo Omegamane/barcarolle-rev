@@ -57,6 +57,29 @@ differ from the recorded ones, so later requests can fail where they once worked
 check is between two replays. The logs and the golden file hold login tokens and player data, so
 both stay out of git.
 
+## Checking a play session
+
+```sh
+python3 tools/check_log.py logs/server-2026-12-25.jsonl          # -from 14:30 skips earlier requests
+```
+
+Lists the error codes, server errors and bundle 404s that no earlier log has, changes answered only generically, and
+which endpoints the game called for the first time or never yet. Exit status 1 if there is an error or a new 404.
+
+## Moving the clock
+
+`cmd/server -clock` runs the server at another time, to see day, week, month and event changes without waiting:
+
+```sh
+mkdir -p state/clock && cp state/users.json state/calendar.json state/clock/
+./build/server -db state/clock/users.json -calendar state/clock/calendar.json -log-dir logs/clock -clock +1d
+```
+
+It takes an offset (`+50w`, `+1d12h`) or a time in Japan (`"2027-01-04 04:58"`). The game follows by itself, because it sets its
+clock from the server's answers. The flag refuses the default player data, calendar and logs: accounts that have seen
+the future can't go back. The game also keeps the future event dates it downloaded. So afterwards, start the normal server, press
+"Back to the normal rotation" on the admin page (this raises the tables' versions) and restart the game.
+
 ## Reverse-engineering tools
 
 The Python tools need a few packages, kept in a local folder, and run with `PYTHONPATH=.pydeps`:

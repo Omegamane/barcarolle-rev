@@ -82,6 +82,9 @@ Parsed in `Connection.ńAoKYBdd8` → `ń4qrP4ydH` / `ńFs6M2Fka` / `ńkSKIAqvL`
 - `X-Error-Code`: u16 parsed from the header; **missing means 0xFFFF (failure)**. Send `0` for success.
   Error codes are in the `App.AppApiErrorCode` enum (dump.cs), e.g. 10000 Maintenance, 19000 OwnerAuthenticationFailed.
 - `X-Server-Time`: optional; parsed as int64 (`parseStringAtS64`), Unix seconds (used to correct the client clock).
+  v1.23.0 (`App.AppApiClient.Connection`, 0xB0DE50): when it differs from the client's clock by 6 seconds or more, either way, the
+  difference is added to `UnixTime.s_NowOffsetSeconds`, which every `UnixTime.getNow` adds to the device's time. Only the birthday
+  age and the manifest URL read the device's time directly. So the server's clock is the game's clock (`cmd/server -clock`).
 - `Content-Type`: `text/plain` means Text format, `application/octet-stream` means Binary.
 - Body (Text): `d=<payload>&h=<hash>`. The client finds the `d=`, `h=` and `&` markers (`AppApiConst`), checks
   that `h == hex(sha256(d))`, Base64-decodes, decrypts with the **decryption token**, and deserializes
