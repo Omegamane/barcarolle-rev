@@ -905,6 +905,9 @@ func readBack(path string) error {
 
 // removeOld deletes a rebuilt bundle's previous version (its folder holds only the file written above).
 func (r *rebuilder) removeOld(name, hash string) {
+	if len(hash) != 32 || strings.Trim(hash, "0123456789abcdef") != "" {
+		return // never leave the folder because of a bad list
+	}
 	p := dataPath(r.out, name, hash)
 	if os.Remove(p) == nil {
 		os.Remove(filepath.Dir(p))

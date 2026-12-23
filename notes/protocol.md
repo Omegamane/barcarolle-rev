@@ -1240,6 +1240,15 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
         (Since 2026-12-23, after rc.6, no Python packages are downloaded any more.)
       - On a shared PC, other users may be able to read the accounts and logs.
       - The game keeps its 2022 code and its original permissions; we add none.
+    - **Recheck for v0.1.0-rc.7 (2026-12-23, signed off by the user the same day; the accepted risks above still apply):** the changes since rc.6 are the Go preparation (runs on the PC only) and the USB copy.
+      The same APK built with rc.6 and with this code differs only in our server binaries (and the signature files): same
+      manifest, permissions and dex; the server's own code changed only in comments and messages. Rebuilt screens are
+      data (no code), all seen on the emulator. Python and pip downloads are gone. Fixed:
+      - The part being unpacked lay in `/data/local/tmp` with adb's open file mode; it is now in a folder only adb can enter (700).
+      - The USB copy skips links in the bundle folder (one could lead to any file on the PC).
+      - Deleting an old rebuilt bundle checks the hash from `bundles.json` first (it could have pointed outside the folder).
+      govulncheck clean with Go 1.27.5; `FuzzOpen`, `FuzzReadZip`, `FuzzDecode` 45 s each; Defender finds nothing in
+      `barcarolle.exe` and the arm64 server; packages hold no game files or scripts.
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

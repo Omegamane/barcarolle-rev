@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"barcarolle-rev/internal/unity"
@@ -134,5 +136,24 @@ func TestRebuild(t *testing.T) {
 		if got := fmt.Sprintf("%x", sha256.Sum256(raw))[:16]; got != rebuiltSums[name] {
 			t.Errorf("%q: %q, // changed", name, got)
 		}
+	}
+}
+
+func TestRemoveOldStaysInside(t *testing.T) {
+	dir := t.TempDir()
+	r := &rebuilder{out: filepath.Join(dir, "out")}
+	inside, outside := dataPath(r.out, "ui/a", strings.Repeat("0a", 16)), filepath.Join(dir, "other", "__data")
+	for _, p := range []string{inside, outside} {
+		if err := replaceFile(p, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.removeOld("ui/a", "../../../other")
+	if _, err := os.Stat(outside); err != nil {
+		t.Error("a bad hash deleted a file outside the folder")
+	}
+	r.removeOld("ui/a", strings.Repeat("0a", 16))
+	if _, err := os.Stat(inside); err == nil {
+		t.Error("the old version is still there")
 	}
 }

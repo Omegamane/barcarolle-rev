@@ -525,7 +525,7 @@ func pushBundles(l layout, adb *adbTool, all bool) error {
 	// Leftovers of a push that was cut off.
 	staging := filepath.Join(l.dir, ".push")
 	os.RemoveAll(staging)
-	adb.run("shell", "rm -f "+phoneTmp+"/"+partOnPhone)
+	adb.run("shell", "rm -rf "+partDir)
 	if !all {
 		if err := retry(list); err != nil {
 			return err
@@ -570,7 +570,7 @@ func listBundles(dir string) ([]cachedBundle, error) {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && d.Name() == "__data" {
+		if d.Type().IsRegular() && d.Name() == "__data" {
 			rel, _ := filepath.Rel(dir, filepath.Dir(p))
 			fi, _ := d.Info()
 			var n int64

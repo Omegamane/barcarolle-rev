@@ -1,7 +1,6 @@
 // Package prepare makes the server's asset files from the player's own copy of the game: the list of cached
 // bundles (inventory.go), which bundles need which (deps.go) and the asset manifest the client loads first
-// (manifest.go). It also rebuilds the screens that were never cached
-// (rebuild.go).
+// (manifest.go). It also rebuilds the screens that were never cached (rebuild.go).
 package prepare
 
 import (

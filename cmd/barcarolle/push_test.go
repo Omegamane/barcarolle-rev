@@ -68,13 +68,19 @@ func TestPushBundles(t *testing.T) {
 	put(filepath.Join(files, "UnityCache/Shared/a.assetbundle/aa/__data"), "in the game")
 	put(filepath.Join(files, "barcarolle/cache/ui/b.assetbundle/bb/__data"), "cut")
 	put(filepath.Join(files, "barcarolle/admin-key"), strings.Repeat("ab", 16))
-	put(filepath.Join(phone, phoneTmp, partOnPhone), "leftover")
+	put(filepath.Join(phone, partDir, "part.tar"), "leftover")
+	put(filepath.Join(pc, "private"), "not the game's")
+	if err := os.Symlink(filepath.Join(pc, "private"), filepath.Join(cache, "ui/b.assetbundle/bb/link")); err != nil {
+		t.Fatal(err)
+	}
 	script := filepath.Join(pc, "adb")
 	put(script, `#!/bin/sh
 root="`+phone+`"
 echo "$*" >> "$root/calls"
 case "$1" in
-push) if [ ! -e "$root/lost" ]; then touch "$root/lost"; echo "connection lost" >&2; exit 1; fi; cp "$2" "$root$3" ;;
+push) if [ ! -e "$root/lost" ]; then touch "$root/lost"; echo "connection lost" >&2; exit 1; fi; 
+  [ "$(stat -c %a "$root`+partDir+`")" = 700 ] || { echo "others can read the part" >&2; exit 1; }
+  cp "$2" "$root$3" ;;
 shell|exec-out) shift; [ "$1" = am ] && exit 0
   sh -c "$(printf %s "$*" | sed "s#/sdcard#$root/sdcard#g; s#/data/local/tmp#$root/data/local/tmp#g")" ;;
 esac
@@ -101,7 +107,7 @@ esac
 	if _, err := os.Stat(filepath.Join(files, "barcarolle/cache/a.assetbundle")); err == nil {
 		t.Error("sent a bundle the game has")
 	}
-	for _, p := range []string{filepath.Join(pc, ".push"), filepath.Join(phone, phoneTmp, partOnPhone)} {
+	for _, p := range []string{filepath.Join(pc, ".push"), filepath.Join(phone, partDir), filepath.Join(files, "barcarolle/cache/ui/b.assetbundle/bb/link")} {
 		if _, err := os.Stat(p); err == nil {
 			t.Errorf("%s is still there", p)
 		}
@@ -110,7 +116,7 @@ esac
 	if err := pushBundles(l, adb, false); err != nil {
 		t.Fatal(err)
 	}
-	if calls, _ := os.ReadFile(filepath.Join(phone, "calls")); strings.Contains(string(calls), "push ") {
+	if calls, _ := os.ReadFile(filepath.Join(phone, "calls")); strings.Contains("\n"+string(calls), "\npush ") {
 		t.Errorf("sent something the second time:\n%s", calls)
 	}
 
@@ -122,7 +128,7 @@ esac
 	parts, _ := listBundles(cache)
 	err := sendParts(adb, cache, filepath.Join(pc, ".push"), bad, parts, partSize)
 	calls, _ := os.ReadFile(filepath.Join(phone, "calls"))
-	if n := strings.Count(string(calls), "push "); err == nil || n != 1 {
+	if n := strings.Count("\n"+string(calls), "\npush "); err == nil || n != 1 {
 		t.Errorf("error %v after %d tries", err, n)
 	}
 }

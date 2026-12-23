@@ -21,8 +21,8 @@ const partSize = 500 << 20
 // phoneTmp is the folder on the phone that adb can always write to.
 const phoneTmp = "/data/local/tmp"
 
-// partOnPhone is the name of the part being unpacked, in phoneTmp.
-const partOnPhone = "barcarolle-part.tar"
+// partDir holds the part being unpacked. Only adb may enter it (mode 700): adb gives the file itself to everyone.
+const partDir = phoneTmp + "/barcarolle-push"
 
 // pushTries and pushWait: how often and how far apart a part is tried again (a loose cable, WSL's link to Windows).
 const pushTries = 5
@@ -110,6 +110,9 @@ func writePart(file, cache string, bundles []cachedBundle) (err error) {
 			return err
 		}
 		for _, e := range entries {
+			if !e.Type().IsRegular() { // a link could lead to any file on this PC
+				continue
+			}
 			if err := addFile(w, filepath.Join(dir, e.Name()), path.Join(b.rel, e.Name())); err != nil {
 				return err
 			}
@@ -142,13 +145,23 @@ func sendParts(adb *adbTool, cache, staging, dst string, bundles []cachedBundle,
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return err
 	}
+	makeDir := func() error {
+		out, err := adb.run("shell", "rm -rf "+partDir+"; mkdir -m 700 "+partDir+" && echo made")
+		if err == nil && !strings.Contains(string(out), "made") {
+			err = fmt.Errorf("can't make the folder %s on the phone", partDir)
+		}
+		return err
+	}
+	if err := retry(makeDir); err != nil {
+		return err
+	}
 	var total, sent int64
 	for _, b := range bundles {
 		total += b.size
 	}
-	file, remote := filepath.Join(staging, "part.tar"), phoneTmp+"/"+partOnPhone
+	file, remote := filepath.Join(staging, "part.tar"), partDir+"/part.tar"
 	defer os.Remove(file)
-	defer adb.run("shell", "rm -f "+remote)
+	defer adb.run("shell", "rm -rf "+partDir)
 	parts := splitParts(bundles, limit)
 	for i, part := range parts {
 		fmt.Printf("part %d of %d...\n", i+1, len(parts))
