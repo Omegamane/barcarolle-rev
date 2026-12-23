@@ -21,7 +21,7 @@ TOKENS = [apicodec.DEFAULT_TOKEN, bytes(range(48)), hashlib.sha384(b"barcarolle"
 
 OBJECTS = [
     {},
-    {"token": "58bdf865-7764-4c26-848b-4fd4df15d445", "platformType": 3, "ipAddress": "",
+    {"token": "00000000-1111-4222-8333-444444444444", "platformType": 3, "ipAddress": "",
      "fetchPolicy": 0, "supportDataFormat": 2},
     {"masterDataType": 114, "platformType": 3, "ipAddress": "127.0.0.1", "fetchPolicy": 1, "supportDataFormat": 1},
     {"platformType": 2, "ipAddress": "", "fetchPolicy": 0, "supportDataFormat": 1,

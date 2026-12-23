@@ -95,7 +95,7 @@ func TestMsgpackRoundTripMatchesPython(t *testing.T) {
 func TestSealValueOrderedMap(t *testing.T) {
 	v := load(t).Seal[1] // {"token": ..., "platformType": 3, ...} with the default token
 	m := msgpack.Map{
-		{Key: "token", Value: "58bdf865-7764-4c26-848b-4fd4df15d445"},
+		{Key: "token", Value: "00000000-1111-4222-8333-444444444444"},
 		{Key: "platformType", Value: 3},
 		{Key: "ipAddress", Value: ""},
 		{Key: "fetchPolicy", Value: 0},
@@ -112,7 +112,7 @@ func TestSealValueOrderedMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tok, _ := got.(msgpack.Map).Get("token"); tok != "58bdf865-7764-4c26-848b-4fd4df15d445" {
+	if tok, _ := got.(msgpack.Map).Get("token"); tok != "00000000-1111-4222-8333-444444444444" {
 		t.Fatalf("decoded token = %v", tok)
 	}
 }

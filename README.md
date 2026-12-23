@@ -4,12 +4,19 @@
 the game's online server, so the original Android app runs again on your own phone or emulator, with no
 internet connection.
 
+> **This is an unofficial fan project.** It isn't made, approved or supported by DMM or by anyone else who made
+> or owns the game. Please don't ask them for help with it.
+>
 > **This repository contains no game files.** You need your own copy of the game: the app, and the data a
 > phone downloaded while the game was still running. It is for personal and preservation use. Running a server
 > for a closed game is a legal grey area in many places. **Don't share the game's files, its data or the
 > modified app you make with this project.**
 
 ## What works
+
+**This is an early preview, so expect bugs.** Not every feature has been tested from start to finish yet, and the
+phone version has been tried on only one real phone. Save a [backup](#admin-page-backups-and-moving-accounts) of
+your account now and then.
 
 Almost the whole game works:
 - the story and battles, units and equipment;
@@ -100,5 +107,6 @@ Good to know:
 
 ## License
 
-MIT, see [LICENSE](LICENSE). This covers the code in this repository only. Grisaia Barcarolle X and its
-content belong to their rights holders.
+MIT, see [LICENSE](LICENSE). This covers only the code written for this project. Grisaia Barcarolle X, its
+name, characters and content belong to their rights holders. That includes the game's own names and texts that
+appear in this repository, such as the gacha descriptions.
