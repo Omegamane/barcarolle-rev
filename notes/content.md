@@ -5,7 +5,7 @@
 | Path | What |
 |---|---|
 | `raw/UnityCache/Shared/<bundle>/<hash128>/__data` | Byte-exact copy of the device's asset-bundle cache (17,694 versions of 17,618 bundles, 4.86 GB). Source of truth; the server will serve these. |
-| `notes/asset_inventory.json` | name, Hash128, size, CDN path for every cached bundle (`tools/asset_inventory.py`). |
+| `notes/asset_inventory.json` | name, Hash128, size, CDN path for every cached bundle (`barcarolle prepare`). |
 | `data/master/*.json` | Decrypted master data (`tools/decrypt_master.py`). |
 | `extracted/assets/<bundle path>/` | Plain files exported from every bundle (`tools/extract_assets.py`). |
 | `extracted/story/` | Every adventure script as readable text, ordered by the master tables, plus `story.json` (`tools/export_story.py`). |

@@ -26,7 +26,7 @@ import (
 // Config holds the server's inputs.
 type Config struct {
 	LogDir       string
-	ManifestPath string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
+	ManifestPath string // generated DmmAndroid manifest bundle (barcarolle prepare)
 	CacheDir     string // raw/UnityCache/Shared
 	// CacheFallback is a second bundle cache, tried when CacheDir lacks a bundle (the server inside the APK:
 	// bundles being moved from its import folder into the game's own Unity cache).
@@ -61,7 +61,7 @@ type Bundle struct {
 	Name    string `json:"name"`
 	Hash128 string `json:"hash128"`
 	// Dir is the folder holding <Name>/<Hash128>/__data; empty means Config.CacheDir. Rebuilt UI
-	// bundles (tools/rebuild_ui.py) live in build/rebuilt.
+	// bundles (barcarolle prepare) live in build/rebuilt.
 	Dir string `json:"-"`
 	// Kept: a copy the phone keeps because the game deletes it from its own cache (app.NestedBundles).
 	Kept bool `json:"-"`

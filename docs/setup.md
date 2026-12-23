@@ -1,7 +1,7 @@
 # Setting up from the repository
 
-The manual route, step by step, with the Python tools and the development server (`cmd/server`). The
-[README](../README.md) has the short version; the [desktop program](desktop.md) does steps 3–5 in one executable.
+The manual route, step by step, with the development server (`cmd/server`). The
+[README](../README.md) has the short version; the [desktop program](desktop.md) does steps 2–5 in one executable.
 
 ## What you need
 
@@ -9,14 +9,8 @@ The manual route, step by step, with the Python tools and the development server
 - **The game's app data** from a device that played it: the `files/` folder of the app, specifically
   - `files/w.dgs.rel.mas/` (the encrypted master data cache)
   - `files/UnityCache/Shared/` (the asset bundle cache, about 5 GB)
-- **Go 1.24+**, **Python 3.10+**, `openssl`.
+- **Go 1.24+**.
 - An **Android emulator** (an x86_64 AVD with ARM translation works) or an arm64 phone.
-
-Python dependencies go in a local folder, and the tools run with `PYTHONPATH=.pydeps`:
-
-```sh
-pip install --target .pydeps UnityPy==1.25.4 Pillow==12.3.0 pycryptodome==4.7.0 msgpack==1.2.4 capstone pyelftools
-```
 
 ## Steps
 
@@ -28,16 +22,17 @@ pip install --target .pydeps UnityPy==1.25.4 Pillow==12.3.0 pycryptodome==4.7.0 
    raw/UnityCache/Shared/            from the app's files/ folder
    ```
 
-2. **Index the bundle cache and build the asset manifest.** The client loads an AssetBundleManifest
-   first, and no device ever caches it, so it has to be generated. `notes/asset_inventory.json` and
-   `notes/bundle_deps.json` are included; regenerate them if your cache differs (the second step takes a few minutes):
+2. **Prepare the game files.** The client loads an AssetBundleManifest first, and no device ever caches it, so
+   it has to be generated; so do the screens and tutorial parts the device never downloaded:
 
    ```sh
-   PYTHONPATH=.pydeps python3 tools/asset_inventory.py raw/UnityCache/Shared notes/asset_inventory.json
-   PYTHONPATH=.pydeps python3 tools/bundle_deps.py
-   PYTHONPATH=.pydeps python3 tools/rebuild_ui.py         # never-cached screens and tutorial guides -> build/rebuilt/
-   PYTHONPATH=.pydeps python3 tools/make_manifest.py      # writes build/assetbundles/DmmAndroid
+   go run ./cmd/barcarolle prepare
    ```
+
+   It lists the bundles (`notes/asset_inventory.json`), reads which ones need which (`notes/bundle_deps.json`; both
+   are included and updated if your cache differs), rebuilds the missing screens (`build/rebuilt/`) and writes the manifest
+   (`build/assetbundles/DmmAndroid`). Run it again after changing a recipe in `internal/prepare`, then restart the
+   server and the game.
 
    The rebuilt screens are made from your own cache and stay on your machine, like everything in `build/`.
 
@@ -45,7 +40,7 @@ pip install --target .pydeps UnityPy==1.25.4 Pillow==12.3.0 pycryptodome==4.7.0 
    use your PC's LAN address. The URL can be at most 34 bytes.
 
    ```sh
-   PYTHONPATH=.pydeps python3 tools/patch_client.py --root http://10.0.2.2:8080
+   go run ./cmd/barcarolle patch -root http://10.0.2.2:8080
    ```
 
    This writes `build/barcarolle-x-patched.apk`, signed with a throwaway key kept in `build/debug-key/`
@@ -53,8 +48,8 @@ pip install --target .pydeps UnityPy==1.25.4 Pillow==12.3.0 pycryptodome==4.7.0 
    URL, allow plain HTTP and skip the DMM SDK's online start-up. For v1.23.0 they also bring back the title
    screen's transfer button, send transfer codes over plain HTTP instead of the DMM SDK, add 引き継ぎコード (transfer code) and
    タイトルへ (back to the title) to the menu, and
-   keep the prologue's two training battles, whose guide scripts and tap overlays were never cached: `tools/rebuild_ui.py`
-   builds stand-ins (new guide text; `--skip-tutorial-battles` skips the battles instead). `notes/protocol.md` ("Client patches needed") lists them all.
+   keep the prologue's two training battles, whose guide scripts and tap overlays were never cached: step 2
+   builds stand-ins (new guide text; `-skip-tutorial-battles` skips the battles instead). `notes/protocol.md` ("Client patches needed") lists them all.
 
 4. **Run the server** from the repository root:
 

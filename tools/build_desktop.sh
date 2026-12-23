@@ -8,8 +8,8 @@
 #                                     so players can check what they download)
 #
 # Both also write the player packages, barcarolle-<version>-windows.zip and -linux.zip: the program, the
-# servers for phones, the Python tools the menu's "prepare" runs, the bundle lists, the docs and an empty
-# game-files/ folder. They hold no game files. The zips are reproducible (fixed order and times).
+# servers for phones, the bundle lists, the docs and an empty game-files/ folder. They hold no game files. The
+# zips are reproducible (fixed order and times).
 #
 # Every binary is static (CGO_ENABLED=0) and records its commit (go version -m <file> shows it).
 set -e
@@ -52,8 +52,6 @@ out, version, ct = sys.argv[1], sys.argv[2], int(sys.argv[3])
 when = time.gmtime(max(ct, 315532800))[:6]  # zip times start in 1980
 readme = open("cmd/barcarolle/menu.go", encoding="utf-8").read().split("const gameFilesReadme = `")[1].split("`")[0]
 common = [("android/" + n, os.path.join(out, "android", n), 0o644) for n in sorted(os.listdir(os.path.join(out, "android")))]
-common += [(f"tools/{n}.py", f"tools/{n}.py", 0o644) for n in
-           ("apicodec", "asset_inventory", "bundle_deps", "evsc", "make_manifest", "rebuild_ui")]
 common += [(p, p, 0o644) for p in ("notes/asset_inventory.json", "notes/bundle_deps.json", "README.md", "LICENSE")]
 common += [("docs/" + n, "docs/" + n, 0o644) for n in sorted(os.listdir("docs"))]
 for osname, exe in (("windows", "barcarolle.exe"), ("linux", "barcarolle")):

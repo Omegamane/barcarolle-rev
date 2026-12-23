@@ -790,38 +790,59 @@ world ranking = the local players' best times. `clearedGroupBinary` is base64 te
   platform name + `/`). The platform is hardcoded to `DmmAndroid` (PlatformType 3).
 - **Manifest**: `GET {base}DmmAndroid?param=<DateTime ticks, hourly>`. It's a normal Unity bundle containing the
   `AssetBundleManifest` asset and is **not cached**, so the server must serve one.
-  Generated (Phase 4): `tools/bundle_deps.py` reads every cached bundle's AssetBundle object (`m_Dependencies`;
+  Generated (Phase 4; since 2026-12-23 by `barcarolle prepare`, see "Preparation in Go"): `deps.go` reads every cached bundle's AssetBundle object (`m_Dependencies`;
   128 of 17,618 bundles have any) into `notes/bundle_deps.json`, newest `__info` version per name;
-  `tools/make_manifest.py` turns a small cached bundle into the manifest bundle (class 290 type tree from UnityPy's
-  TPK, container key `assetbundlemanifest`, CAB renamed) at `build/assetbundles/DmmAndroid`.
+  `manifest.go` turns a small cached bundle into the manifest bundle (class 290 type tree as in UnityPy's TPK,
+  container key `assetbundlemanifest`, CAB renamed) at `build/assetbundles/DmmAndroid`.
   **Confirmed on the emulator** (2026-12-06): the client loads it, and its `?param=` values equal the cache folder
-  names, so Hash128 hex digits map to `bytes[0..15]` in order. (`--nibble-swap` exists but isn't needed.)
+  names, so Hash128 hex digits map to `bytes[0..15]` in order.
 - **Bundle**: `GET {base}{dir}/{sha}.assetbundle?param=<Hash128>` where
   `sha = HashUtility.makeSha256Hash(fileNameWithoutExt, "riznqfd7sj5rtw8gvfbur4fysdferto834hvfnds8", 11)`
   (UTF-8 of text+salt; 11 rounds of SHA-256; before every round after the first, each byte is XOR'd with 0x2C; lowercase hex).
   Unity caches it as `CachedAssetBundle(name, Hash128)`, which is the `<name>/<hash128>/__data` layout seen in
   `files/UnityCache/Shared`. `tools/apicodec.py` has `asset_bundle_file_path()` / `asset_bundle_url()`;
-  `tools/asset_inventory.py` lists every cached bundle with its Hash128 and server path.
+  `internal/prepare` (`inventory.go`) lists every cached bundle with its Hash128 and server path.
 - Requests also pass through `AssetBundleDownloadUtility.customizeWebRequest` (adds a platform header).
 - Name prefixes `r18/` / `r18not/` are stripped from asset data paths (`AssetBundlePlatformUtility`); still to check
   whether server paths use them.
 
-## Rebuilt UI bundles (Phase 7, `tools/rebuild_ui.py`)
+## Preparation in Go (2026-12-23)
+
+`barcarolle prepare` (menu choice 1) replaced four Python tools: `internal/unity` reads and writes the
+bundles, `internal/prepare` has the steps and the recipes. No Python, pip or downloads; 15 seconds instead of minutes.
+The Python versions (`asset_inventory.py`, `bundle_deps.py`, `make_manifest.py`, `rebuild_ui.py`) were compared with it and then
+deleted from `tools/`; commit f917886 has them:
+- `internal/unity` accepts exactly what the 17,618 cached bundles use (container 6/7, LZ4 or stored, serialized file 22,
+  type trees) and refuses the rest. All of them survive decode → encode → decode (`ALL_BUNDLES=1 go test
+  ./internal/unity`); on 299 of them the serialized file equals UnityPy's `save()` byte for byte. `FuzzOpen`.
+- `asset_inventory.json` and `bundle_deps.json` are byte-identical to Python's; the manifest's serialized file too.
+- 26 of the 30 rebuilt bundles have the same serialized file as Python's, new path ids included (`pyrand.go` is Python's
+  `random.Random(str)`). `ui/common` (the title icon) and masks 1 and 2 differ in how drawn edges are smoothed, the boss
+  cut-in by at most 2 of 255 per channel. The whole files differ (another LZ4 encoder), so every Hash128 changed.
+- The masks' text is drawn from the player's `global` font with our own CFF outline reader (`font.go`), so there are no
+  library differences between machines: the Windows and Linux programs write the same files.
+- Seen on the emulator 2026-12-23 with Go-made bundles: home, menu with the title icon, item list, help, transfer code popup,
+  profile name dialog. With a new guest the same day: the whole prologue, i.e. guides 1-6, masks 1 and 2 (openings on the
+  card and the burst buttons, taps elsewhere blocked), Ar-Dra T's cut-in, then home; every API call returned error code 0.
+- `barcarolle push` run under WSL with the Windows `adb.exe` had sent nothing after 80 s (12,662 bundles; adb first lists
+  every file across the WSL boundary). Tar pieces of 500 MB, unpacked on the device into `barcarolle/cache/`, took about 10 s each.
+
+## Rebuilt UI bundles (Phase 7, `internal/prepare`)
 
 Nine UI bundles (ten with the recipe-sale confirm popup, twelve with the two account-transfer bundles, thirteen with the help screen) were never downloaded on the source device (their `UnityCache/Shared/<name>/` folders exist but are empty),
 so the screens that need them bounced to home or showed empty popups. The client finds a screen's children **by name**
 (`s_GameObjectNameArray` etc. in each View's `.cctor`); tab groups, list cells and buttons are separate cached parts loaded
 at run time. So a rebuilt prefab only needs the right names, layout components and a sensible layout.
 
-- `tools/rebuild_ui.py` opens a cached bundle with UnityPy, keeps one prefab (renamed, moved, children removed or cloned,
+- `barcarolle prepare` (first a Python tool; the method is the same) opens a cached bundle, keeps one prefab (renamed, moved, children removed or cloned,
   components swapped), drops whatever the new prefab doesn't reach (objects, types, script entries), renames the serialized
   file to `CAB-md5(bundle name)` (the template may be loaded at the same time) and writes
   `build/rebuilt/<name>/<md5 of file>/__data` plus `build/rebuilt/bundles.json`. Container path:
   `assets/app/assetbundledatas/<asset path lower-cased>.prefab` (e.g. `ui/item/top/itemmainview.prefab` for the client's
   `ui/item/top/ItemMainView`). Dependencies = the template's (`global`, `ui/common`).
-- `tools/make_manifest.py` merges bundles.json into the manifest; the server (`-rebuilt build/rebuilt`) serves those
-  bundles from there (log note "(rebuilt)"). After a rebuild: rerun make_manifest.py, restart the server, restart the app.
-- **No cached bundle contains an input field.** `Clone.add_input_field` adds a MonoScript `GameFrame.UIInputField`
+- It then merges bundles.json into the manifest; the server (`-rebuilt build/rebuilt`) serves those
+  bundles from there (log note "(rebuilt)"). After a rebuild: restart the server, restart the app.
+- **No cached bundle contains an input field.** `addInputField` adds a MonoScript `GameFrame.UIInputField`
   (Assembly-CSharp.dll; `: UnityEngine.UI.InputField`) and a MonoBehaviour type whose type tree is UIButton's header and
   Selectable fields plus InputField's serialized fields (dump.cs). Bundles carry type trees, so Unity reads the fields by
   name; fields left out (m_AsteriskChar, the three events) keep their C# defaults. `m_PropertiesHash` = the type's
@@ -1020,7 +1041,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
    The metadata has no literal for a new icon name, so the code builds the icon paths from literals the prologue already
    initialized on the other base path: `ASSET_DATA_BASE_PATH` (`ui/common/header`, static +0x8) + `/menu_m_help` and
    `/menu_m_profile`, instead of `MENU_ASSET_DATA_BASE_PATH` (`ui/common/header/menu`, +0x40). `ui/common` is served
-   patched (`rebuild_ui.py` recipe `common_menu_icons`, same CAB and `.resS`) with those two keys: the cached but unused
+   patched (`art.go`, same CAB and `.resS`) with those two keys: the cached but unused
    `menu_m_code` (phone with arrows), and a new `menu_m_title` texture (RGBA32 234x56, inline) drawn from `menu_m_help`.
 9. **Prologue, training battles optional** (`--skip-tutorial-battles`; default since 2026-12-07: battles with stand-in guides, below). The tutorial (`TutorialStep` 0 → 100 adv 91 → 200 battle 1 → 300 adv 92 →
    400 battle 2 → 500 adv 93 → 600 adv 94 → 700, sent as 10000) needs bundles the device never cached: guide adventures
@@ -1042,7 +1063,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
    `UITutorialUtility.getTutorialAdventureIds` for any account).
 
    **Training battles with stand-in guides (2026-12-07, the default; the skip above is `--skip-tutorial-battles`).**
-   `tools/rebuild_ui.py` builds what the two battles load: guide adventures 1–6 (`adventure/eventdata/eventdata000000N`
+   `internal/prepare` (`guides.go`, `art.go`) builds what the two battles load: guide adventures 1–6 (`adventure/eventdata/eventdata000000N`
    + `adv_str_data/adv_str_000000N`, TextAssets cloned from prologue 92's bundles) and masks
    `ui/tutorial/tutorial_mask_00`–`02` (a 1136x640 sprite cloned from `ui/memories/background/record_background_default`).
    Steps 7/8 and masks 3/4 (the step-700 mission guide) stay unbuilt: 600 is still stored as 10000.
@@ -1074,7 +1095,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
    - Seen on the emulator 2026-12-07 (guest 100005): both battles played; guides 1–6 and masks 01, 02 fetched, **mask 00
      never requested** (index 0 = no mask; its bundle is harmless). Ar-Dra T's boss cut-in bundle
      (`battle/cutin/boss/5001`) was never cached (404; only the caption showed). Stand-in since 2026-12-07:
-     `rebuild_ui.py boss_cutin_5001`, Ar-Dra XF's cut-in (5002, same model) with magenta/red turned to Ar-Dra T's green.
+     `art.go` (`bossCutin`), Ar-Dra XF's cut-in (5002, same model) with magenta/red turned to Ar-Dra T's green.
    - **Then home was untappable** (the end-of-service notice could not be closed). `_nextTutorialStep`, moving to step 700
      after the 600 update, creates and enables the step-change "no tap" mask (`m_StepChangeNotTapTutorialUIMaskView`,
      invisible, blocks everything) and only disables it when the client itself completes (completed == 10000 there).
@@ -1213,6 +1234,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
         runs only while the menu shares; the phone checks every file.
       - `-lan` opens the game server to the network (off by default; the admin page stays on loopback).
       - The Python packages (pinned versions) and Google's adb (HTTPS) are downloaded without a known checksum.
+        (Since 2026-12-23, after rc.6, no Python packages are downloaded any more.)
       - On a shared PC, other users may be able to read the accounts and logs.
       - The game keeps its 2022 code and its original permissions; we add none.
 

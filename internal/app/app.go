@@ -31,12 +31,12 @@ type Options struct {
 	CacheFallback string // a second one, tried when CacheDir lacks a bundle
 	// BundleFetch fetches a bundle found in neither (server.Config.BundleFetch).
 	BundleFetch  func(name, hash128 string) (string, error)
-	BundleDeps   string // bundle list (tools/bundle_deps.py)
-	RebuiltDir   string // rebuilt bundles and their bundles.json (tools/rebuild_ui.py)
+	BundleDeps   string // bundle list (barcarolle prepare)
+	RebuiltDir   string // rebuilt bundles and their bundles.json (barcarolle prepare)
 	// KeepDir holds copies (<name>/<hash128>/__data) served in place of CacheDir's: for the phone, where
 	// CacheDir is the game's own cache and the game deletes the NestedBundles from it.
 	KeepDir string
-	Manifest     string // generated DmmAndroid manifest bundle (tools/make_manifest.py)
+	Manifest     string // generated DmmAndroid manifest bundle (barcarolle prepare)
 	DB           string // player data file
 	LogDir       string // JSONL request logs
 	UnknownCode  int    // X-Error-Code for unknown endpoints
@@ -196,7 +196,7 @@ func Build(o Options) (*server.Server, error) {
 		log.Printf("bundles: %d rebuilt from %s", len(list), o.RebuiltDir)
 	}
 	if _, err := os.Stat(o.Manifest); err != nil {
-		log.Printf("manifest: %v (run tools/make_manifest.py)", err)
+		log.Printf("manifest: %v (run barcarolle prepare)", err)
 	}
 
 	st := store.OpenMemory()

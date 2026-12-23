@@ -1,14 +1,13 @@
 package main
 
 // The menu a double-click opens: the whole setup for a player, one numbered choice at a time.
-// The folder it works in holds tools/ (a repository checkout or a player package, both in the
-// repository layout); the player only drops the game files into game-files/.
+// The folder it works in is a player package or a repository checkout (both in the repository layout);
+// the player only drops the game files into game-files/.
 
 import (
 	"archive/zip"
 	"bufio"
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -24,28 +23,13 @@ import (
 	"time"
 
 	"barcarolle-rev/internal/apkpatch"
+	"barcarolle-rev/internal/prepare"
 )
-
-// Python packages the tools need, at the versions they were tested with: rebuild_ui.py relies on UnityPy
-// internals, and the tutorial masks it draws come out differently with another Pillow (seen with 13.0).
-var pythonPackages = []string{"UnityPy==1.25.4", "Pillow==12.3.0", "pycryptodome==4.7.0", "msgpack==1.2.4"}
-
-// pythonCheck exits 0 when every pinned package is installed at its version.
-func pythonCheck() string {
-	var pins []string
-	for _, p := range pythonPackages {
-		n, v, _ := strings.Cut(p, "==")
-		pins = append(pins, fmt.Sprintf("(%q, %q)", n, v))
-	}
-	return "import sys\nfrom importlib.metadata import version\n" +
-		"try:\n    sys.exit(0 if all(version(n) == v for n, v in [" + strings.Join(pins, ", ") + "]) else 1)\n" +
-		"except Exception:\n    sys.exit(1)\n"
-}
 
 const gameActivity = gamePackage + "/com.dmm.asdk.api.ui.DmmMainActivity"
 
 type menu struct {
-	root string // folder with tools/; "" for a data folder made by setup (no prepare step)
+	root string // the package or checkout; "" for a data folder made by setup (no prepare step)
 	l    layout
 	in   *bufio.Reader
 	adb  *adbTool
@@ -59,7 +43,8 @@ func isTerminal(f *os.File) bool {
 }
 
 // menuRoot finds the folder the menu works in: the repository the program resolves to (pointer file,
-// working folder, the folder above build/), else a folder with tools/ next to the program or above it.
+// working folder, the folder above build/), else a package or checkout still without game files, next to the
+// program or above it. Those hold the bundle list.
 func menuRoot() (string, layout) {
 	if l := resolve(""); l.kind == "repository" {
 		return l.dir, l
@@ -72,7 +57,7 @@ func menuRoot() (string, layout) {
 		cands = append(cands, wd)
 	}
 	for _, d := range cands {
-		if _, err := os.Stat(filepath.Join(d, "tools", "rebuild_ui.py")); err == nil {
+		if _, err := os.Stat(repoLayout(d).deps); err == nil {
 			return d, repoLayout(d)
 		}
 	}
@@ -90,7 +75,7 @@ func runMenu() error {
 		fmt.Print("\n==== barcarolle: Grisaia Barcarolle X (personal and preservation use only) ====\n\n")
 		m.status()
 		fmt.Print(`
-  1. Prepare the game files (once; about 10 minutes)
+  1. Prepare the game files (once; a few minutes)
   2. Phone: make the app, install it and copy the game data
   3. Phone: copy missing game data again (if a screen won't open)
   4. Phone: open the admin page
@@ -218,7 +203,7 @@ func lineEnd() string {
 
 func (m *menu) prepare() error {
 	if m.root == "" {
-		return errors.New("this folder has no tools/ folder: use the barcarolle package (or a repository checkout)")
+		return errors.New("this is a data folder made by setup: use the barcarolle package (or a repository checkout)")
 	}
 	if err := m.pathTooLong(); err != nil {
 		return err
@@ -226,54 +211,36 @@ func (m *menu) prepare() error {
 	if err := m.gatherGameFiles(); err != nil {
 		return err
 	}
-	py, err := findPython()
-	if err != nil {
+	if err := prepareFiles(m.l); err != nil {
 		return err
 	}
-	deps := filepath.Join(m.root, ".pydeps")
-	if runtime.GOOS == "windows" {
-		deps += "-windows" // never mixed with a Linux .pydeps in the same checkout (WSL)
-	}
-	env := append(os.Environ(), "PYTHONPATH="+deps, "PYTHONUTF8=1")
-	check := exec.Command(py[0], append(py[1:], "-c", pythonCheck())...)
-	check.Env = env
-	if check.Run() != nil {
-		fmt.Printf("\nThe tools need a few Python packages (%s), installed into %s.\n", strings.Join(pythonPackages, ", "), deps)
-		if !m.yes("Download them from the Python Package Index (pypi.org) now?") {
-			return errBack
-		}
-		// A fresh folder swapped in afterwards: pip --target over an older install leaves the old versions'
-		// metadata behind (the check would then fail forever), and a failed install keeps the old folder.
-		fresh := deps + ".new"
-		os.RemoveAll(fresh)
-		args := append(append(py[1:], "-m", "pip", "install", "--disable-pip-version-check", "--target", fresh), pythonPackages...)
-		if err := runShown(m.root, nil, py[0], args...); err != nil {
-			os.RemoveAll(fresh)
-			return fmt.Errorf("installing the Python packages failed (%v). If pip is missing, install it (on Ubuntu: sudo apt install python3-pip)", err)
-		}
-		if err := os.RemoveAll(deps); err != nil {
-			return err
-		}
-		if err := os.Rename(fresh, deps); err != nil {
-			return err
-		}
-	}
+	fmt.Println("\nThe game files are prepared. Next: 2 for a phone, or 5 for an emulator.")
+	return nil
+}
+
+// prepareFiles makes the server's files from the game's: which bundles there are and need which, the screens the
+// phone never downloaded, and the asset manifest.
+func prepareFiles(l layout) error {
+	inventory := filepath.Join(filepath.Dir(l.deps), "asset_inventory.json")
 	steps := []struct {
 		what string
-		args []string
+		run  func() error
 	}{
-		{"Listing the game's bundles", []string{"tools/asset_inventory.py", filepath.Join("raw", "UnityCache", "Shared"), filepath.Join("notes", "asset_inventory.json")}},
-		{"Reading which bundles need which (a few minutes the first time)", []string{"tools/bundle_deps.py"}},
-		{"Rebuilding the screens the phone never downloaded", []string{"tools/rebuild_ui.py"}},
-		{"Writing the asset manifest", []string{"tools/make_manifest.py"}},
+		{"Listing the game's bundles", func() error { return prepare.Inventory(l.cache, inventory, os.Stdout) }},
+		{"Reading which bundles need which", func() error { return prepare.Deps(inventory, l.cache, l.deps, os.Stdout) }},
+		{"Rebuilding the screens the phone never downloaded", func() error {
+			return prepare.Rebuild(l.deps, l.cache, l.rebuilt, os.Stdout)
+		}},
+		{"Writing the asset manifest", func() error {
+			return prepare.Manifest(l.deps, filepath.Join(l.rebuilt, "bundles.json"), l.cache, l.manifest, os.Stdout)
+		}},
 	}
 	for i, s := range steps {
 		fmt.Printf("\n[%d/%d] %s...\n", i+1, len(steps), s.what)
-		if err := runShown(m.root, env, py[0], append(py[1:], s.args...)...); err != nil {
-			return fmt.Errorf("%s failed: %v", strings.ToLower(s.what[:1])+s.what[1:], err)
+		if err := s.run(); err != nil {
+			return fmt.Errorf("%s failed: %w", strings.ToLower(s.what[:1])+s.what[1:], err)
 		}
 	}
-	fmt.Println("\nThe game files are prepared. Next: 2 for a phone, or 5 for an emulator.")
 	return nil
 }
 
@@ -421,8 +388,8 @@ func (m *menu) place(g gameFiles, move bool) error {
 	return nil
 }
 
-// pathTooLong reports whether this folder sits too deep for the Python tools on Windows, which (unless
-// long paths are turned on in the registry) can't open paths over 259 characters.
+// pathTooLong reports whether this folder sits too deep for Windows, where many programs can't open paths over
+// 259 characters. This one can, but adb has to read the bundles too, and the player may want to in Explorer.
 func (m *menu) pathTooLong() error {
 	if runtime.GOOS != "windows" {
 		return nil
@@ -433,38 +400,6 @@ func (m *menu) pathTooLong() error {
 			"barcarolle folder to a short path, for example D:\\barcarolle, and start it again from there", len(m.root), longest+24)
 	}
 	return nil
-}
-
-// findPython returns the command for Python 3.10 or newer.
-func findPython() ([]string, error) {
-	cands := [][]string{{"python3"}, {"python"}}
-	if runtime.GOOS == "windows" {
-		cands = [][]string{{"py", "-3"}, {"python"}, {"python3"}}
-	}
-	for _, c := range cands {
-		if _, err := exec.LookPath(c[0]); err != nil {
-			continue
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		out, err := exec.CommandContext(ctx, c[0], append(c[1:], "-c",
-			"import sys; print(sys.version_info[0] * 100 + sys.version_info[1])")...).Output()
-		cancel()
-		if v, e := strconv.Atoi(strings.TrimSpace(string(out))); err == nil && e == nil && v >= 310 {
-			return c, nil
-		}
-	}
-	hint := "install it from your distribution (e.g. sudo apt install python3 python3-pip)"
-	if runtime.GOOS == "windows" {
-		hint = "install it from https://www.python.org/downloads/ (tick \"Add python.exe to PATH\"), then start barcarolle again"
-	}
-	return nil, errors.New("Python 3.10 or newer is needed to prepare the game files: " + hint)
-}
-
-// runShown runs a command in dir with its output shown.
-func runShown(dir string, env []string, name string, args ...string) error {
-	c := exec.Command(name, args...)
-	c.Dir, c.Env, c.Stdout, c.Stderr = dir, env, os.Stdout, os.Stderr
-	return c.Run()
 }
 
 // ---------------------------------------------------------------------------- 2-4. phone

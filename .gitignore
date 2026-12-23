@@ -23,6 +23,8 @@ state/
 # Desktop program data folders and pointer files (the player's game files)
 barcarolle-data/
 barcarolle-data.txt
+# Staging folder of `barcarolle push` (links to the game files, only while it runs)
+.push/
 # Private working notes
 CLAUDE.md
 notes/prompts/

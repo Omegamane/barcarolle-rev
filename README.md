@@ -28,8 +28,7 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
 - **The game app, version 1.23.0** (an `.apk` file).
 - **The game's data from a phone that played it**: the app's data folder,
   `Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files` (about 5 GB).
-- **A computer** running Windows or Linux, with [Python](https://www.python.org/downloads/) 3.10 or newer (on
-  Windows, tick "Add python.exe to PATH" when installing it). Python is used once, to prepare the game files.
+- **A computer** running Windows or Linux.
 - **An Android phone** (Android 6 or later, with about 6 GB free) on the same Wi-Fi as the computer, **or an Android emulator** on
   the computer.
 
@@ -45,7 +44,7 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
 3. **Start `barcarolle`** (on Windows, double-click `barcarolle.exe`). A menu opens:
 
    ```
-     1. Prepare the game files (once; about 10 minutes)
+     1. Prepare the game files (once; a few minutes)
      2. Phone: make the app, install it and copy the game data
      3. Phone: copy missing game data again (if a screen won't open)
      4. Phone: open the admin page
@@ -54,7 +53,7 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
      0. Quit
    ```
 
-4. **Choose 1**, once. It asks before downloading the few Python packages it needs.
+4. **Choose 1**, once. Copying the game files takes the longest; the rest takes about a minute.
 5. **Choose 2 for a phone**, or **5 for an emulator**. For a phone, pick **Wi-Fi**: the menu makes the app, you copy
    it to the phone any way you like (cloud drive, chat app, cable) and install it, then open the game while the menu
    waits. The game fetches its data from the computer over Wi-Fi, 10–20 minutes the first time. Two other ways:
@@ -64,8 +63,8 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
 
 On a phone, the server runs inside the app, so the computer isn't needed to play afterwards. Every start shows a
 black screen for up to a minute while the game checks its files. With an emulator, the server runs on the
-computer: start it again with 6 whenever you play. The phone version has been tested on an emulator so far, not
-yet on a real phone.
+computer: start it again with 6 whenever you play. The phone version has been tested
+on an emulator and on one real phone (Android 14).
 
 Good to know:
 - **Don't uninstall the game** from the phone: Android deletes its data with it, including your accounts.
@@ -91,7 +90,7 @@ Good to know:
 | | |
 |---|---|
 | [docs/status.md](docs/status.md) | What works, and what couldn't be brought back |
-| [docs/setup.md](docs/setup.md) | What the menu does, step by step by hand: the Python tools and the development server |
+| [docs/setup.md](docs/setup.md) | What the menu does, step by step by hand, and the development server |
 | [docs/desktop.md](docs/desktop.md) | The `barcarolle` program: the menu, every command, data folders, Windows + WSL, LAN play, packages and releases |
 | [docs/phone.md](docs/phone.md) | The server inside the app: how it works, security notes, troubleshooting |
 | [docs/admin.md](docs/admin.md) | The admin page, account export/import and transfer |

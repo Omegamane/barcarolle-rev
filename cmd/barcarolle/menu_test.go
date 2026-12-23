@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -108,28 +107,6 @@ func TestGatherGameFiles(t *testing.T) {
 	}
 	if err := m.gatherGameFiles(); err == nil {
 		t.Error("two APKs accepted")
-	}
-}
-
-func TestPythonCheck(t *testing.T) {
-	py, err := findPython()
-	if err != nil {
-		t.Skip(err)
-	}
-	deps, _ := filepath.Abs(filepath.Join("..", "..", ".pydeps"))
-	if _, err := os.Stat(deps); err != nil {
-		t.Skip("no .pydeps in this checkout")
-	}
-	run := func(path string) error {
-		c := exec.Command(py[0], append(py[1:], "-c", pythonCheck())...)
-		c.Env = append(os.Environ(), "PYTHONPATH="+path, "PYTHONNOUSERSITE=1")
-		return c.Run()
-	}
-	if err := run(deps); err != nil {
-		t.Errorf("the checkout's .pydeps (the tested versions) failed the check: %v", err)
-	}
-	if err := run(t.TempDir()); err == nil {
-		t.Error("an empty folder passed the check")
 	}
 }
 

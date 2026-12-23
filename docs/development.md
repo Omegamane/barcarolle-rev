@@ -10,13 +10,15 @@ Code layout, the notes, tests and the reverse-engineering tools.
 | `cmd/barcarolle` | the desktop program: server and APK patcher in one executable, one data folder; also the server inside the APK (`android` mode) |
 | `internal/app` | starts the server from a set of paths (shared by both commands) |
 | `internal/apkpatch` | the APK patcher and signer (v1 + v2), the Go port of `tools/patch_client.py` |
+| `internal/prepare` | makes the server's files from the game's: bundle lists, asset manifest, and the recipes that rebuild never-cached screens, guides and art |
+| `internal/unity` | reads and writes the game's Unity asset bundles |
 | `cmd/replay`, `internal/replay` | regression replays: recorded client traffic played back against the current server |
 | `internal/apicodec` | the API wire format: MessagePack sealed with AES-256-CBC and a SHA-256 check |
 | `internal/master` | serves the cached master data byte for byte, plus overrides for the newer-build data |
 | `internal/server` | the endpoint handlers, one file per game area |
 | `internal/store` | player data as a JSON file |
 | `internal/gamedata` | generated tables embedded in the binary (schemas, rebuilt Gacha and Mission tables) |
-| `tools/` | Python tools: the codec reference, APK patcher, master data decryption, asset extraction, generators |
+| `tools/` | Python tools: the codec reference, APK patcher, master data decryption, asset extraction, generators; also the original of `internal/apkpatch`, kept to compare with |
 | `notes/` | protocol notes, the API spec, content notes |
 
 ## Documentation
@@ -56,6 +58,12 @@ check is between two replays. The logs and the golden file hold login tokens and
 both stay out of git.
 
 ## Reverse-engineering tools
+
+The Python tools need a few packages, kept in a local folder, and run with `PYTHONPATH=.pydeps`:
+
+```sh
+pip install --target .pydeps UnityPy==1.25.4 Pillow==12.3.0 pycryptodome==4.7.0 msgpack==1.2.4 capstone pyelftools
+```
 
 The `tools/` scripts that read the client (`il2dis.py`, `dis.sh`, `xref.sh`, `refresh_targets.py`,
 `gen_api_spec.py`, `gen_server_tables.py`) expect an [Il2CppDumper](https://github.com/Perfare/Il2CppDumper)

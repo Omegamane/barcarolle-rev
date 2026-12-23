@@ -3,7 +3,7 @@
 //	go run ./cmd/server [-addr :8080]
 //
 // It serves the app API (/api/<Endpoint>), the asset CDN (/AssetBundles/DmmAndroid/...) from
-// raw/UnityCache/Shared plus the generated manifest (tools/make_manifest.py), and logs every
+// raw/UnityCache/Shared plus the generated manifest (barcarolle prepare), and logs every
 // request to logs/server-<date>.jsonl. Paths default to the repo layout; run it from the repo root.
 // cmd/barcarolle is the same server as a desktop program with one data folder.
 package main
@@ -22,9 +22,9 @@ func main() {
 	flag.StringVar(&o.Addr, "addr", o.Addr, "listen address (IPv4; use [::]:port for IPv6)")
 	flag.StringVar(&o.MasterDir, "master", o.MasterDir, "master data cache files (m!N)")
 	flag.StringVar(&o.CacheDir, "cache", o.CacheDir, "Unity bundle cache")
-	flag.StringVar(&o.BundleDeps, "bundles", o.BundleDeps, "bundle list (tools/bundle_deps.py)")
-	flag.StringVar(&o.RebuiltDir, "rebuilt", o.RebuiltDir, "rebuilt UI bundles and their bundles.json (tools/rebuild_ui.py)")
-	flag.StringVar(&o.Manifest, "manifest", o.Manifest, "manifest bundle (tools/make_manifest.py)")
+	flag.StringVar(&o.BundleDeps, "bundles", o.BundleDeps, "bundle list (barcarolle prepare)")
+	flag.StringVar(&o.RebuiltDir, "rebuilt", o.RebuiltDir, "rebuilt UI bundles and their bundles.json (barcarolle prepare)")
+	flag.StringVar(&o.Manifest, "manifest", o.Manifest, "manifest bundle (barcarolle prepare)")
 	flag.StringVar(&o.DB, "db", o.DB, "player data file")
 	flag.StringVar(&o.LogDir, "log-dir", o.LogDir, "JSONL request log directory")
 	flag.IntVar(&o.UnknownCode, "error-code", o.UnknownCode, "X-Error-Code for unknown endpoints")

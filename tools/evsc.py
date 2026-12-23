@@ -13,7 +13,7 @@ Instruction numbers < 30 are EVSCSystemInstructionNo; >= 30 are AdvUserInstructi
 CLI: python3 evsc.py <file.evsc>         -> readable listing
      python3 evsc.py --json <file.evsc>  -> decoded commands as JSON
 
-encode() writes the format back (used for the stand-in tutorial guides, tools/rebuild_ui.py);
+encode() writes the format back (internal/prepare/guides.go is the Go version, for the stand-in tutorial guides);
 encode(parse(b)) == b for the cached prologue scripts 91-94.
 """
 import json

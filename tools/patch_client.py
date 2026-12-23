@@ -23,7 +23,7 @@ profile whose original bytes match the input APK is used (offsets below are v1.0
      complete() no longer sends the DMM page-view ping. Dex SHA-1 and Adler-32 are recomputed.
   v1.23.0 only (lib_extras_1230): the title screen's transfer button, transfer codes over HTTP, header menu entries
      引き継ぎコード and タイトルへ, and with --skip-tutorial-battles the prologue without its two
-     training battles (otherwise their guide bundles come from tools/rebuild_ui.py).
+     training battles (otherwise their guide bundles come from barcarolle prepare).
 
 Then it rewrites the zip itself: untouched entries are copied as raw compressed bytes,
 patched ones are recompressed with their original method, stored entries are aligned
@@ -184,7 +184,7 @@ def menu_cave():
     (now 13-long) s_MenuDataArray. Registers as at CCTOR_HOOK: x19 the array, x23/x24 the
     UIMenuHeaderFilePathUtility / MenuData type-info slots, x21 HeaderMenuPopupTask's (kept); x20 and
     x22 are free. Icon paths are ASSET_DATA_BASE_PATH ('ui/common/header', static +0x8) plus a literal
-    the prologue already initialized; ui/common gets matching container entries (rebuild_ui.py)."""
+    the prologue already initialized; ui/common gets matching container entries (barcarolle prepare)."""
     words = []
 
     def emit(w):
@@ -246,7 +246,7 @@ def lib_extras_1230(b: bytearray, skip_battles: bool = False):
     # handler (TitleScene.checkButton -> UITitleConfirmTransferCodeTask) is intact.
     put(TITLE_LINKAGE, w(a_mov_wzr(2)), w(a_movz_w(2, 1)), "title transfer button shown")
     # The tutorial battles need bundles the device never cached (ui/tutorial/tutorial_mask_00-02, guide
-    # adventures 1-6); tools/rebuild_ui.py builds stand-ins. Without them (--skip-tutorial-battles), once
+    # adventures 1-6); barcarolle prepare builds stand-ins. Without them (--skip-tutorial-battles), once
     # the battle step's progress update is done, leave for the tutorial adventure scene at once: its
     # resume path (completed 200 / 400 -> the next story) plays the following prologue scene.
     if skip_battles:
@@ -910,7 +910,7 @@ def main():
     ap.add_argument("--verify", metavar="APK", help="only verify an already patched APK")
     ap.add_argument("--skip-tutorial-battles", action="store_true",
                     help="v1.23.0: skip the prologue's two training battles (for a build without the "
-                         "stand-in guide bundles from tools/rebuild_ui.py)")
+                         "stand-in guide bundles from barcarolle prepare)")
     args = ap.parse_args()
     try:
         if args.verify:

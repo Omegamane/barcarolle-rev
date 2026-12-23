@@ -3,6 +3,7 @@
 //
 //	barcarolle menu                   the player's menu: prepare, phone, emulator, server
 //	barcarolle [serve]                start the server (game API, asset CDN, admin page)
+//	barcarolle prepare                make the server's files from the game's (the menu's step 1)
 //	barcarolle setup -from-repo DIR   fill the data folder from a barcarolle-rev checkout, then patch the APK
 //	barcarolle patch [-root URL]      patch the APK in the data folder again (another server address)
 //	barcarolle patch -standalone      the server inside the APK, started with the game
@@ -45,6 +46,8 @@ Commands:
   barcarolle menu                    the menu: prepare the game files, set up a phone or an emulator, start the
                                      server (what a double-click opens)
   barcarolle serve                   start the server (also the default when not started from a terminal)
+  barcarolle prepare                 make the server's files from the game files already in place (the menu's
+                                     step 1): bundle lists, rebuilt screens, asset manifest
   barcarolle setup -from-repo DIR    copy the game files from a barcarolle-rev checkout into the data
                                      folder (resumable; accounts are copied only once), then patch the APK
   barcarolle patch [-root URL]       patch the original APK again, e.g. for a phone on your network
@@ -78,6 +81,8 @@ func main() {
 		err = runMenu()
 	case "serve":
 		err = serve(args, double)
+	case "prepare":
+		err = prepareCmd(args)
 	case "setup":
 		err = setup(args)
 	case "patch":
@@ -178,6 +183,17 @@ func resolve(flagDir string) layout {
 	return packageLayout(def)
 }
 
+func prepareCmd(args []string) error {
+	fs := flag.NewFlagSet("prepare", flag.ExitOnError)
+	data := fs.String("data", "", "data folder (default: see barcarolle help)")
+	fs.Parse(args)
+	l := resolve(*data)
+	if _, err := os.Stat(l.cache); err != nil {
+		return fmt.Errorf("the game's bundles aren't in %s", l.cache)
+	}
+	return prepareFiles(l)
+}
+
 // config remembers the address the APK was patched for, so serve links the help pages under it.
 type config struct {
 	Root string `json:"root"`
@@ -209,8 +225,8 @@ func (l layout) missing() []string {
 		{l.master, "master data (w.dgs.rel.mas)"},
 		{l.cache, "bundle cache (UnityCache/Shared)"},
 		{l.deps, "bundle list (notes/bundle_deps.json)"},
-		{l.manifest, "asset manifest (tools/make_manifest.py)"},
-		{filepath.Join(l.rebuilt, "bundles.json"), "rebuilt screens (tools/rebuild_ui.py)"},
+		{l.manifest, "asset manifest (barcarolle prepare)"},
+		{filepath.Join(l.rebuilt, "bundles.json"), "rebuilt screens (barcarolle prepare)"},
 	} {
 		if _, err := os.Stat(p.path); err != nil {
 			out = append(out, fmt.Sprintf("%s: %s", p.what, p.path))
@@ -587,7 +603,7 @@ func setup(args []string) error {
 	}
 	if miss := l.missing(); len(miss) > 0 {
 		fmt.Printf("\nStill missing (the server needs them):\n  %s\n", strings.Join(miss, "\n  "))
-		fmt.Println("The asset manifest and the rebuilt screens are made by the Python tools in tools/ (README, step 1; docs/setup.md); then run setup -from-repo again.")
+		fmt.Println("Once the game files are there, \"barcarolle prepare\" makes the asset manifest and the rebuilt screens.")
 	}
 	if *noPatch {
 		return nil
