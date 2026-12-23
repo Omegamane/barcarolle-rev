@@ -1206,6 +1206,16 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
         out-of-memory there. `Build` and `Verify` turn any other parser panic into an error.
       - `setup` checks the free disk space before copying.
 
+    - **Security review closed (2026-12-23, v0.1.0-rc.6).** The recheck closed the Unity hole (patch 13), moved the builds to
+      Go 1.27.5 and made the menu ask before accounts go into the phone's app. Accepted risks:
+      - Android 10 and older: apps with storage permission can read the game's accounts and admin key (warned about).
+      - The Wi-Fi transfer is plain HTTP: someone on the network could copy the bundles. It needs a random code and
+        runs only while the menu shares; the phone checks every file.
+      - `-lan` opens the game server to the network (off by default; the admin page stays on loopback).
+      - The Python packages (pinned versions) and Google's adb (HTTPS) are downloaded without a known checksum.
+      - On a shared PC, other users may be able to read the accounts and logs.
+      - The game keeps its 2022 code and its original permissions; we add none.
+
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and
     the only 404s were the never-cached `ui/limited_time` voices. The first try showed a black screen with
