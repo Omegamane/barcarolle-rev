@@ -4,9 +4,9 @@ package server
 // cache never saved it); GachaTable and the emission tables are the originals.
 //
 // GachaBuy {gachaId} replies {datas, bonuses}: lists of {rewardKind, rewardId, rewardAmount,
-// rewardStatus}. The client shows a unit with NewObtained (1) as new; for LimitOverRewardChanged
-// (4) it shows UnitMasterData.getLimitOverReward instead, i.e. personalCoreObtainedCount personal
-// cores, which is what the server gives for a unit the player already has. Then GachaBuyTask
+// rewardStatus}. The client shows a unit with NewObtained (1) as new, with LimitOverRewardChanged
+// (4) as UnitMasterData.getLimitOverReward (master cores), and with neither as the unit's own cores,
+// both times personalCoreObtainedCount of them; giveUnit gives the same. Then GachaBuyTask
 // runs RewardBuyRefreshTask and OwnerStatusUpdateTask, which refetch the changed lists.
 
 import (
@@ -126,6 +126,8 @@ func countPurchase(r store.Record, count int, now time.Time) {
 // point shop, 感謝ガチャ units 100. A guess: the rule was server-side only.
 const gachaPointPerDraw = 1
 
+const gachaBonusPresentDesc = "10連ガチャのおまけです。"
+
 func handleGachaBuy(s *Server, c *call) (any, int) {
 	u, code := c.reqUser()
 	if code != ErrNone {
@@ -192,12 +194,11 @@ func handleGachaBuy(s *Server, c *call) (any, int) {
 		}
 		if bg := num(g["tenTimesGachaBonusGroupId"]); bg != 0 && num(g["gachaBuyKind"]) == gachaBuyTenTimes {
 			for _, b := range s.where("GachaBonus", "gachaBonusGroupId", bg) {
-				if num(b["buyCount"]) == num(rec["boughtCount"]) {
+				// Counted within the gacha's cycle: the once-a-day bonus gacha has its extra every day.
+				if num(b["buyCount"]) == boughtInCycle(rec, num(g["buyableCycleKind"])) {
 					kind, id, amount := num(b["rewardKind"]), num(b["rewardId"]), num(b["rewardAmount"])
-					if _, err := s.grant(u, kind, id, amount, now.Unix()); err != nil {
-						c.note += " bonus: " + err.Error()
-						continue
-					}
+					// The result screen says the extra is in the present box.
+					sendPresent(u, kind, id, amount, gachaBonusPresentDesc, now)
 					bonuses = append(bonuses, rewardMap(kind, id, amount, 0))
 				}
 			}
@@ -398,10 +399,7 @@ func (s *Server) drawGacha(tableID int, rng *mrand.Rand) (kind, id, amount int) 
 func (s *Server) giveGachaReward(u *store.User, kind, id, amount int, now int64) int {
 	switch kind {
 	case rewardUnit:
-		if s.giveUnit(u, id, now) {
-			return rewardStatusNew
-		}
-		return rewardStatusLimitOver
+		return s.giveUnit(u, id, now)
 	case rewardEquipment:
 		first := find(u, "EquipmentRecordUserData", "equipmentId", id) == nil
 		for range max(1, amount) {
@@ -418,19 +416,24 @@ func (s *Server) giveGachaReward(u *store.User, kind, id, amount int, now int64)
 	return 0
 }
 
-// giveUnit gives a unit. A unit the player already has becomes Unit.personalCoreObtainedCount
-// personal cores (what the client shows for LimitOverRewardChanged) and counts in the existing
-// record's obtainedCount. Reports whether the unit was new.
-func (s *Server) giveUnit(u *store.User, unitID int, now int64) bool {
+// giveUnit gives a unit and returns its RewardStatus. A unit the player already has counts in the
+// existing record's obtainedCount and becomes Unit.personalCoreObtainedCount cores: its own below
+// the maximum core level (status 0), master cores at the maximum (status 4), as the gacha notes
+// page says and the result screen shows.
+func (s *Server) giveUnit(u *store.User, unitID int, now int64) int {
 	if r := find(u, "UnitUserData", "unitId", unitID); r != nil {
 		r["obtainedCount"] = num(r["obtainedCount"]) + 1
 		n := 0
 		if ur := s.byID("Unit", unitID); ur != nil {
 			n = num(ur["personalCoreObtainedCount"])
 		}
+		if maxLv, masterCore := s.coreSettings(); num(r["coreLevelId"]) >= maxLv {
+			addCount(u, "ExchangeItemUserData", "exchangeItemUniqueId", "exchangeItemId", masterCore, n)
+			return rewardStatusLimitOver
+		}
 		addCount(u, "UnitPersonalCoreUserData", "coreUniqueId", "unitId", unitID, n)
-		return false
+		return 0
 	}
 	s.addUnit(u, unitID, now)
-	return true
+	return rewardStatusNew
 }

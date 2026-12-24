@@ -571,6 +571,21 @@ func TestUnitsAndEquipment(t *testing.T) {
 	if code != "0" || len(get(r, "coreLevelIds").([]any)) != 2 {
 		t.Errorf("UnitCoreLevelRewardReceive: %v %v", code, r)
 	}
+	// The level 5 reward (stones) goes to the present box, once: the client refetches PresentList, not OwnerInfo.
+	stones := func() int64 { return n(c.fetchData("OwnerInfoFetch", "freePaymentStoneCount")) }
+	s0, p0 := stones(), len(c.fetchRows("PresentListFetch", ""))
+	for range 2 {
+		if _, code := c.call("POST", "UnitCoreLevelRewardReceive", msgpack.Map{{Key: "unitId", Value: 37}, {Key: "coreLevelIds", Value: []any{5}}}); code != "0" {
+			t.Errorf("UnitCoreLevelRewardReceive 5: %s", code)
+		}
+	}
+	got := c.fetchRows("PresentListFetch", "")
+	if len(got) != p0+1 || stones() != s0 {
+		t.Fatalf("core level 5 reward: %d -> %d presents, %d -> %d stones", p0, len(got), s0, stones())
+	}
+	if p := got[len(got)-1]; n(p["rewardKind"]) != rewardFreePaymentStone || n(p["rewardAmount"]) <= 0 {
+		t.Errorf("core level 5 present: %v", p)
+	}
 
 	// Equipment: weapons 9 ×5; composite two low-rarity pieces into one 9, limit break with another 9, sell one.
 	r, _ = c.call("POST", "EquipmentListFetch", msgpack.Map{})
@@ -707,7 +722,7 @@ func TestGacha(t *testing.T) {
 			t.Fatalf("ten: %s", code)
 		}
 		for _, x := range d {
-			if n(get(x.(msgpack.Map), "rewardStatus")) == 4 {
+			if m := x.(msgpack.Map); n(get(m, "rewardKind")) == rewardUnit && n(get(m, "rewardStatus")) == 0 {
 				dups++
 			}
 		}
@@ -729,6 +744,62 @@ func TestGacha(t *testing.T) {
 	r, _ := c.call("POST", "GachaBuyRecordFetch", msgpack.Map{})
 	if rows, _ := get(r, "datas").([]any); len(rows) < 3 {
 		t.Errorf("GachaBuyRecordFetch: %v", r)
+	}
+}
+
+// A duplicate unit gives its own cores (status 0), or master cores (status 4) once the unit is at the
+// maximum core level; the extra of a bonus 10-pull goes to the present box only.
+func TestGachaDuplicatesAndBonus(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	clock := time.Date(2026, 12, 7, 10, 0, 0, 0, jst)
+	srv.cfg.Now = func() time.Time { return clock }
+	c := login(t, ts)
+	owner := srv.store.ByOwner(int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId"))))
+	per := num(srv.byID("Unit", 37)["personalCoreObtainedCount"])
+	maxLv, master := srv.coreSettings()
+	if per == 0 {
+		t.Fatal("unit 37 gives no cores")
+	}
+	give := func(wantStatus, wantOwn, wantMaster int) {
+		t.Helper()
+		own, mc := having(owner, "UnitPersonalCoreUserData", "unitId", 37), having(owner, "ExchangeItemUserData", "exchangeItemId", master)
+		var status int
+		srv.store.Update(func() error { status = srv.giveGachaReward(owner, rewardUnit, 37, 1, 0); return nil })
+		own = having(owner, "UnitPersonalCoreUserData", "unitId", 37) - own
+		mc = having(owner, "ExchangeItemUserData", "exchangeItemId", master) - mc
+		if status != wantStatus || own != wantOwn || mc != wantMaster {
+			t.Errorf("duplicate: status %d, own +%d, master +%d; want %d, %d, %d", status, own, mc, wantStatus, wantOwn, wantMaster)
+		}
+	}
+	unit := find(owner, "UnitUserData", "unitId", 37)
+	srv.store.Update(func() error { unit["coreLevelId"] = maxLv - 1; return nil })
+	give(0, per, 0)
+	srv.store.Update(func() error { unit["coreLevelId"] = maxLv; return nil })
+	give(rewardStatusLimitOver, 0, per)
+
+	// The once-a-day bonus gacha (101): its 10 master cores come with every day's pull.
+	bonus := srv.where("GachaBonus", "gachaBonusGroupId", num(srv.byID("Gacha", 101)["tenTimesGachaBonusGroupId"]))[0]
+	srv.store.Update(func() error { _, err := srv.grant(owner, rewardFreePaymentStone, 0, 10000, 0); return err })
+	for day := range 2 {
+		p0 := len(c.fetchRows("PresentListFetch", ""))
+		r, code := c.call("POST", "GachaBuy", msgpack.Map{{Key: "gachaId", Value: 101}})
+		if bs, _ := get(r, "bonuses").([]any); code != "0" || len(bs) != 1 {
+			t.Fatalf("day %d: GachaBuy %s, bonuses %v", day+1, code, get(r, "bonuses"))
+		}
+		got := c.fetchRows("PresentListFetch", "")
+		if len(got) != p0+1 {
+			t.Fatalf("day %d: %d -> %d presents", day+1, p0, len(got))
+		}
+		if p := got[len(got)-1]; n(p["rewardKind"]) != int64(num(bonus["rewardKind"])) || n(p["rewardId"]) != int64(num(bonus["rewardId"])) ||
+			n(p["rewardAmount"]) != int64(num(bonus["rewardAmount"])) {
+			t.Errorf("day %d: present %v, want %v", day+1, p, bonus)
+		}
+		if _, code := c.call("POST", "GachaBuy", msgpack.Map{{Key: "gachaId", Value: 101}}); code != "20001" {
+			t.Errorf("day %d: a second pull: %s", day+1, code)
+		}
+		clock = clock.Add(24 * time.Hour)
 	}
 }
 
@@ -1216,6 +1287,25 @@ func TestProfile(t *testing.T) {
 	if r := rank(2); r != int64(want) || want < 2 {
 		t.Errorf("rank after level 35 / core 8: %d, want %d", r, want)
 	}
+	// Raising the core or the unit level updates the rank at once, without a recalculation.
+	srv.store.Update(func() error {
+		_, err := srv.grant(owner, rewardUnitPersonalCore, 37, 5000, 0)
+		return err
+	})
+	uid := num(find(owner, "UnitUserData", "unitId", 37)["unitUniqueId"])
+	step("UnitCoreLevelGrow", msgpack.Map{{Key: "unitUniqueId", Value: uid}, {Key: "newCoreLevelId", Value: 20},
+		{Key: "generalCoreUsable", Value: false}}, "0")
+	if r := rank(2); r != int64(srv.characterRank(owner, 2)) || r <= int64(want) {
+		t.Errorf("rank after core 20: %d, computed %d, before %d", r, srv.characterRank(owner, 2), want)
+	}
+	before := rank(2)
+	srv.store.Update(func() error {
+		srv.addUnitExp(owner, find(owner, "UnitUserData", "unitId", 37), 10_000_000)
+		return nil
+	})
+	if r := rank(2); r != int64(srv.characterRank(owner, 2)) || r <= before {
+		t.Errorf("rank after a lot of exp: %d, computed %d, before %d", r, srv.characterRank(owner, 2), before)
+	}
 }
 
 func TestSpecialQuest(t *testing.T) {
@@ -1431,7 +1521,7 @@ func TestUnitLevelBreak(t *testing.T) {
 	brk(2, "45140")
 	// The level cap is now 100 + 2 × 10.
 	srv.store.Update(func() error {
-		srv.addUnitExp(find(owner, "UnitUserData", "unitUniqueId", int(n(uid))), 10_000_000)
+		srv.addUnitExp(owner, find(owner, "UnitUserData", "unitUniqueId", int(n(uid))), 10_000_000)
 		return nil
 	})
 	if u := unit(); n(u["unitLevelId"]) != 120 {

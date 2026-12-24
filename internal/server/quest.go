@@ -265,7 +265,7 @@ func handleMainQuestSucceed(s *Server, c *call) (any, int) {
 		levels := s.addUserExp(u, num(quest["obtainedUserExperience"]), now)
 		if p := find(u, "PartyUserData", "partyUniqueId", num(sess["partyUniqueId"])); p != nil {
 			for _, unit := range partyUnits(u, p) {
-				s.addUnitExp(unit, num(quest["obtainedUnitExperience"]))
+				s.addUnitExp(u, unit, num(quest["obtainedUnitExperience"]))
 			}
 		}
 		if setQuestProgress(u, epID, mainQuestEpisodeCleared) {

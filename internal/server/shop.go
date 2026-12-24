@@ -211,7 +211,7 @@ func handleShopGoodsBuy(s *Server, c *call) (any, int) {
 			return ErrShopGoodsBuyPriceShortage
 		}
 		switch kind {
-		case rewardUnit, rewardEquipment: // a unit the player has becomes personal cores (status 4)
+		case rewardUnit, rewardEquipment: // a unit the player has becomes cores (giveUnit)
 			for range count {
 				status |= s.giveGachaReward(u, kind, id, amount, now.Unix())
 			}

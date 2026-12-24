@@ -347,6 +347,8 @@ latest signed-in call (`Server.lastUser`). It's the only user-data fetch sent th
 Verified on the emulator 2026-12-06 (12:17–12:25): UnitBuildUp, PotentialOpen (+ the unauthenticated list fetch),
 UnitCoreLevelGrow + UnitCoreLevelRewardReceive, EquipmentComposite (4 materials, +1,600 exp, level 1→4),
 EquipmentLimitBreak, EquipmentLockChange, EquipmentSell, ApPotionUse. All replied 0 and the refetched lists showed the change.
+**Core level rewards go to the present box** (fixed 2026-12-24): after UnitCoreLevelRewardReceive the client refetches PresentList and
+UnitCoreLevelProgress only, so stones added to the wallet left the counter old. Seen on the emulator the same day (core 10, 300 stones).
 
 ### Information visuals once a day (2026-12-06, `misc.go`, `TestInformationVisualsOncePerDay`)
 
@@ -390,9 +392,14 @@ Client rules used: `GachaMasterData.isBuyableData` = `isBuyableConditionOk` (Non
 itemEmissionRate (the star rates add up to the category rate), then weighted within that rarity (rateUp units have
 10× weight). Single = 1 draw, TenTimes = 9 + 1 from tenTimesLastGachaTableId, AnyTimes = buyValue1. RewardStatus: 1
 NewObtained, 4 LimitOverRewardChanged. `GachaResultScene.createView` shows a unit with flag 1 as the unit, with flag
-4 as `RewardResult.getLimitOverReward` → `UnitMasterData.getLimitOverReward` (its personal cores,
-`personalCoreObtainedCount`). So a duplicate unit = status 4 + that many personal cores + `obtainedCount` +1 on the
-existing UnitUserData (one record per unit; `grant` does the same now). Errors: 20000 condition, 20001 limit count,
+4 as `RewardResult.getLimitOverReward` → `UnitMasterData.getLimitOverReward`: **master cores** (item 15,
+`convertToGeneralCoreFromPersonalCore`) × `personalCoreObtainedCount`; with neither flag as that many of its own cores
+(RewardKind 20, 0x1f8b6f0). The gacha notes page: own cores below the max core level, master cores at max. The server
+follows that (`giveUnit`, `TestGachaDuplicatesAndBonus`; before 2026-12-25 every duplicate was status 4 + own cores), and
+counts `obtainedCount` +1 on the existing UnitUserData (one record per unit; `grant` does the same). The extra of a bonus
+10-pull (`GachaBonus`, `bonuses` in the reply) goes to the present box: the result screen says ガチャのおまけをプレゼントボックスに
+送りました。 Its `buyCount` is counted within the gacha's cycle, so the once-a-day gacha 101 gives its 10 master cores every day
+(its banner: 1日1回限定 マスターコアのおまけ付き). Seen on the emulator 2026-12-25. Errors: 20000 condition, 20001 limit count,
 20002 term, 20003 price shortage. Then `GachaBuyTask` runs RewardBuyRefreshTask + OwnerStatusUpdateTask (refetches).
 Verified on the emulator 2026-12-06 12:52: two 10-pulls (pickup 13982), animation, results, duplicates shown as cores.
 
@@ -426,6 +433,9 @@ shop 124), ten 10-pulls on 感謝ガチャ (+100 in shop 169), GachaPointList re
   PresentUserData has no box-kind field. `PresentReceive {presentBoxKind, presentUniqueIds}` →
   `{presentHistoryUniqueIds}`; the client refreshes by the rewards' kinds (`createTaskAtPresentReceiveResult`).
   Errors 29000 not exists, 29001 having limit, 29002 expired. Server: receivableTerm = +180 days (our choice).
+- The client works out the day border in the **device's** time zone (`DailyCheckUtility.calculateNextDailyUpdateBorderTime` 0xf44b4c,
+  `makeLocalDateTime`): the missions' remaining time and its date-change check follow local 05:00, the server resets at 05:00 JST.
+  From the code this can't loop: the server stamps `lastUpdateTime` on every DailyCheck.
 - `DailyCheck` (no reply keys) refetches DailyInfo, WeeklyInfo, MissionProgress, OwnerRecordInfo, GachaBuyRecord, ...
   Server: resets DailyUserData / WeeklyUserData counters and daily/weekly missions at the 05:00 / Monday border and
   counts login days (`totalLoginDays`, `continuousLoginDays`, `bestContinuousLoginDays`; last counted day kept as an
@@ -552,7 +562,8 @@ Free-stone goods work too: `ShopGoodsBuy {shopGoodsId: 1013}` (AP potion 100 for
   150), plus the cooking term Σ `CookingLevelBonus.characterRankPlus` of the CookingCharacter's levelBonusGroupId for
   levels 1..cookingLevel. A fresh unit gives **0**. The server used to store 1, so after every login the client sent
   `UnitCharacterRankRecalculation {characterIds}` for the mismatches (`collectCharacterRankSynchronizationTarget`), 10 times
-  in the logs. The handler now stores the computed rank, and new characters start with it. The incremental cooking
+  in the logs. The handler now stores the computed rank, and new characters start with it. Since 2026-12-25 a core or unit
+  level gained updates it at once (`refreshCharacterRank`; the client refetches UnitCharacterList then). The incremental cooking
   bonus in cooking.go gives the same result as this formula.
 
 ## Events and side content (Phase 6, v1.23.0 addresses)

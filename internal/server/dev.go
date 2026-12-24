@@ -2,6 +2,8 @@ package server
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 )
 
@@ -38,7 +40,7 @@ func (s *Server) DevGrant(ownerID int) (string, error) {
 		for _, r := range u.Records["UnitUserData"] {
 			units[num(r["unitId"])] = true
 		}
-		for id := range units {
+		for _, id := range slices.Sorted(maps.Keys(units)) { // sorted: replays compare the order
 			give(rewardUnitPersonalCore, id, 100)
 		}
 		// Equipment: 4 more of each piece owned (limit break), plus low-rarity composite material.
@@ -46,7 +48,7 @@ func (s *Server) DevGrant(ownerID int) (string, error) {
 		for _, r := range u.Records["EquipmentUserData"] {
 			owned[num(r["equipmentId"])] = true
 		}
-		for id := range owned {
+		for _, id := range slices.Sorted(maps.Keys(owned)) {
 			give(rewardEquipment, id, 4)
 		}
 		var low []int

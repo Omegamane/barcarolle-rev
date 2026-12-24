@@ -262,7 +262,7 @@ func handleBossQuestSucceed(s *Server, c *call) (any, int) {
 		s.addUserExp(u, num(q["obtainedUserExperience"]), now.Unix())
 		if p := find(u, "PartyUserData", "partyUniqueId", num(sess["partyUniqueId"])); p != nil {
 			for _, unit := range partyUnits(u, p) {
-				s.addUnitExp(unit, num(q["obtainedUnitExperience"]))
+				s.addUnitExp(u, unit, num(q["obtainedUnitExperience"]))
 			}
 		}
 

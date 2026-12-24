@@ -383,8 +383,9 @@ func (s *Server) maxUnitLevel(unit store.Record) int {
 	return num(rr["maxUnitLevelId"]) + plus*num(unit["levelBreakCount"])
 }
 
-// addUnitExp adds experience to one unit, capped at its current maximum level (maxUnitLevel).
-func (s *Server) addUnitExp(unit store.Record, exp int) {
+// addUnitExp adds experience to one unit, capped at its current maximum level (maxUnitLevel), and
+// updates its character's rank (some unit levels raise it).
+func (s *Server) addUnitExp(u *store.User, unit store.Record, exp int) {
 	maxLv := s.maxUnitLevel(unit)
 	total := num(unit["experience"]) + exp
 	if maxLv > 0 {
@@ -393,7 +394,12 @@ func (s *Server) addUnitExp(unit store.Record, exp int) {
 		}
 	}
 	unit["experience"] = total
-	unit["unitLevelId"] = max(num(unit["unitLevelId"]), s.levelFor("UnitLevel", "unitLevelId", total, maxLv))
+	old := num(unit["unitLevelId"])
+	lv := max(old, s.levelFor("UnitLevel", "unitLevelId", total, maxLv))
+	unit["unitLevelId"] = lv
+	if lv > old {
+		s.refreshCharacterRank(u, num(unit["unitId"]))
+	}
 }
 
 // partyUnits returns the unit records in a party's six slots.

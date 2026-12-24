@@ -661,7 +661,7 @@ func handleRaidQuestFinish(s *Server, c *call) (any, int) {
 		s.addUserExp(u, num(raidDiffField(boss, diff, "UserExperience")), now.Unix())
 		if p := find(u, "PartyUserData", "partyUniqueId", num(sess["partyUniqueId"])); p != nil {
 			for _, unit := range partyUnits(u, p) {
-				s.addUnitExp(unit, num(raidDiffField(boss, diff, "UnitExperience")))
+				s.addUnitExp(u, unit, num(raidDiffField(boss, diff, "UnitExperience")))
 			}
 		}
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })

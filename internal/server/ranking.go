@@ -328,7 +328,7 @@ func handleRankingEventQuestSucceed(s *Server, c *call) (any, int) {
 		s.addUserExp(u, num(q["obtainedUserExperience"]), now.Unix())
 		if party := find(u, "PartyUserData", "partyUniqueId", num(sess["partyUniqueId"])); party != nil {
 			for _, unit := range partyUnits(u, party) {
-				s.addUnitExp(unit, num(q["obtainedUnitExperience"]))
+				s.addUnitExp(u, unit, num(q["obtainedUnitExperience"]))
 			}
 		}
 		remove(u, "BattleSessionUserData", func(store.Record) bool { return true })

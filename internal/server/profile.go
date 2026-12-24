@@ -216,3 +216,16 @@ func (s *Server) characterRank(u *store.User, characterID int) int {
 	}
 	return rank
 }
+
+// refreshCharacterRank stores the rank of the character a unit belongs to after that unit grew
+// (the client refetches UnitCharacterList then, and would otherwise only correct it at login).
+func (s *Server) refreshCharacterRank(u *store.User, unitID int) {
+	um := s.byID("Unit", unitID)
+	if um == nil {
+		return
+	}
+	ch := num(um["characterId"])
+	if r := find(u, "UnitCharacterUserData", "characterId", ch); r != nil {
+		r["characterRank"] = s.characterRank(u, ch)
+	}
+}

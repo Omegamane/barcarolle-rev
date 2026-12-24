@@ -108,7 +108,7 @@ func handleUnitBuildUp(s *Server, c *call) (any, int) {
 			}
 		}
 		old := num(unit["unitLevelId"])
-		s.addUnitExp(unit, exp)
+		s.addUnitExp(u, unit, exp)
 		c.note = fmt.Sprintf("unit %d +%d exp, level %d -> %d", uid, exp, old, num(unit["unitLevelId"]))
 		return ErrNone
 	})
@@ -212,6 +212,14 @@ func (s *Server) generalCoreCost(rateGroup, converted, n int) int {
 	return total
 }
 
+// coreSettings returns the maximum core level and the exchange item id of the master (general) core.
+func (s *Server) coreSettings() (maxLv, generalItem int) {
+	if rs := s.rows("CoreLevelBasicSettings"); len(rs) > 0 {
+		return num(rs[0]["maxCoreLevelId"]), num(rs[0]["generalCoreItemId"])
+	}
+	return 20, 15
+}
+
 // UnitCoreLevelGrow {unitUniqueId, newCoreLevelId, generalCoreUsable}: pays CoreLevelMaterial
 // personal cores for every level up to the new one; with generalCoreUsable, missing personal cores
 // are paid with the general core item (CoreLevelBasicSettings.generalCoreItemId, an exchange item).
@@ -228,11 +236,7 @@ func handleUnitCoreLevelGrow(s *Server, c *call) (any, int) {
 		if unit == nil || um == nil {
 			return ErrUnitNotExists
 		}
-		settings := s.rows("CoreLevelBasicSettings")
-		maxLv, generalItem := 20, 15
-		if len(settings) > 0 {
-			maxLv, generalItem = num(settings[0]["maxCoreLevelId"]), num(settings[0]["generalCoreItemId"])
-		}
+		maxLv, generalItem := s.coreSettings()
 		cur := max(1, num(unit["coreLevelId"]))
 		if newLv <= cur || newLv > maxLv {
 			c.note = fmt.Sprintf("core level %d -> %d", cur, newLv)
@@ -274,12 +278,14 @@ func handleUnitCoreLevelGrow(s *Server, c *call) (any, int) {
 		}
 		addCount(u, "UnitPersonalCoreUserData", "coreUniqueId", "unitId", unitID, -usePersonal)
 		unit["coreLevelId"] = newLv
+		s.refreshCharacterRank(u, unitID)
 		c.note = fmt.Sprintf("unit %d core %d -> %d: personal -%d, master -%d", uid, cur, newLv, usePersonal, masterCores)
 		return ErrNone
 	})
 }
 
-// UnitCoreLevelRewardReceive {unitId, coreLevelIds}: gives CoreLevelGrowth rewards of those levels
+// UnitCoreLevelRewardReceive {unitId, coreLevelIds}: sends CoreLevelGrowth rewards of those levels
+// to the present box (the client refetches PresentList and UnitCoreLevelProgress, not the wallet),
 // once (UnitCoreLevelProgressUserData.rewardReceivedCoreLevelIdCsv). Reply {coreLevelIds}: the
 // levels whose rewards were given.
 func handleUnitCoreLevelRewardReceive(s *Server, c *call) (any, int) {
@@ -289,7 +295,7 @@ func handleUnitCoreLevelRewardReceive(s *Server, c *call) (any, int) {
 	}
 	unitID, _ := c.int("unitId")
 	levels := c.ints("coreLevelIds")
-	now := s.cfg.Now().Unix()
+	now := s.cfg.Now()
 	got := []any{}
 	code = s.update(c, func() int {
 		um := s.byID("Unit", unitID)
@@ -315,8 +321,8 @@ func handleUnitCoreLevelRewardReceive(s *Server, c *call) (any, int) {
 				continue
 			}
 			for _, g := range s.where("CoreLevelGrowth", "growthGroupId", num(um["coreLevelGrowthGroupId"])) {
-				if num(g["coreLevelId"]) == lv {
-					s.grant(u, num(g["rewardKind"]), num(g["rewardId"]), num(g["rewardAmount"]), now)
+				if num(g["coreLevelId"]) == lv && num(g["rewardAmount"]) > 0 {
+					sendPresent(u, num(g["rewardKind"]), num(g["rewardId"]), num(g["rewardAmount"]), fmt.Sprintf("コアLv%dの報酬です。", lv), now)
 				}
 			}
 			newly = append(newly, lv)
