@@ -49,6 +49,20 @@ func (s *Set) Override(name string, fn func(row map[string]any)) error {
 	return nil
 }
 
+// enemyModelStandIns: Enemy.enemyResourceId never cached -> the nearest model we have, with the same
+// animations and at least as many skills.
+var enemyModelStandIns = map[int64]int64{
+	4:    1,    // walker, light -> fire
+	5:    3,    // walker, dark -> ice
+	265:  261,  // larva, dark -> fire
+	5015: 5011, // Blind Worm -> Inferno Worm
+	5031: 5034, // Flame Horn -> Flash Spine
+	5035: 5032, // Dark Tactile -> Cold Claw
+	5073: 5075, // Gryphius Bleue -> Gryphius Noct
+	5111: 5032, // Combat Rhino -> Cold Claw (same skill sounds as Dark Tactile)
+	9001: 9002, // diamond gimmick, fire -> wind
+}
+
 // ApplyOverrides adapts the cached master data (Feb–Mar 2023, made for v1.23.0; originally served to the v1.0.5
 // client) to the client the server targets. Returns one line per change, for the log.
 func (s *Set) ApplyOverrides() ([]string, error) {
@@ -131,6 +145,31 @@ func (s *Set) ApplyOverrides() ([]string, error) {
 			return notes, err
 		}
 		notes = append(notes, "MyPageBanner: 6 ended (picture never cached)")
+	}
+	// Enemy: nine enemy models were never cached, and a battle that needs one stops with the error
+	// popup X2-2<resource id> (light and dark SP quests, two boss quests, two raids, ranking events).
+	// They are colour variants; use the nearest one we have. Names, elements and values stay.
+	if s.Get("Enemy") != nil {
+		if err := s.Override("Enemy", func(r map[string]any) {
+			id, _ := toInt64(r["enemyResourceId"])
+			if to, ok := enemyModelStandIns[id]; ok {
+				r["enemyResourceId"] = to
+			}
+		}); err != nil {
+			return notes, err
+		}
+		notes = append(notes, fmt.Sprintf("Enemy: stand-ins for %d models never cached", len(enemyModelStandIns)))
+	}
+	// Wave: battle background 3006 (the summer raid's beach) was never cached: the lakeside instead.
+	if s.Get("Wave") != nil {
+		if err := s.Override("Wave", func(r map[string]any) {
+			if id, _ := toInt64(r["waveBackgroundId"]); id == 3006 {
+				r["waveBackgroundId"] = int64(8)
+			}
+		}); err != nil {
+			return notes, err
+		}
+		notes = append(notes, "Wave: background 3006 -> 8 (never cached)")
 	}
 	// TowerQuestSchedule: the tower rotated weekly through its five elements (Monday 05:00 JST) and
 	// the last row ended 2023-08-07, so no tower would ever open. Continue the rotation.

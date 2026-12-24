@@ -897,6 +897,21 @@ func TestCookingPlay(t *testing.T) {
 		if n(get(p, fmt.Sprintf("marketMaterialId%d", i))) == 0 {
 			t.Fatalf("market %d empty: %v", i, p)
 		}
+		// The client leaves a slot out without a seller, and needs the seller's profile and title.
+		seller := n(get(p, fmt.Sprintf("marketOwnerUniqueId%d", i)))
+		r, _ := c.call("POST", "OtherOwnerInfoFetch", msgpack.Map{{Key: "ownerUniqueIds", Value: []any{seller}}})
+		d, _ := get(r, "datas").([]any)
+		if seller == 0 || len(d) != 1 {
+			t.Fatalf("market %d: seller %d, profile %v", i, seller, r)
+		}
+		o := map[string]any{}
+		for j, h := range get(r, "header").([]any) {
+			o[h.(string)] = d[0].([]any)[j]
+		}
+		if n(o["ownerUniqueId"]) != seller || o["userName"] == "" || srv.byID("Alias", int(n(o["selectedAliasId"]))) == nil ||
+			srv.byID("Unit", int(n(o["userIconId"]))) == nil {
+			t.Errorf("market %d: seller profile %v", i, o)
+		}
 	}
 	step("CookingMaterialCollect", collect, "50020") // already selecting
 
@@ -948,6 +963,32 @@ func TestCookingPlay(t *testing.T) {
 	if d, _ := get(r, "datas").([]any); len(d) != 2 {
 		t.Errorf("presents: %v", r)
 	}
+
+	// Second round: a flavor bought from a generated seller costs its CP, and the unused picks are sold.
+	step("CookingMaterialCollect", collect, "0")
+	p = personal()
+	slot := 0
+	for i := 1; i <= 6 && slot == 0; i++ {
+		if srv.cookingGenre(int(n(get(p, fmt.Sprintf("marketMaterialId%d", i))))) == 3 {
+			slot = i
+		}
+	}
+	if slot == 0 {
+		t.Fatalf("no flavor on the market: %v", p)
+	}
+	hq := func(flag string, bit int) bool { return n(get(p, flag))>>(bit-1)&1 != 0 }
+	want := n(get(p, "cp")) - int64(srv.cookingCost(cookingMat{level: int(n(get(p, fmt.Sprintf("marketMaterialLevel%d", slot)))),
+		hq: hq("marketMaterialExtraFlag", slot)}, false))
+	for _, i := range []int{3, 4} {
+		want += int64(srv.cookingCost(cookingMat{level: int(n(get(p, fmt.Sprintf("pickedMaterialLevel%d", i)))),
+			hq: hq("pickedMaterialExtraFlag", i)}, true))
+	}
+	step("CookingMenuDecide", msgpack.Map{{Key: "mainMaterialSlot", Value: 1}, {Key: "subMaterialSlot", Value: 2},
+		{Key: "flavorMaterialSlot", Value: 100 + slot}}, "0")
+	if cp := pi("cp"); cp != want {
+		t.Errorf("cp %d after buying, want %d", cp, want)
+	}
+	step("CookingMenuComplete", msgpack.Map{}, "0")
 }
 
 func TestShop(t *testing.T) {

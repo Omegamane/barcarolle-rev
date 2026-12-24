@@ -23,8 +23,9 @@ import (
 //	    Picked 1..4 from the place's drop groups (main, sub, flavor, then any of the three) at the
 //	    character's cooking level + [0, pickedMaterialLevelRange), each high quality at
 //	    pickedMaterialHighQualityRate %. Market 1..6: other owners' unexpired listings within
-//	    CookingLevelPower.marketMaterialLevelRange of the level, filled up with generated ones
-//	    (owner 0: the client fetches no profile for it).
+//	    CookingLevelPower.marketMaterialLevelRange of the level, filled up with generated ones sold
+//	    by the heroines (cookingSellers): the client leaves out a listing without a seller, and
+//	    shows the seller's name, title and icon from OtherOwnerInfoFetch.
 //	CookingMenuDecide {main,sub,flavorMaterialSlot}: -> CookingProgressing. CP += income of the unused
 //	    picked materials - cost of the used market ones (calculateIncomeCp / calculateCostCp; the
 //	    food select screen shows the same sums). Unused picked materials become the owner's market
@@ -59,6 +60,28 @@ const (
 	cookingMarketSlots = 6
 	cookingMarketSlot0 = 100
 )
+
+// cookingSellers sell the generated market materials: characterId -> their first unit (icon) and
+// their cooking title (Alias). The character id is the seller's ownerUniqueId; players' start at 100001.
+var cookingSellers = map[int]struct{ unitID, aliasID int }{
+	1: {1, 256}, // Yumiko
+	2: {3, 258}, // Amane
+	3: {6, 260}, // Michiru
+	4: {4, 262}, // Makina
+	5: {2, 264}, // Sachi
+	6: {5, 266}, // Kazuki
+}
+
+// cookingSeller is the OwnerUserData the client shows for a seller of generated materials.
+func (s *Server) cookingSeller(id int) store.Record {
+	seller, ok := cookingSellers[id]
+	ch := s.byID("UnitCharacter", id)
+	if !ok || ch == nil {
+		return nil
+	}
+	return store.Record{"ownerUniqueId": id, "userName": ch["shortName"], "userIconKind": userIconKindUnit,
+		"userIconId": seller.unitID, "userLevelId": 1, "selectedAliasId": seller.aliasID, "comment": ""}
+}
 
 // CookingPlayState: PlayWaiting -> MaterialSelecting -> CookingProgressing -> ResultShowing
 // -> LevelUpNotified -> DiscoveryBonusNotified -> (PlayFinish) PlayWaiting.
@@ -354,13 +377,15 @@ func handleCookingMaterialCollect(s *Server, c *call) (any, int) {
 				byGenre[g] = append(byGenre[g], num(m["materialId"]))
 			}
 		}
+		sellers := rng.Perm(len(cookingSellers))
 		for i := len(market); i < cookingMarketSlots; i++ {
 			ids := byGenre[1+i%3]
 			if len(ids) == 0 {
 				break
 			}
 			market = append(market, cookingMat{id: ids[rng.IntN(len(ids))],
-				level: max(1, min(maxMat, lv-rangeLv+rng.IntN(2*rangeLv+1))), hq: rng.IntN(100) < hqRate})
+				level: max(1, min(maxMat, lv-rangeLv+rng.IntN(2*rangeLv+1))), hq: rng.IntN(100) < hqRate,
+				owner: 1 + sellers[i%len(sellers)]})
 		}
 		flags = 0
 		for i := 1; i <= cookingMarketSlots; i++ {
@@ -698,6 +723,8 @@ func handleOtherOwnerInfoFetch(s *Server, c *call) (any, int) {
 			if r := o.First("OwnerUserData"); r != nil {
 				rows = append(rows, s.schemas.Row("OwnerUserData", r))
 			}
+		} else if r := s.cookingSeller(id); r != nil {
+			rows = append(rows, s.schemas.Row("OwnerUserData", r))
 		}
 	}
 	if rows == nil {

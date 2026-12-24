@@ -1346,10 +1346,16 @@ The original rules are lost. What the client gives:
 
 Server choices (guesses, in `internal/server/cooking.go`): 4 picked materials (main, sub, flavor, then any) from the place's drop
 groups at level + [0, pickedMaterialLevelRange); market = other owners' unexpired listings within
-`CookingLevelPower.marketMaterialLevelRange`, filled with generated owner-0 materials (2 per genre); one play is used at
+`CookingLevelPower.marketMaterialLevelRange`, filled with generated materials (2 per genre) sold by the six heroines; one play is used at
 MaterialCollect; unused picked materials become the owner's listings for `marketMaterialKeepMinutes`; first bonus = the
 character hadn't made the menu; level bonus `characterRankPlus` is added to `UnitCharacterUserData.characterRank` at level up;
 bonus rewards go to the present box. `TestCookingPlay` plays one round.
+
+**Market sellers (2026-12-24).** `CookingFoodSelectScene.setMarketFood` 0xBBC508 leaves out a slot whose owner is 0, so the generated
+materials never showed and a lone player's market was empty. They now have a seller, `cookingSellers`: `ownerUniqueId` = the
+character id 1–6 (players' ids start at 100001), with her first unit as icon and her 「…の手料理が一番」 title (Alias 256–266, even).
+`OtherOwnerInfoFetch` serves these profiles; the client needs the row and its title. Buying from them only costs CP. A round
+collected before the change keeps its empty market until it's finished. Seen in the game: six materials, one bought, 413 → 409 CP.
 
 ### Ranking events (`internal/server/ranking.go`, `TestRankingEvent`)
 
@@ -1433,3 +1439,23 @@ a multiplayer feature: every local player can join another's boss by relief, a s
   rotation instance starts the boss records over (instanceStart), but **not story progress**: Memories
   (MemoriesEventScenarioOpen) reads the same records, and in the original a reopen had its own story ids, so a story read
   once stays read and its first reward is paid once ever.
+
+## Enemy models never cached (2026-12-24)
+
+A battle whose enemy model (`ss/enemy/enemyNNNN`) is missing stops with the popup `[X2-2NNNN]` and goes back; the rest of the game
+goes on. Nine models were never cached. `enemyModelStandIns` (`internal/master/overrides.go`) points `Enemy.enemyResourceId` at the
+nearest one we have; names, elements and values stay. `TestEnemyModelsPresent` checks every enemy and wave background.
+
+| Missing | Enemy | Stand-in | Used by |
+|---|---|---|---|
+| 4, 5 | walker, light / dark | 1, 3 | SP quests 41, 51 (light and dark item collection, Easy) |
+| 5035 | ダークタクタイル | 5032 | boss quests 8001–8010 |
+| 5031, 9001 | フレイムホーン, fire gimmick | 5034, 9002 | boss quests 11001–11010 |
+| 5015, 265 | ブラインドワーム, dark larva | 5011, 261 | boss quests 13001–13010, raid 6 |
+| 5111 | コンバットライノ | 5032 | raid 5 |
+| 5073 | グリフィアス・ブルーレ | 5075 | ranking event quests 611–613, 1111–1114 |
+
+Battle background 3006 (raid 6, the beach) was never cached either: `Wave.waveBackgroundId` 8 (lakeside) instead.
+
+Played: both SP quests and boss battles 8001, 11001 and 13001, with the bosses' special skills. Not played: raids 5 and 6, the ranking
+event quests. The first battle with a new party can pause on NOW LOADING for about 15 s: the client fetches some 130 sounds one by one.

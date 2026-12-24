@@ -276,3 +276,59 @@ func TestBlankVisualsHidden(t *testing.T) {
 		}
 	}
 }
+
+// Every enemy a battle can load has a model and every wave a background among the bundles we have:
+// a missing model stops the battle with an error popup (X2-2<resource id>).
+func TestEnemyModelsPresent(t *testing.T) {
+	types, err := LoadTypes(gamedata.MasterTypes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join("..", "..", "raw", "w.dgs.rel.mas")
+	if _, err := os.Stat(dir); err != nil {
+		t.Skip("raw/w.dgs.rel.mas not present")
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "notes", "bundle_deps.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var bundles map[string]json.RawMessage
+	if err := json.Unmarshal(b, &bundles); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir, types)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := func(table, field, bundle string) map[int64]bool {
+		rows, err := s.Get(table).RowMaps()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := map[int64]bool{}
+		for _, r := range rows {
+			id, _ := toInt64(r[field])
+			if _, ok := bundles[fmt.Sprintf(bundle, id)]; !ok {
+				ids[id] = true
+			}
+		}
+		return ids
+	}
+	models := func() map[int64]bool { return missing("Enemy", "enemyResourceId", "ss/enemy/enemy%04d.assetbundle") }
+	backgrounds := func() map[int64]bool {
+		return missing("Wave", "waveBackgroundId", "battle/background/bg_btl_%04d.assetbundle")
+	}
+	if m, w := models(), backgrounds(); len(m) != len(enemyModelStandIns) || !w[3006] {
+		t.Errorf("before the overrides: missing models %v, backgrounds %v", m, w)
+	}
+	enemy, wave := s.Get("Enemy").VersionCode, s.Get("Wave").VersionCode
+	if _, err := s.ApplyOverrides(); err != nil {
+		t.Fatal(err)
+	}
+	if m, w := models(), backgrounds(); len(m) != 0 || len(w) != 0 {
+		t.Errorf("missing models %v, backgrounds %v", m, w)
+	}
+	if s.Get("Enemy").VersionCode <= enemy || s.Get("Wave").VersionCode <= wave {
+		t.Error("versionCode not raised: clients would keep the old tables")
+	}
+}
