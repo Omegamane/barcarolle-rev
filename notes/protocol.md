@@ -1411,6 +1411,9 @@ a multiplayer feature: every local player can join another's boss by relief, a s
   RaidQuestContributionLevel reached (id 2 C 0, 3 B 500, 4 A 1000, 5 S 2000, 6 SS 3000); entry group + the level's
   RaidQuestRewardTable group, each row by appearanceRate/10000 (1009 EASY SS: クリスマスカード item 109 ×10). The first
   receive counts defeatedCount (oneFightDefeatedCount if one damage entry) and the battle node's clearCount.
+  **Escaped bosses are claimed the same way** (`RaidQuestBossUserData.isRewardReceivable`, 0x10D0008: defeated or escaped, and not
+  received yet; the list shows them with 結果確認). Until 2026-12-24 the server answered 32600; the fix was seen on the emulator the same day. Guessed: they pay the level's
+  reward and don't count as a defeat.
 - Logs (`damageLogBinary`, `rewardReceiveLogBinary`, `defeatAccumulationLogBinary`, byte[]): hex text (either case) of
   entries [u16 LE length][msgpack array]: damage [s32 owner (0xd2), s64 damage (0xd3), float64 time (0xcb)], the others
   [s32 owner]. The server keeps them as JSON in `damageLogJson`/`rewardLogJson`/`defeatLogJson` too.

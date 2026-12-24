@@ -2397,8 +2397,27 @@ func TestRaidEvent(t *testing.T) {
 	if !sessionFree() {
 		t.Error("free challenge not reset the next day")
 	}
-	// The defeated boss is dropped a day after its defeat.
+	receive2 := msgpack.Map{kv("raidQuestKind", 2), kv("raidQuestBossUniqueId", uid2)}
+	call("RaidQuestRewardReceive", receive2, "32600") // still there
+	// Once it has escaped, the game offers its result too (seen on the emulator 2026-12-24: 32600). It pays
+	// the contribution level's reward (1,000 of 500,000 damage: C) and isn't counted as a defeat.
 	clock = clock.Add(7 * time.Hour)
+	er := call("RaidQuestRewardReceive", receive2, "0")
+	rt := srv.byID("RaidQuestRewardTable", num(raidDiffField(srv.byID("RaidQuestBoss", 1009), 2, "RewardTableId")))
+	want := srv.where("RaidQuestReward", "raidQuestRewardGroupId", num(rt["levelCRewardGroupId"]))
+	if d, _ := get(er, "datas").([]any); len(want) != 1 || len(d) != 1 ||
+		n(get(d[0].(msgpack.Map), "rewardId")) != int64(num(want[0]["rewardId"])) ||
+		n(get(d[0].(msgpack.Map), "rewardAmount")) != int64(num(want[0]["rewardAmount"])) {
+		t.Errorf("escaped boss's reward %v, want %v", er, want)
+	}
+	call("RaidQuestRewardReceive", receive2, "32601")
+	if rec := srv.raidRecord(u, 1009, 2); num(rec["defeatedCount"]) != 0 || num(rec["oneFightDefeatedCount"]) != 0 {
+		t.Errorf("an escaped boss counted as defeated: %v", rec)
+	}
+	if p := srv.raidStory(u, 100904); num(p["clearCount"]) != 0 {
+		t.Errorf("an escaped boss cleared the NORMAL node: %v", p)
+	}
+	// The defeated boss is dropped a day after its defeat.
 	for _, b := range bosses() {
 		if b["raidQuestBossUniqueId"] == uid {
 			t.Error("defeated boss still listed after a day")

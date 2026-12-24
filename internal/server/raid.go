@@ -36,8 +36,8 @@ package server
 //     RaidQuestContributionLevel whose needContributionRate it reaches (C 0, B 500, A 1000,
 //     S 2000, SS 3000), D without damage (RaidQuestContributionUtility).
 //   - A boss is fightable while Appearing (1) with remainingHp ≥ 1 and not escaped; its own
-//     player fights it, others by relief; rewards are receivable once Defeated (2) by players in its
-//     damage log who aren't in its reward log (RaidQuestBossUserData.is*).
+//     player fights it, others by relief; rewards are receivable once Defeated (2) or Escaped (3) by
+//     players in its damage log who aren't in its reward log (RaidQuestBossUserData.is*).
 //   - A free challenge is used while the day's challenge count of the boss (all difficulties,
 //     RaidQuestBossRecordUserDataMap.calculateDailyChallengeCount) is below
 //     dailyFreeChallengeableCount; otherwise a fight costs the common RaidQuestBattleSettings AP.
@@ -47,7 +47,8 @@ package server
 //
 // Guessed: AP is charged at the finish (as in other quests), a challenge counts at the start; the
 // reward is the contribution level's RaidQuestReward group (plus the entry group), each row by its
-// appearanceRate, straight to the inventory; the battle node's clearCount and the boss record's
+// appearanceRate, straight to the inventory, for an escaped boss too (the client has one claim path for
+// both), which doesn't count as a defeat; the battle node's clearCount and the boss record's
 // defeatedCount (which opens the episodes) count when a player receives a defeated boss's reward;
 // bosses are dropped a day after they are defeated or escaped or the event ends; a new instance of
 // a rotated raid starts the boss records over (not the story progress, which Memories reads).
@@ -699,8 +700,13 @@ func handleRaidQuestRewardReceive(s *Server, c *call) (any, int) {
 	datas := []any{}
 	code = s.update(c, func() int {
 		_, b := raidFindBoss(users, uid)
-		if b == nil || num(b["raidQuestBossState"]) != raidBossDefeated {
-			c.note = fmt.Sprintf("boss %d not defeated", uid)
+		if b != nil {
+			raidRollBoss(b, now.Unix())
+		}
+		// Defeated or escaped (RaidQuestBossUserData.isRewardReceivable, 0x10D0008).
+		won := b != nil && num(b["raidQuestBossState"]) == raidBossDefeated
+		if b == nil || !won && num(b["raidQuestBossState"]) != raidBossEscaped {
+			c.note = fmt.Sprintf("boss %d neither defeated nor escaped", uid)
 			return ErrRaidQuestRewardReceiveConditionNg
 		}
 		damages := raidDamages(b)
@@ -749,7 +755,7 @@ func handleRaidQuestRewardReceive(s *Server, c *call) (any, int) {
 		}
 		addGameMoney(u, int64(bonusMoney))
 		rec := s.raidRecord(u, bossID, diff)
-		if !slices.Contains(defeated, u.OwnerUniqueID) {
+		if won && !slices.Contains(defeated, u.OwnerUniqueID) {
 			defeated = append(defeated, u.OwnerUniqueID)
 			rec["defeatedCount"] = num(rec["defeatedCount"]) + 1
 			if len(damages) == 1 {
@@ -762,8 +768,8 @@ func handleRaidQuestRewardReceive(s *Server, c *call) (any, int) {
 		}
 		rewarded = append(rewarded, u.OwnerUniqueID)
 		raidSetLogs(b, damages, rewarded, defeated)
-		c.note = fmt.Sprintf("raid boss %d: damage %d of %d (level %d), defeats of boss %d: %d, rewards %v",
-			uid, mine, maxHp, level, bossID, raidDefeated(u, bossID), got)
+		c.note = fmt.Sprintf("raid boss %d%s: damage %d of %d (level %d), defeats of boss %d: %d, rewards %v",
+			uid, map[bool]string{false: " (escaped)"}[won], mine, maxHp, level, bossID, raidDefeated(u, bossID), got)
 		return ErrNone
 	})
 	if code != ErrNone {
