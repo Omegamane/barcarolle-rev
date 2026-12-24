@@ -533,6 +533,10 @@ chara_rank_banner, user_chara_thumb, usericon_acquired, usericon_select. Same ca
 (`ui/partyedit/name_edit`). UserNameChange, UserCommentChange and AliasChange are covered only by `TestProfile`.
 Free-stone goods work too: `ShopGoodsBuy {shopGoodsId: 1013}` (AP potion 100 for 100 stones), 14:40.
 
+- The ID on the profile is userSearchId as `{0:D8}` (`UserUIUtility.makeUserSearchIdText` 0x1e8b6e8), and its text box fits 8
+  digits. The server gave 9 (100000000 + owner id) until v0.1.0-rc.9, so the last digit was cut off on screen. Since
+  2026-12-24 it is 10000000 + owner id, and `UpgradeAccounts` changes older accounts once at start-up. Display only: nothing
+  looks accounts up by it.
 - `UserNameChange {userName}` (OwnerConst.USER_NAME_LENGTH_MAX 12, refetches OwnerInfo + OwnerRecordInfo; error 26100),
   `UserCommentChange {comment}` (max 70; 26200), `UserIconChange {userIconKind, userIconId}` (26000),
   `AliasChange {aliasUniqueId}` (21014), `MyPageBackgroundChange {myPageBackgroundUniqueId}` (21008). Every failure
@@ -607,6 +611,12 @@ Free-stone goods work too: `ShopGoodsBuy {shopGoodsId: 1013}` (AP potion 100 for
 - Emulator 2026-12-06: raid event 13 opened for 4 keys (stories 1301 1302 1306 1307 1308). Its scenario 2001301 then played
   (ScenarioRead).
 - Errors: 49200 (also sent when nothing is left to open) and 49201 (item shortage).
+- **Which events are listed** (`UIMemoriesPlateListTask.createBaseDispList` 0x1e43e90): original raids only
+  (reopenOriginRaidEventId 0) with openEndTime < now. The event rotation (added after the check above) gave an ended raid
+  its next dates at once, so the list was empty except for about a week after each raid. Fixed 2026-12-24: an ended raid
+  keeps its last dates until 7 days before its next run (`pastRunTables` in rotation.go). A raid is therefore missing from
+  the list from a week before it returns until it ends. Emulator 2026-12-24: 12 events listed, raid 10 opened for 4 keys
+  (stories 1001 1002 1006 1007 1008), its scenario 2001001 played.
 
 ### Unit level break (`units.go` `handleUnitLevelBreakGrow`, `TestUnitLevelBreak`; v1.23.0 only)
 
@@ -739,7 +749,8 @@ weeks), then a ranking week (results the week after), some ranking-only weeks an
 50 weeks, so `master.Rotate` replays it forever: each dated row of RaidEvent, RaidEventStory, RankingEvent, BoxGacha,
 LoginBonus, MyPageBanner (the 27 event banners; gacha banners are outside the timeline), Expedition (【期間限定】),
 ExchangeItemReset and ShopPeriod moves by whole 50-week cycles to its next instance that hasn't ended (rows with any time outside
-the timeline never move). Rotate runs at start-up and on every MasterDataVersionCheck; a table's versionCode = base + 1e6 ×
+the timeline never move). RaidEvent and RaidEventStory wait at their last run until 7 days before the next one (Memories lists
+ended raids; since 2026-12-24, rotationRevision 2, `TestRotationPastRaids`). Rotate runs at start-up and on every MasterDataVersionCheck; a table's versionCode = base + 1e6 ×
 `rotationRevision` + Σ cycle counts, so it only rises and changes exactly when a row moves. The server's decoded rows are
 dropped then (`dropRows`). Not rotated on purpose: Information and InformationVisual (they would bring back 「感謝のラストキャンペーン」
 and similar), the authored Mission table. On 2026-12-06 (cycle 4, day 304): ranking event 21, box gacha 1004 and login bonus 22

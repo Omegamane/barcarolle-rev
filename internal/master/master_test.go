@@ -100,8 +100,8 @@ func TestRotation(t *testing.T) {
 				t.Errorf("open raid event %d, want 1", id)
 			}
 		}
-		if bt, _ := toInt64(r["buyableEndTime"]); bt < now {
-			t.Errorf("raid event %v ended before now: rows must move to their next instance", r["raidEventId"])
+		if st > now+pastRunLead {
+			t.Errorf("raid event %v is at a run more than %d days away: Memories can't list it", r["raidEventId"], pastRunLead/86400)
 		}
 	}
 	if open != 1 {
@@ -145,6 +145,84 @@ func TestRotation(t *testing.T) {
 	}
 }
 
+// TestRotationPastRaids walks a whole period, with and without a calendar shift: ended raids stay at their
+// last run (the Memories screen lists original raids with openEndTime < now), every raid still opens on
+// time with its stories, a run is published ahead of its start, and versionCodes never go down.
+func TestRotationPastRaids(t *testing.T) {
+	dir := filepath.Join("..", "..", "raw", "w.dgs.rel.mas")
+	if _, err := os.Stat(dir); err != nil {
+		t.Skip("raw/w.dgs.rel.mas not present")
+	}
+	types, _ := LoadTypes(gamedata.MasterTypes)
+	for _, cal := range []Calendar{{}, {Shift: 9 * week, Revision: 1}} {
+		s, err := Load(dir, types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ApplyOverrides(); err != nil {
+			t.Fatal(err)
+		}
+		base, err := s.Get("RaidEvent").RowMaps()
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.SetCalendar(cal)
+		versions := map[string]int{}
+		const step = 6 * 3600
+		start := int64(1798088400) // 2026-12-24 14:00 JST
+		for now := start; now < start+RotationPeriod; now += step {
+			if _, err := s.Rotate(now); err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range []string{"RaidEvent", "RaidEventStory"} {
+				if v := s.Get(n).VersionCode; v < versions[n] {
+					t.Fatalf("shift %d, at %d: %s versionCode %d -> %d", cal.Shift, now, n, versions[n], v)
+				} else {
+					versions[n] = v
+				}
+			}
+			rows, _ := s.Get("RaidEvent").RowMaps()
+			events := map[int64][2]int64{}
+			past := 0
+			for i, r := range rows {
+				id, _ := toInt64(r["raidEventId"])
+				st, _ := toInt64(r["openStartTime"])
+				en, _ := toInt64(r["openEndTime"])
+				events[id] = [2]int64{st, en}
+				if o, _ := toInt64(r["reopenOriginRaidEventId"]); o == 0 && en < now {
+					past++
+				}
+				// Where this raid is in its 50 weeks, from its original dates.
+				bs, _ := toInt64(base[i]["openStartTime"])
+				be, _ := toInt64(base[i]["openEndTime"])
+				pos := (now - cal.Shift - bs) % RotationPeriod
+				if running := pos <= be-bs; running != (st <= now && now <= en) {
+					t.Fatalf("shift %d, at %d: raid %d running %v, table %d..%d", cal.Shift, now, id, running, st, en)
+				}
+				if until := RotationPeriod - pos; until <= pastRunLead && st != now+until {
+					t.Fatalf("shift %d, at %d: raid %d starts in %d s, table says %d", cal.Shift, now, id, until, st-now)
+				}
+			}
+			if past < 10 {
+				t.Fatalf("shift %d, at %d: %d past raids listed, want at least 10 of 13", cal.Shift, now, past)
+			}
+			stories, _ := s.Get("RaidEventStory").RowMaps()
+			for _, r := range stories {
+				id, _ := toInt64(r["raidEventId"])
+				st, _ := toInt64(r["openStartTime"])
+				en, _ := toInt64(r["openEndTime"])
+				ev := events[id]
+				if open := ev[0] <= now && now <= ev[1]; open && !(st <= now && now <= en) {
+					t.Fatalf("shift %d, at %d: raid %d is open, its story %v is not", cal.Shift, now, id, r["raidEventStoryId"])
+				}
+				if ev[1] < now && en != ev[1] && st < ev[1] {
+					t.Fatalf("shift %d, at %d: raid %d is past, story %v is at another run", cal.Shift, now, id, r["raidEventStoryId"])
+				}
+			}
+		}
+	}
+}
+
 // TestCalendarShift opens an event on demand: on 2026-12-07 (raid 1009 / ranking 21 week next) the
 // calendar moves so the Christmas raid (raid event 9, 2022-12-15 12:30 – 12-22 12:00) is on, with its box gacha.
 func TestCalendarShift(t *testing.T) {
@@ -173,8 +251,8 @@ func TestCalendarShift(t *testing.T) {
 				id, _ := toInt64(r["raidEventId"])
 				ids = append(ids, id)
 			}
-			if bt, _ := toInt64(r["buyableEndTime"]); bt < now {
-				t.Errorf("raid event %v ended before now", r["raidEventId"])
+			if st > now+pastRunLead {
+				t.Errorf("raid event %v is at a run more than %d days away", r["raidEventId"], pastRunLead/86400)
 			}
 		}
 		return ids

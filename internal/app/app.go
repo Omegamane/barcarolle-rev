@@ -235,6 +235,11 @@ func Build(o Options) (*server.Server, error) {
 		Now:              o.Now,
 		Rand:             o.Rand,
 	}, ms, st, tables)
+	if n, err := srv.UpgradeAccounts(); err != nil {
+		return nil, fmt.Errorf("upgrading accounts: %w", err)
+	} else if n > 0 {
+		log.Printf("accounts: %d given an 8-digit profile ID", n)
+	}
 	if o.DevGrant != 0 {
 		msg, err := srv.DevGrant(o.DevGrant)
 		srv.LogAdmin("/admin/api/testpack", fmt.Appendf(nil, `{"owner":%d}`, o.DevGrant), msg, err)

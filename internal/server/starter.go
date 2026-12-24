@@ -32,6 +32,40 @@ const (
 	starterFreeStones = 6000 // the pre-registration present (InitialReward group 1)
 )
 
+// userSearchID is the ID shown on the profile. The client writes it with "{0:D8}" and has room for 8 digits.
+func userSearchID(oid int) int { return 10_000_000 + oid }
+
+// UpgradeAccounts brings accounts made by older versions up to date and returns how many it changed: until
+// v0.1.0-rc.9 the profile ID had 9 digits (100000000 + owner id), and the client cut off the last one.
+func (s *Server) UpgradeAccounts() (int, error) {
+	n := 0
+	users := s.store.Users()
+	old := func(u *store.User) store.Record {
+		if o := u.First("OwnerUserData"); o != nil && num(o["userSearchId"]) == 100_000_000+u.OwnerUniqueID {
+			return o
+		}
+		return nil
+	}
+	s.store.View(func() {
+		for _, u := range users {
+			if old(u) != nil {
+				n++
+			}
+		}
+	})
+	if n == 0 {
+		return 0, nil // nothing to save
+	}
+	return n, s.store.Update(func() error {
+		for _, u := range users {
+			if o := old(u); o != nil {
+				o["userSearchId"] = userSearchID(u.OwnerUniqueID)
+			}
+		}
+		return nil
+	})
+}
+
 // seedStarter fills a new guest from the master data: the InitialSupplies reward group (units,
 // game money, AP potions) and background, level 1 with full AP, 10 parties per PartyCategory with
 // the starter units, and the tutorial at its start (OwnerRecordUserData.tutorialStep 0: the client
@@ -141,7 +175,7 @@ func (s *Server) seedStarter(u *store.User, now int64) {
 		iconID = unitIDs[0]
 	}
 	u.Add("OwnerUserData", store.Record{
-		"ownerUniqueId": oid, "userName": starterName, "userSearchId": 100000000 + oid,
+		"ownerUniqueId": oid, "userName": starterName, "userSearchId": userSearchID(oid),
 		"userIconKind": 2, "userIconId": iconID, "comment": "", // UserIconKind.Unit
 		"userLevelId": 1, "userExperience": 0, "ap": maxAp, "lastApRecoveryTime": nowF,
 		"freePaymentStoneCount": stones, "gameMoneyCount": money,

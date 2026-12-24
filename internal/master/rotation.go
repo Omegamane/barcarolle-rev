@@ -12,8 +12,9 @@ import (
 // a raid event week (with its box gacha and shop open for two weeks), then a ranking event week
 // (results the week after), some ranking-only weeks and reopened raids. That timeline is exactly
 // 50 weeks long, so it is replayed forever: each dated row of the event tables moves forward by
-// whole 50-week cycles to its next instance that hasn't ended. Weekdays and times stay as they
-// were (events started on Thursdays).
+// whole 50-week cycles to its next instance that hasn't ended (an ended raid stays at its last one until
+// shortly before the next, see pastRunTables). Weekdays and times stay as they were (events started on
+// Thursdays).
 //
 // Opening an event on demand (Phase 7, admin tools) shifts the whole timeline by whole weeks
 // (Calendar.Shift) so the chosen event's week is the current one: the rotation runs at now-Shift and
@@ -32,7 +33,10 @@ const (
 	// rotationSlack lets rows that end a little after the 50 weeks (shops, results) rotate too.
 	rotationSlack = 4 * 7 * 86400
 	// rotationRevision: bump when the rotation rules change, so clients download again.
-	rotationRevision = 1
+	rotationRevision = 2
+	// pastRunLead is how long before its next run a raid's rows move there (see pastRunTables). Longer than any
+	// offset between a raid and its stories (3.5 hours at most), so they are together again before it opens.
+	pastRunLead = 7 * 86400
 )
 
 // RotationTables lists the tables whose dated rows follow the event timeline. Rows outside the
@@ -41,6 +45,11 @@ var RotationTables = []string{
 	"RaidEvent", "RaidEventStory", "RankingEvent", "BoxGacha", "LoginBonus", "MyPageBanner",
 	"Expedition", "ExchangeItemReset", "ShopPeriod", "ShopGoods",
 }
+
+// pastRunTables stay at their last run until pastRunLead before the next one: the Memories screen (記録)
+// lists the raids that have ended (UIMemoriesPlateListTask.createBaseDispList 0x1e43e90: openEndTime <
+// now, originals only). Moved on at once, as the other tables are, no raid would be in the past there.
+var pastRunTables = map[string]bool{"RaidEvent": true, "RaidEventStory": true}
 
 // ShopGoods keeps its sale term in buyableTermValue1/2, which are times only for
 // buyableTermKind Absolute (1); 2 counts days after the tutorial. Paid-stone (ChargedPaymentStone)
@@ -143,6 +152,17 @@ func rowTimes(h []string) []int {
 	return idx
 }
 
+// firstTime is the earliest set time (0 = not set).
+func firstTime(times []int64) int64 {
+	var lo int64
+	for _, t := range times {
+		if t != 0 && (lo == 0 || t < lo) {
+			lo = t
+		}
+	}
+	return lo
+}
+
 func toInt64(v any) (int64, bool) {
 	switch x := v.(type) {
 	case float64:
@@ -225,6 +245,9 @@ func (s *Set) Rotate(now int64) ([]string, error) {
 				}
 			}
 			k, ok := rotationCycles(times, at)
+			if pastRunTables[st.base.Name] && k > 0 && firstTime(times)+k*RotationPeriod-at > pastRunLead {
+				k--
+			}
 			if !ok || (k == 0 && cal.Shift == 0) {
 				continue
 			}

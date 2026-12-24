@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -1921,6 +1922,51 @@ func TestTowerQuest(t *testing.T) {
 
 // The login that creates the account already shows the day's visuals: the next login that day must
 // hide them, and the first one of the next day shows them again.
+// The profile has room for 8 digits: new accounts get such an ID, and the 9-digit ones of older versions are
+// replaced once, on disk too, without touching anything else.
+func TestProfileID(t *testing.T) {
+	ts, dir := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	c, c2 := login(t, ts), login(t, ts)
+	id := func(c *client) int { return int(n(c.fetchData("OwnerInfoFetch", "userSearchId"))) }
+	a, b := id(c), id(c2)
+	for _, v := range []int{a, b} {
+		if len(fmt.Sprintf("%08d", v)) != 8 {
+			t.Errorf("profile ID %d doesn't have 8 digits", v)
+		}
+	}
+	if a == b {
+		t.Errorf("two accounts with the ID %d", a)
+	}
+	if n, err := srv.UpgradeAccounts(); n != 0 || err != nil {
+		t.Errorf("new accounts upgraded: %d %v", n, err)
+	}
+	u := srv.store.ByOwner(int(n(c.fetchData("OwnerInfoFetch", "ownerUniqueId"))))
+	before, _ := json.Marshal(u)
+	srv.store.Update(func() error { u.First("OwnerUserData")["userSearchId"] = 100000000 + u.OwnerUniqueID; return nil })
+	if n, err := srv.UpgradeAccounts(); n != 1 || err != nil {
+		t.Fatalf("old account: upgraded %d, %v", n, err)
+	}
+	if n, _ := srv.UpgradeAccounts(); n != 0 {
+		t.Errorf("upgraded again: %d", n)
+	}
+	if got := id(c); got != a {
+		t.Errorf("old account's ID is now %d, want %d", got, a)
+	}
+	st, err := store.Open(filepath.Join(dir, "users.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var x, y any
+	after, _ := json.Marshal(st.ByOwner(u.OwnerUniqueID))
+	json.Unmarshal(before, &x)
+	json.Unmarshal(after, &y)
+	if !reflect.DeepEqual(x, y) {
+		t.Error("the upgrade changed more than the ID, or didn't save it")
+	}
+}
+
 func TestInformationVisualsNewGuest(t *testing.T) {
 	ts, _ := newTestServer(t)
 	defer ts.Close()
