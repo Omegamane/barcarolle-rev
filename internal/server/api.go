@@ -217,7 +217,10 @@ func handleOwnerStartup(s *Server, c *call) (any, int) {
 	u := c.user
 	if u == nil {
 		var err error
-		u, err = s.store.Create(now, func(u *store.User) { s.seedStarter(u, now) })
+		u, err = s.store.Create(now, func(u *store.User) {
+			s.seedStarter(u, now)
+			s.dailyInformationVisuals(u, s.cfg.Now()) // this login shows them; the next one today must not
+		})
 		if err != nil {
 			c.note = "create user: " + err.Error()
 			return nil, ErrDbConnectFailed

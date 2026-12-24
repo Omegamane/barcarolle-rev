@@ -1878,6 +1878,43 @@ func TestTowerQuest(t *testing.T) {
 	}
 }
 
+// The login that creates the account already shows the day's visuals: the next login that day must
+// hide them, and the first one of the next day shows them again.
+func TestInformationVisualsNewGuest(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	clock := time.Date(2026, 12, 24, 20, 0, 0, 0, jst)
+	srv.cfg.Now = func() time.Time { return clock }
+	c := login(t, ts)
+	hidden := func() string {
+		s, _ := c.fetchData("OwnerRecordInfoFetch", "todaySkipInformationVisualIdCsv").(string)
+		return s
+	}
+	relogin := func() {
+		t.Helper()
+		r, code := c.call("POST", "OwnerStartup", msgpack.Map{{Key: "type", Value: 3}})
+		data, _ := get(r, "data").(msgpack.Map)
+		if code != "0" || data == nil {
+			t.Fatalf("OwnerStartup: %v %v", code, r)
+		}
+		c.sess = get(data, "loginSessionToken").(string)
+	}
+	if s := hidden(); s != "" {
+		t.Fatalf("a new guest's first login hides %q", s)
+	}
+	clock = clock.Add(20 * time.Minute)
+	relogin()
+	if s := hidden(); strings.Count(s, ",")+1 != len(srv.rows("InformationVisual")) {
+		t.Fatalf("second login of the first day hides %q", s)
+	}
+	clock = clock.Add(9 * time.Hour) // past 05:00
+	relogin()
+	if s := hidden(); s != "" {
+		t.Fatalf("next day hides %q", s[:min(len(s), 40)])
+	}
+}
+
 func TestInformationVisualsOncePerDay(t *testing.T) {
 	ts, _ := newTestServer(t)
 	defer ts.Close()

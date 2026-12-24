@@ -109,6 +109,29 @@ func (s *Set) ApplyOverrides() ([]string, error) {
 		}
 		notes = append(notes, fmt.Sprintf("ShopGoods: %d paid-stone goods priced in free stones", n))
 	}
+	// Pictures the device cache never held, shown as blank boxes at every new player's home screen: two of the
+	// four permanent announcement popups (info_gachaimage_gch0006 and gch0084) and the top home banner
+	// (banner_image0006). Switch those rows off; the gachas they point to stay on the gacha screen.
+	if s.Get("InformationVisual") != nil {
+		if err := s.Override("InformationVisual", func(r map[string]any) {
+			if id, _ := toInt64(r["informationVisualId"]); id == 1 || id == 67 {
+				r["openEnabled"] = false
+			}
+		}); err != nil {
+			return notes, err
+		}
+		notes = append(notes, "InformationVisual: 1 and 67 off (pictures never cached)")
+	}
+	if s.Get("MyPageBanner") != nil {
+		if err := s.Override("MyPageBanner", func(r map[string]any) {
+			if id, _ := toInt64(r["myPageBannerId"]); id == 6 {
+				r["openEndTime"] = r["openStartTime"] // 1997: ended, and outside the rotated timeline
+			}
+		}); err != nil {
+			return notes, err
+		}
+		notes = append(notes, "MyPageBanner: 6 ended (picture never cached)")
+	}
 	// TowerQuestSchedule: the tower rotated weekly through its five elements (Monday 05:00 JST) and
 	// the last row ended 2023-08-07, so no tower would ever open. Continue the rotation.
 	if s.Get("TowerQuestSchedule") != nil {

@@ -356,6 +356,14 @@ sends InformationVisualSkipTargetsUpdate `{todayVisualIdCsv}` from the 今日は
 banners came back at every boot). Now OwnerStartup decides: the first login of the 05:00 game day clears the list, later
 logins that day list every visual (server-only `informationVisualDay` in the owner record); the skip update is saved.
 Boot order: OwnerStartup → OwnerRecordInfoFetch → DailyCheck → OwnerRecordInfoFetch → LoginBonusCheck → visuals.
+Since 2026-12-24 the login that creates the guest counts as the day's first too (`TestInformationVisualsNewGuest`); before, the
+second start on the first day showed them again.
+
+**Blank pictures switched off** (2026-12-24, `overrides.go`, `TestBlankVisualsHidden`): of the four permanent popups, 1 and 67
+(`info_gachaimage_gch0006`, `gch0084`) were never cached: `openEnabled` false (`isCurrentOpeningData` 0xEA05A4 checks it and the open times).
+MyPageBanner 6 (`banner_image0006`, 72-hour tutorial gacha, priority 9999, so always first): `openEndTime` = `openStartTime`. The home
+screen shows the 5 highest-priority banners whose time is on and whose gacha is buyable (0xD1D174); the next in line, 1012, has its
+picture. 139 other banner rows have no picture either, the event banners included (priority about 890), but rank too low to show.
 
 ### Gacha (milestone 3)
 

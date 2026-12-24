@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"barcarolle-rev/internal/gamedata"
 	"barcarolle-rev/internal/msgpack"
@@ -214,5 +215,64 @@ func TestCalendarShift(t *testing.T) {
 	}
 	if v := s.Get("RaidEvent").VersionCode; v <= v1 {
 		t.Errorf("versionCode after reset %d -> %d", v1, v)
+	}
+}
+
+// The announcement popups and the home banner whose pictures were never cached (blank boxes on the
+// home screen) are switched off; nothing else is.
+func TestBlankVisualsHidden(t *testing.T) {
+	types, err := LoadTypes(gamedata.MasterTypes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join("..", "..", "raw", "w.dgs.rel.mas")
+	if _, err := os.Stat(dir); err != nil {
+		t.Skip("raw/w.dgs.rel.mas not present")
+	}
+	for _, c := range []struct {
+		table, id string
+		want      []int64
+	}{
+		{"InformationVisual", "informationVisualId", []int64{1, 67}},
+		{"MyPageBanner", "myPageBannerId", []int64{6}},
+	} {
+		s, err := Load(dir, types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// showing lists the ids the client shows at now (its isCurrentOpeningData).
+		now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC).Unix()
+		showing := func() map[int64]bool {
+			rows, err := s.Get(c.table).RowMaps()
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids := map[int64]bool{}
+			for _, r := range rows {
+				from, _ := toInt64(r["openStartTime"])
+				to, _ := toInt64(r["openEndTime"])
+				if on, ok := r["openEnabled"].(bool); from <= now && now <= to && (on || !ok) {
+					id, _ := toInt64(r[c.id])
+					ids[id] = true
+				}
+			}
+			return ids
+		}
+		before, version := showing(), s.Get(c.table).VersionCode
+		if _, err := s.ApplyOverrides(); err != nil {
+			t.Fatal(err)
+		}
+		after := showing()
+		for _, id := range c.want {
+			if !before[id] || after[id] {
+				t.Errorf("%s %d: shown before %v, after %v", c.table, id, before[id], after[id])
+			}
+		}
+		if len(after) != len(before)-len(c.want) {
+			t.Errorf("%s: %d shown, then %d", c.table, len(before), len(after))
+		}
+		if v := s.Get(c.table).VersionCode; v <= version {
+			t.Errorf("%s: versionCode %d -> %d, clients keep the old table", c.table, version, v)
+		}
 	}
 }
