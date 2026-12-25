@@ -137,11 +137,16 @@ type dataApps struct {
 	seq        int
 	open       sync.RWMutex // held for reading while a copy reads a data app; close takes it
 	closed     bool
-	free       func() int64 // the free space on the cache's filesystem, -1 when unknown
+	slots      chan struct{} // held by each running copy
+	free       func() int64  // the free space on the cache's filesystem, -1 when unknown
 }
 
 // spareBytes stay free on the phone whatever is copied.
 const spareBytes = 256 << 20
+
+// maxCopies run at once. Each looks at the free space before it writes, so without a limit many requests for a
+// missing bundle (any app on the phone can send them) could fill the spare space. The largest bundle is 18 MB.
+const maxCopies = 8
 
 // freeSpace is freeBytes for a folder that may not exist yet (the Unity cache on the first start after an
 // install): the space where it will be made.
@@ -156,7 +161,7 @@ var errNoSpace = errors.New("not enough space on the phone")
 
 func (d *dataApps) fits(size int64) bool {
 	free := d.free()
-	return free < 0 || size+spareBytes <= free
+	return size >= 0 && (free < 0 || size <= free-spareBytes) // a size over 2^63 in a broken data app is negative here
 }
 
 // openDataApps opens the data apps at paths (empty ones are those not installed); nil when there are none.
@@ -165,7 +170,7 @@ func openDataApps(paths []string, unity string) *dataApps {
 		return nil
 	}
 	d := &dataApps{unity: unity, tmp: cacheTemp(unity, ".data"), files: map[string]*zip.File{},
-		free: func() int64 { return freeSpace(unity) }}
+		slots: make(chan struct{}, maxCopies), free: func() int64 { return freeSpace(unity) }}
 	os.RemoveAll(d.tmp)
 	for _, p := range paths {
 		if p == "" {
@@ -222,6 +227,11 @@ func (d *dataApps) copy(key string) error {
 	f := d.files[key]
 	if f == nil {
 		return errors.New("not in the data apps")
+	}
+	d.slots <- struct{}{}
+	defer func() { <-d.slots }()
+	if exists(d.path(key)) { // perhaps since a moment ago: another request brought it
+		return nil
 	}
 	d.open.RLock()
 	defer d.open.RUnlock()

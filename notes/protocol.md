@@ -1283,6 +1283,10 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       (1.9 GB) in 1 min 17 s, 0 failed; Unity cache 17,619 (as after the Wi-Fi transfer), opening movie, guest login, no
       error codes. So the one-at-a-time route works, and the whole copy is minutes, not the Wi-Fi's 22. The cache warning
       after a partial set now says to install the data apps not installed yet (it said "barcarolle push").
+      Too little space for everything (2026-12-25): the data apps stay open and only the bundles the game asks for are
+      copied, always leaving 256 MB free. Up to v0.1.0-rc.11 they were closed, and every bundle was a 404.
+      The space is measured where the cache will be (`freeSpace`): on a first start its folder doesn't exist, and rc.11
+      took "unknown" for enough. `checkUnityCache` counts `__data`, not `__info`, and `importCache` replaces a folder that has only an `__info`.
     - **A bundle the game deletes from its own cache** (found on the emulator 2026-12-16, raid 1009): every battle asked
       the in-APK server for `battle/screen_effect/burst_cutin/1.assetbundle` (cdbccac9…) and got 404, because the
       server serves from the game's Unity cache and the file was gone (folder `burst_cutin/` left empty). After a
@@ -1313,10 +1317,6 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       - New fuzz tests: `FuzzDecode` and `FuzzOpen`.
       - govulncheck found no vulnerabilities.
       - `barcarolle serve` accepts this PC only unless given `-lan`. A WSL listener on 127.0.0.1 never reaches
-      Too little space for everything (2026-12-25): the data apps stay open and only the bundles the game asks for are
-      copied, always leaving 256 MB free. Up to v0.1.0-rc.11 they were closed, and every bundle was a 404.
-      The space is measured where the cache will be (`freeSpace`): on a first start its folder doesn't exist, and rc.11
-      took "unknown" for enough. `checkUnityCache` counts `__data`, not `__info`, and `importCache` replaces a folder that has only an `__info`.
         Windows, so the Windows emulator needs `-lan` there. `cmd/server`, the developer server, keeps `0.0.0.0`.
       - On Android 10 and older (the game's minSdk is 23), apps with storage permission can read `Android/data`.
         The user chose a warning: one in `server.log` and one in the README and `docs/phone.md`.
@@ -1374,6 +1374,14 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       core cards); server, patches and phone code are the same. It reads bundles by fixed names from the player's copy and writes only to its own
       `rebuilt` folder: no new permission, program start, listener or connection. One finding, fixed: a damaged core card or portrait (about 80 files,
       read for the first time) would have stopped the whole step; now only that card is left out (`TestCoreCardsUnreadable`).
+    - **Recheck for v0.1.0-rc.12 (2026-12-25, not signed off yet; the accepted risks above still apply):** since rc.11 the start-up class (server chosen by
+      `Build.SUPPORTED_ABIS`, `getExternalFilesDir` called first) and the server's handling of bundle files on the phone changed. The app differs
+      from rc.11's only in our server binaries, `classes2.dex`, `admin-link` and the signature files; the manifest is the same, byte for byte. No new
+      permission, program start, listener or connection. What the new code deletes: its own unfinished files, a pushed bundle the game already has, and
+      a cache folder that holds nothing but an `__info`. Two findings in the new low-space mode, fixed: many requests at once for a missing bundle could
+      have filled the 256 MB kept free (now 8 copies at a time, 144 MB at most), and a broken data app with an impossible file size passed the space
+      check. To know: accounts taken over from the private folder also stay there as `state.moved-<time>` (login tokens; only the game can read it,
+      deleted with the game). `go test -race`, govulncheck, `FuzzReadZip` 40 s and Defender (all four programs) are clean.
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

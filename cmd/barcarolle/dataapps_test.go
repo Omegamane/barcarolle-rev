@@ -1,10 +1,14 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"barcarolle-rev/internal/apkpatch"
 )
@@ -55,6 +59,34 @@ func TestDataApps(t *testing.T) {
 	}
 	if _, err := d.fetchBundle("c", "4455"); err == nil || exists(filepath.Join(unity, "c")) {
 		t.Fatalf("a bundle was copied into the spare space (%v)", err)
+	}
+	d.free = func() int64 { return 1 << 40 }
+	if !d.fits(1<<30) || d.fits(-1) || d.fits(1<<63-1) {
+		t.Fatal("impossible sizes must not fit")
+	}
+	// Many requests at once: only maxCopies look at the space and write at the same time.
+	var running, most atomic.Int32
+	d.free = func() int64 {
+		n := running.Add(1)
+		defer running.Add(-1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		time.Sleep(5 * time.Millisecond)
+		return 0
+	}
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := d.fetchBundle("c", "4455"); !errors.Is(err, errNoSpace) {
+				t.Errorf("no space: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := most.Load(); n < 2 || n > maxCopies {
+		t.Fatalf("%d copies at once; want at most %d", n, maxCopies)
 	}
 	// The space runs out while everything is being copied: the rest isn't tried, and the apps stay open.
 	calls := 0
