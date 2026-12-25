@@ -10,6 +10,7 @@ package server
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -603,7 +604,7 @@ func handlePotentialOpenListFetch(s *Server, c *call) (any, int) {
 	ids := c.ints("unitUniqueIds")
 	u := c.user
 	if u == nil {
-		u = s.unitOwner(ids)
+		u = s.unitOwner(c, ids)
 	}
 	want := map[int]bool{}
 	for _, id := range ids {
@@ -624,9 +625,33 @@ func handlePotentialOpenListFetch(s *Server, c *call) (any, int) {
 		{Key: "datas", Value: rows}}, ErrNone
 }
 
+// callerOf guesses who sent a call without a session: the owner of the latest signed-in call from the
+// same address, else of the latest one at all (nil: none yet).
+func (s *Server) callerOf(c *call) *store.User {
+	if c.user != nil {
+		return c.user
+	}
+	if u, ok := s.lastByIP.Load(clientIP(c.r)); ok {
+		return u.(*store.User)
+	}
+	return s.lastUser.Load()
+}
+
+// otherRow is owner's row r (id field key) for a reply that shows other players' data. The client keeps such
+// rows together with the player's own by that id alone, and ours count from 1 for every account: unchanged,
+// another player's row would replace the player's own. The caller's own rows keep their id.
+func otherRow(caller, owner *store.User, r store.Record, key string) store.Record {
+	if owner == caller {
+		return r
+	}
+	r = maps.Clone(r)
+	r[key] = owner.OwnerUniqueID*1000 + num(r[key])
+	return r
+}
+
 // unitOwner finds the owner of unitUniqueIds for an unauthenticated call: among the owners
-// holding every id, the one behind the latest signed-in call, else the only candidate.
-func (s *Server) unitOwner(ids []int) *store.User {
+// holding every id, the likely caller (callerOf), else the only candidate.
+func (s *Server) unitOwner(c *call, ids []int) *store.User {
 	var cands []*store.User
 	for _, u := range s.store.Users() {
 		have := map[int]bool{}
@@ -641,7 +666,7 @@ func (s *Server) unitOwner(ids []int) *store.User {
 			cands = append(cands, u)
 		}
 	}
-	last := s.lastUser.Load()
+	last := s.callerOf(c)
 	for _, u := range cands {
 		if u == last {
 			return u

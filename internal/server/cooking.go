@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,6 +112,7 @@ func init() {
 	handlers["CookingLevelBonusRewardReceive"] = handleCookingLevelBonusRewardReceive
 	handlers["CookingMenuDiscoveryBonusRewardReceive"] = handleCookingMenuDiscoveryBonusRewardReceive
 	handlers["OtherOwnerInfoFetch"] = handleOtherOwnerInfoFetch
+	handlers["UnitCharacterOtherListFetch"] = handleUnitCharacterOtherListFetch
 }
 
 // cookingPersonal returns the user's CookingPersonalUserData, created with
@@ -731,4 +733,27 @@ func handleOtherOwnerInfoFetch(s *Server, c *call) (any, int) {
 		rows = []any{}
 	}
 	return msgpack.Map{{Key: "header", Value: s.schemas.Header("OwnerUserData")}, {Key: "datas", Value: rows}}, ErrNone
+}
+
+// UnitCharacterOtherListFetch {ownerUniqueIds} (no session) -> {header, datas} of UnitCharacterUserData: the
+// character ranks on another player's profile (ids: otherRow).
+func handleUnitCharacterOtherListFetch(s *Server, c *call) (any, int) {
+	const cls = "UnitCharacterUserData"
+	caller := s.callerOf(c)
+	var owners []*store.User
+	for _, id := range c.ints("ownerUniqueIds") {
+		if o := s.store.ByOwner(id); o != nil {
+			owners = append(owners, o)
+		}
+	}
+	rows := []any{}
+	s.store.View(func() {
+		for _, o := range owners {
+			for _, r := range o.Records[cls] {
+				rows = append(rows, s.schemas.Row(cls, otherRow(caller, o, r, "characterUniqueId")))
+			}
+		}
+	})
+	c.note = fmt.Sprintf("%d characters", len(rows))
+	return msgpack.Map{{Key: "header", Value: s.schemas.Header(cls)}, {Key: "datas", Value: rows}}, ErrNone
 }

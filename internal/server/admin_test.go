@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"barcarolle-rev/internal/msgpack"
 )
 
 func TestAdmin(t *testing.T) {
@@ -178,6 +180,9 @@ func TestAdmin(t *testing.T) {
 	call("POST", "/admin/api/delete", map[string]any{"owner": oid}, 200)
 	if srv.store.ByOwner(oid) != nil {
 		t.Error("account still there after delete")
+	}
+	if _, code := c.call("POST", "OwnerStartup", msgpack.Map{{Key: "type", Value: 3}}); code != "19000" { // new guest, see api.go
+		t.Errorf("OwnerStartup of a deleted account: code %s, want 19000", code)
 	}
 	call("POST", "/admin/api/delete", map[string]any{"owner": oid}, 400)
 }

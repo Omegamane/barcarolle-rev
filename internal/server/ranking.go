@@ -447,7 +447,8 @@ func rankingEntries(users []*store.User, ev row) []rankingEntry {
 	var out []rankingEntry
 	for _, u := range users {
 		p := find(u, rankingProgressClass, "eventId", num(ev["eventId"]))
-		if p == nil || toFloat(p[rankingInstance]) != toFloat(ev["openStartTime"]) || num(p["highScore"]) <= 0 {
+		if u.ResetAt != 0 || p == nil || // reset: deleted by its player
+			toFloat(p[rankingInstance]) != toFloat(ev["openStartTime"]) || num(p["highScore"]) <= 0 {
 			continue
 		}
 		out = append(out, rankingEntry{u.OwnerUniqueID, num(p["highScore"]), p})
@@ -567,6 +568,7 @@ func handleRankingEventOrderRewardReceive(s *Server, c *call) (any, int) {
 func handleRankingEventOtherProgressFetch(s *Server, c *call) (any, int) {
 	id, _ := c.int("eventId")
 	want := c.ints("ownerUniqueIds")
+	caller := s.callerOf(c)
 	users := s.store.Users()
 	datas := []any{}
 	s.update(c, func() int {
@@ -575,7 +577,7 @@ func handleRankingEventOtherProgressFetch(s *Server, c *call) (any, int) {
 				continue
 			}
 			if p := find(u, rankingProgressClass, "eventId", id); p != nil {
-				datas = append(datas, s.schemas.Row(rankingProgressClass, p))
+				datas = append(datas, s.schemas.Row(rankingProgressClass, otherRow(caller, u, p, "progressUniqueId")))
 			}
 		}
 		return ErrNone

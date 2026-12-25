@@ -804,10 +804,7 @@ func handleRaidQuestReliefRequest(s *Server, c *call) (any, int) {
 // RaidQuestReliefRequestLotteryDraw: the other local players' open relief requests. Sent without
 // a session (fetchPolicy 1, auth false), so "other" means other than the latest signed-in player.
 func handleRaidQuestReliefRequestLotteryDraw(s *Server, c *call) (any, int) {
-	u := c.user
-	if u == nil {
-		u = s.lastUser.Load()
-	}
+	u := s.callerOf(c)
 	limit, _ := c.int("lotteryUnitCount")
 	now := s.cfg.Now().Unix()
 	users := s.store.Users()

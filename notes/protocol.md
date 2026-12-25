@@ -1019,12 +1019,13 @@ Client flows (v1.23.0):
 
 **Seen in the game 2026-12-25** (two players on a copy of the data):
 - Transfer: wrong password and used code → 19100; the right code shows name, icon, rank and unit count, then Verify, login, Consume.
-- **A signed-out device is stuck (open).** Its next call gets 19001 (通信エラー E19001). After a restart `OwnerStartup` gets 19001 too, and
+- **A signed-out device** gets 19001 on its next call (通信エラー E19001). Until 2026-12-25 `OwnerStartup` got 19001 after a restart too, and
   `GuestAccountAuthenticationTask.onOwnerStartupApiFailed` (0x1F06D04) then only offers リトライ, for ever: the title screen, and so the
   transfer button, can't be reached. Only **19000** (0x4A38, at startup) takes the other path: ACCOUNT_RENEW_NOTIFICATION_CONTENTS_INFO
   (この端末のアカウントは既に引き継ぎ又は削除が完了しています。新たなアカウントでプレイを開始します。), the saved login cleared, a new guest.
-  Tried with a trial build that answers 19000 to OwnerStartup: message, new guest, title, account transferred back. Since the client then
-  forgets its old login, send it only for logins the server knows were replaced or deleted, not for every unknown one (lost or other data).
+  Fixed: the store keeps the signatures of logins replaced by a transfer or deleted on the admin page (`retiredSignatures`), and OwnerStartup
+  answers those with 19000. Any other unknown login keeps 19001 (lost data, another server), because the client forgets its login on 19000.
+  Logins replaced before the fix are not in the list. Seen in the game: message, new guest, title, account transferred back.
   The title screen already sends a signed UnitListFetch, so the server can't be swapped under an open title either.
 - Owner reset cut off between Prepare and Verify (request blocked, app closed): the next start sent Verify, Done and OwnerStartup by
   itself; one new guest, the old account kept with `resetAt`.
@@ -1431,10 +1432,14 @@ prizes straight to the inventory, a new instance of a rotated event starts again
 - Cooking market both ways: the listing leaves the seller, the buyer pays CP (the seller's CP doesn't change).
 - Boss world ranking and ranking event: order, ties, the other's team (RankingEventOtherProgressFetch), RankingEventQuestFail, results popup,
   order reward once (then 49360).
-- **Open:** `UnitCharacterOtherListFetch` {ownerUniqueIds} (auth false, reply like UnitCharacterListFetch) has no handler, so another player's
-  profile shows every character rank as 0. Accounts reset by their owner (`resetAt`) still appear in the rankings. The relief lottery guesses the
-  caller from the latest signed-in call (`Server.lastUser`): with several devices on one server it can leave out the wrong player and
-  return 0 requests; asking again helps.
+- `UnitCharacterOtherListFetch` {ownerUniqueIds} (auth false, reply like UnitCharacterListFetch): the character ranks on another player's
+  profile, a handler since 2026-12-25.
+- **Ids in replies with other players' rows:** the client keeps them in the same map as the player's own, by the row's unique id alone
+  (UnitCharacterUserDataMap, RankingEventProgressUserDataMap), and our ids count from 1 for every account. `otherRow` gives other players'
+  rows the id owner × 1000 + id; before, opening another player's team could replace the player's own ranking event progress.
+- Accounts deleted by their player (`resetAt`) are left out of both rankings.
+- Calls without a session belong to the latest signed-in player at the same address (`callerOf`), so the relief lottery leaves out the right
+  player with several devices. Two devices behind one address can still be mixed up.
 
 ### Raid events レイドイベント (`internal/server/raid.go`, `TestRaidEvent`)
 

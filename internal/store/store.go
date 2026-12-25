@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 )
 
@@ -42,6 +43,7 @@ type User struct {
 // NewCredentials gives u a new cipherToken, userSignatureId and loginSessionToken, so a device
 // holding the old ones can no longer sign in (account transfer). Call it inside Update.
 func (s *Store) NewCredentials(u *User) {
+	s.data.RetiredSignatures = append(s.data.RetiredSignatures, u.UserSignatureID)
 	u.UserSignatureID, u.CipherToken, u.LoginSessionToken = s.randHex(16), s.randHex(48), s.randHex(16)
 }
 
@@ -79,6 +81,9 @@ func (u *User) First(class string) Record {
 type fileData struct {
 	NextOwnerID int     `json:"nextOwnerId"`
 	Users       []*User `json:"users"`
+	// RetiredSignatures are the userSignatureIds that stopped working on purpose: the account moved to
+	// another device or was deleted. Any other unknown one may belong to data restored later.
+	RetiredSignatures []string `json:"retiredSignatures,omitempty"`
 }
 
 // Store is the user database.
@@ -142,6 +147,13 @@ func (s *Store) BySignature(id string) *User {
 		}
 	}
 	return nil
+}
+
+// Retired reports whether this userSignatureId was replaced by a transfer or deleted with its account.
+func (s *Store) Retired(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Contains(s.data.RetiredSignatures, id)
 }
 
 // BySession finds a user by loginSessionToken.
@@ -230,6 +242,7 @@ func (s *Store) Delete(ownerID int) (bool, error) {
 	for i, u := range s.data.Users {
 		if u.OwnerUniqueID == ownerID {
 			s.data.Users = append(s.data.Users[:i], s.data.Users[i+1:]...)
+			s.data.RetiredSignatures = append(s.data.RetiredSignatures, u.UserSignatureID)
 			return true, s.save()
 		}
 	}

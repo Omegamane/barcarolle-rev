@@ -81,6 +81,12 @@ func TestTransferAndOwnerReset(t *testing.T) {
 	if _, code := a.call("POST", "OwnerInfoFetch", msgpack.Map{}); code == "0" {
 		t.Error("old device still signed in after the transfer")
 	}
+	// The old device's next start: 19000 makes the client say so and begin a new guest (19001 would leave it
+	// retrying for ever). A login the server never knew keeps 19001: the client must not forget that one.
+	mustCode("19000", a, "OwnerStartup", msgpack.Map{{Key: "type", Value: 3}})
+	mustCode("19001", &client{t: t, base: ts.URL, token: a.token, sig: "00112233445566778899aabbccddeeff"}, "OwnerStartup",
+		msgpack.Map{{Key: "type", Value: 3}})
+	mustCode("0", b, "OwnerStartup", msgpack.Map{{Key: "type", Value: 3}})
 	mustCode("19100", anon(), "TransferOwnerFetch", creds(tc, "pass1234")) // used up
 
 	// Owner reset (title screen account delete) on the new device; its next code is disabled.

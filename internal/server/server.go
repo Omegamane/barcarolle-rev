@@ -80,6 +80,7 @@ type Server struct {
 	logMu     sync.Mutex
 	gd        gameData                   // decoded master tables (game.go)
 	lastUser  atomic.Pointer[store.User] // owner of the latest signed-in call (see unitOwner)
+	lastByIP  sync.Map                   // the same per client address (string -> *store.User; see callerOf)
 	randMu    sync.Mutex
 }
 

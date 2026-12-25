@@ -471,6 +471,9 @@ func handleBossQuestWorldRankingFetch(s *Server, c *call) (any, int) {
 	var rows []store.Record
 	s.update(c, func() int {
 		for _, u := range users {
+			if u.ResetAt != 0 { // deleted by its player
+				continue
+			}
 			var best store.Record
 			for _, r := range u.Records[pcls] {
 				if num(r["bossQuestId"]) == qID && (best == nil || num(r["clearSeconds"]) < num(best["clearSeconds"])) {

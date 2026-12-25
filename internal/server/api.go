@@ -96,6 +96,12 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, body []byte, r
 				code = ErrOwnerNotExists
 				if s.store.BySignature(sig) != nil {
 					code = ErrOwnerAuthenticationFailed
+				} else if c.ep == "OwnerStartup" && s.store.Retired(sig) {
+					// Moved to another device, or deleted. Only 19000 gets the client past this: it says so and
+					// starts a new guest; with 19001 it can only retry and never reaches the title screen
+					// (GuestAccountAuthenticationTask.onOwnerStartupApiFailed 0x1F06D04). It also forgets its
+					// login, so other unknown ones (data lost, another server) keep 19001.
+					code = ErrOwnerAuthenticationFailed
 				}
 			}
 			rec.Note = "undecodable request"
@@ -114,6 +120,7 @@ func (s *Server) serveAPI(w http.ResponseWriter, r *http.Request, body []byte, r
 
 	if c.user != nil {
 		s.lastUser.Store(c.user)
+		s.lastByIP.Store(clientIP(r), c.user)
 	}
 
 	var resp any
