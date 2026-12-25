@@ -190,7 +190,7 @@ func inline(name string, pix []byte) M {
 		"m_StreamData": M{"offset": 0, "size": 0, "path": ""}}
 }
 
-const formatRGBA32, formatETC2RGBA8 = 4, 47
+const formatRGB24, formatRGBA32, formatETC2RGBA8 = 3, 4, 47
 
 // ---------------------------------------------------------------------------- menu icon
 

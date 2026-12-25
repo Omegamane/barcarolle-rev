@@ -19,7 +19,7 @@ type recipe struct {
 	build    func(*clone) Bundle
 }
 
-// recipes has every rebuilt bundle.
+// recipes has the rebuilt bundles, but for the core cards (coreRecipes).
 var recipes = func() map[string]recipe {
 	const present, sale = "ui/present.assetbundle", "ui/equip/sale.assetbundle"
 	m := map[string]recipe{
@@ -52,7 +52,7 @@ var recipes = func() map[string]recipe {
 	return m
 }()
 
-// Rebuild makes the bundles the phone never downloaded (screens, tutorial guides and masks, a boss's cut-in)
+// Rebuild makes the bundles the phone never downloaded (screens, tutorial guides and masks, a boss's cut-in, core cards)
 // from parts of cached ones, into the folder out with their list bundles.json. Each gets a new CAB name:
 // Unity refuses to load two bundles with the same one, and the template may be loaded at the same time.
 // Rebuilt bundles are made of the game's files: never publish them.
@@ -61,10 +61,18 @@ func Rebuild(deps, cache, out string, log io.Writer) error {
 	if err := readJSON(deps, &r.deps); err != nil {
 		return err
 	}
+	r.cores = sync.OnceValue(r.learnCores)
+	recipes := maps.Clone(recipes)
+	maps.Copy(recipes, r.coreRecipes())
 	index := map[string]Bundle{}
 	list := filepath.Join(out, "bundles.json")
 	if err := readJSON(list, &index); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("%s: %w", list, err)
+	}
+	for _, n := range missingCores { // the player's files may have got the original since
+		if name := coreName(n.unit); r.has(name) {
+			delete(index, name)
+		}
 	}
 	names := slices.Sorted(maps.Keys(recipes))
 	built, errs := make([]Bundle, len(names)), make([]error, len(names))
@@ -76,7 +84,7 @@ func Rebuild(deps, cache, out string, log io.Writer) error {
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			built[i], errs[i] = r.run(n)
+			built[i], errs[i] = r.run(recipes[n])
 		}()
 	}
 	wg.Wait()
@@ -103,7 +111,7 @@ func Rebuild(deps, cache, out string, log io.Writer) error {
 	return nil
 }
 
-func (r *rebuilder) run(name string) (b Bundle, err error) {
+func (r *rebuilder) run(rc recipe) (b Bundle, err error) {
 	defer func() {
 		switch x := recover().(type) {
 		case nil:
@@ -113,7 +121,6 @@ func (r *rebuilder) run(name string) (b Bundle, err error) {
 			err = fmt.Errorf("the game files aren't as expected: %v", x)
 		}
 	}()
-	rc := recipes[name]
 	return rc.build(r.open(rc.template)), nil
 }
 

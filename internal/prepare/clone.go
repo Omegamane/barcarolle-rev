@@ -29,6 +29,7 @@ type rebuilder struct {
 	deps       map[string]Bundle
 	cache, out string
 	log        io.Writer
+	cores      func() *coreMix // learnCores, once
 }
 
 // recipeError is what a recipe panics with when a template isn't as expected; Rebuild returns it.

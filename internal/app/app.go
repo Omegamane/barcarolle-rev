@@ -30,12 +30,12 @@ type Options struct {
 	CacheDir      string // Unity bundle cache (<name>/<hash128>/__data)
 	CacheFallback string // a second one, tried when CacheDir lacks a bundle
 	// BundleFetch fetches a bundle found in neither (server.Config.BundleFetch).
-	BundleFetch  func(name, hash128 string) (string, error)
-	BundleDeps   string // bundle list (barcarolle prepare)
-	RebuiltDir   string // rebuilt bundles and their bundles.json (barcarolle prepare)
+	BundleFetch func(name, hash128 string) (string, error)
+	BundleDeps  string // bundle list (barcarolle prepare)
+	RebuiltDir  string // rebuilt bundles and their bundles.json (barcarolle prepare)
 	// KeepDir holds copies (<name>/<hash128>/__data) served in place of CacheDir's: for the phone, where
 	// CacheDir is the game's own cache and the game deletes the NestedBundles from it.
-	KeepDir string
+	KeepDir      string
 	Manifest     string // generated DmmAndroid manifest bundle (barcarolle prepare)
 	DB           string // player data file
 	LogDir       string // JSONL request logs

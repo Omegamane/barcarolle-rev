@@ -34,8 +34,8 @@ The client gets from launch to the home screen and plays most of the game offlin
   own). The help screen lists every topic, but its pages were on the closed official site, so each topic shows a
   placeholder page served by the server for now. The ExShop screen is rebuilt too, but this client version never shows a way to open it. The prologue's training battles
   lost their guide scripts and tap overlays; the stand-ins have new guide text, and the
-  tutorial boss's entrance art is a recoloured copy of its sibling's. Some card and
-  banner art was never cached at all and stays blank.
+  tutorial boss's entrance art is a recoloured copy of its sibling's. The unit core cards that were
+  missing (27 of 113) are made from the units' portraits. Some other card and banner art was never cached at all and stays blank.
 - **Real-money purchases** stay unreachable. Every gem pack's sale period has ended, and the payment
   endpoints refuse. Shop goods that were sold for paid gems cost the same number of free gems instead.
 

@@ -949,8 +949,22 @@ Start replaces Toggle's), so with both tabs off in the prefab both looked select
 synthesized UnityEngine.UI.ToggleGroup, like cached tab pairs such as ui/shop/stone_buy) with the score tab on in the
 prefab, so the group switches it off. Reward kind 17 is Alias (title): the 1st-place bracket shows title 353.
 
-The item screen also showed three cards whose art was never cached: `ui/card/item/itm_cad_0041`, `itm_cad_0042`,
-`ui/card/unit_core/cor_uni_cad_0067` (404s).
+The item screen also showed three cards whose art was never cached: `ui/card/item/itm_cad_0041`, `itm_cad_0042` (still blank) and
+`ui/card/unit_core/cor_uni_cad_0067` (made since 2026-12-25, below).
+
+### Unit core cards (`internal/prepare/cores.go`, 2026-12-25)
+
+A core card is the unit's portrait in a gem, in a basket whose colour shows the rarity. 27 of 113 were never cached, all gold (five stars).
+`prepare` makes them from the player's own files, 200×200 px, copied from the bundle of gold card 113:
+
+- Units 67, 90, 102: the same picture was cached larger (`ui/unit/core_full`), scaled down.
+- 23 units: from the portrait `ui/card/user_icon/prf_unt_NNNN`; unit 110 from `ui/partyedit/party_chara/pty_unt_0110` (no portrait cached).
+  How basket, gem and portrait mix is worked out per pixel from the 53 gold cards that have both pictures: card = empty card + veil × portrait's
+  alpha + share × portrait's colour, outliers dropped. Tuned by eye: the share is raised by a fifth, and the gem's facets are left out over the face.
+- The code holds only numbers (where the portrait lies in each of the 53 cards), no art. An original the player has is never replaced; with fewer
+  than 25 of the 53, or without a source picture, that card stays blank as before.
+- Check: the known cards made the same way differ from the originals by 4.5 to 8.8 of 255 on average (`TestCoreCardsLikeOriginals` checks some of
+  them). Seen in the game: item list → ユニットコア, no blank card left. Prepare takes about 3 s for all 57 bundles.
 
 ## Admin tools (Phase 7, `internal/server/admin.go`)
 
@@ -1448,7 +1462,8 @@ fields, the medal item and the received medal rewards; a progress record from an
 
 Verified on the emulator 2026-12-06 (box gacha 1004 with 500 金のハート from a users.json edit: box 1 drawn out in tens,
 the client offered the reset once the featured prizes were gone, reset to box 2, draws there). Bulk buy seen 2026-12-25 (gacha 12): BoxGachaBulkBuy {expectedBuyCount: 90}, then the client sends BoxGachaReset itself.
-Personal cores show a blank card for 27 of 113 units: `ui/card/unit_core/cor_uni_cad_NNNN` never cached (e.g. 0067).
+Personal cores: the cards of 27 of 113 units (`ui/card/unit_core/cor_uni_cad_NNNN`, e.g. 0067) were never cached; `barcarolle prepare` makes them
+("Unit core cards" under "Rebuilt UI bundles").
 18 BoxGacha rows (one per raid event, rotated with it), price
 exchange item 101–113 (the raid's currency, e.g. 104 金のハート) × 2–4 per draw. Boxes: BoxGachaTable rows by box
 number (1004: boxes 1–4, 5, 6+), 100 prizes each, 5 of them featured. BoxGachaBuy (≤ 50 draws, reply datas of
@@ -1543,5 +1558,7 @@ nearest one we have; names, elements and values stay. `TestEnemyModelsPresent` c
 
 Battle background 3006 (raid 6, the beach) was never cached either: `Wave.waveBackgroundId` 8 (lakeside) instead.
 
-Played: both SP quests and boss battles 8001, 11001 and 13001, with the bosses' special skills. Not played: raids 5 and 6, the ranking
-event quests. The first battle with a new party can pause on NOW LOADING for about 15 s: the client fetches some 130 sounds one by one.
+Played: both SP quests and boss battles 8001, 11001 and 13001, with the bosses' special skills. Since 2026-12-25 also raids 5 and 6 (Easy
+defeated and claimed, Hard to the time limit) and ranking quests 611, 613, 1111, 1113 and 1114; 612 and 1112 have the same model and skills as
+the Easy ones and were not played. A ranking battle whose whole party falls gives no score: the client sends RankingEventQuestFail, which
+carries only the battle token. The first battle with a new party can pause on NOW LOADING for about 15 s: the client fetches some 130 sounds one by one.

@@ -84,6 +84,33 @@ var rebuiltSums = map[string]string{
 	"adventure/eventdata/eventdata0000005.evsc.assetbundle":   "565eda80520da780",
 	"adventure/eventdata/eventdata0000006.evsc.assetbundle":   "7349088e87a27114",
 	"battle/cutin/boss/5001.assetbundle":                      "84e40f9d4d9382d9",
+	"ui/card/unit_core/cor_uni_cad_0001.assetbundle":          "b786b01d538851eb",
+	"ui/card/unit_core/cor_uni_cad_0004.assetbundle":          "585757bd591dd09d",
+	"ui/card/unit_core/cor_uni_cad_0007.assetbundle":          "774bdf24835b965e",
+	"ui/card/unit_core/cor_uni_cad_0009.assetbundle":          "1e59817902dbb4bc",
+	"ui/card/unit_core/cor_uni_cad_0015.assetbundle":          "ce0a42ba5bdd2c61",
+	"ui/card/unit_core/cor_uni_cad_0052.assetbundle":          "5ed847cdd1d9de14",
+	"ui/card/unit_core/cor_uni_cad_0053.assetbundle":          "4dd3438696642bcd",
+	"ui/card/unit_core/cor_uni_cad_0054.assetbundle":          "8a5799f6e9477e9c",
+	"ui/card/unit_core/cor_uni_cad_0056.assetbundle":          "3ecf5de9112c6dc5",
+	"ui/card/unit_core/cor_uni_cad_0060.assetbundle":          "49278994cb96ec32",
+	"ui/card/unit_core/cor_uni_cad_0061.assetbundle":          "f88562e86ad16fff",
+	"ui/card/unit_core/cor_uni_cad_0067.assetbundle":          "9f95a20a378f15f1",
+	"ui/card/unit_core/cor_uni_cad_0068.assetbundle":          "f0d0411c3dd32b77",
+	"ui/card/unit_core/cor_uni_cad_0072.assetbundle":          "ddb1f21bff4ffe34",
+	"ui/card/unit_core/cor_uni_cad_0074.assetbundle":          "e5c7e91274811613",
+	"ui/card/unit_core/cor_uni_cad_0077.assetbundle":          "42745c2ad45d5c67",
+	"ui/card/unit_core/cor_uni_cad_0078.assetbundle":          "fe508a304ab73f6c",
+	"ui/card/unit_core/cor_uni_cad_0081.assetbundle":          "3d1fff2bf7a0a802",
+	"ui/card/unit_core/cor_uni_cad_0089.assetbundle":          "46aa1d27a3316a58",
+	"ui/card/unit_core/cor_uni_cad_0090.assetbundle":          "3b9bad80e8da6749",
+	"ui/card/unit_core/cor_uni_cad_0092.assetbundle":          "f0f3a2888c82ca71",
+	"ui/card/unit_core/cor_uni_cad_0099.assetbundle":          "f5e30839a59aeaf4",
+	"ui/card/unit_core/cor_uni_cad_0101.assetbundle":          "343139b02878881b",
+	"ui/card/unit_core/cor_uni_cad_0102.assetbundle":          "e6ca7cf33a931979",
+	"ui/card/unit_core/cor_uni_cad_0106.assetbundle":          "e574f6123d0d201c",
+	"ui/card/unit_core/cor_uni_cad_0110.assetbundle":          "b3c6be2183d06bad",
+	"ui/card/unit_core/cor_uni_cad_0111.assetbundle":          "4cabc5e620e73331",
 	"ui/common.assetbundle":                                   "f4df25762093ae2f",
 	"ui/help.assetbundle":                                     "1cb92f9d80236c4f",
 	"ui/item/top.assetbundle":                                 "7fbabdca5cbc6aa8",
@@ -119,8 +146,8 @@ func TestRebuild(t *testing.T) {
 	if err := readJSON(out+"/bundles.json", &index); err != nil {
 		t.Fatal(err)
 	}
-	if len(index) != len(recipes) {
-		t.Errorf("%d bundles, want %d", len(index), len(recipes))
+	if want := len(recipes) + len(missingCores); len(index) != want {
+		t.Errorf("%d bundles, want %d", len(index), want)
 	}
 	for name, b := range index {
 		u, err := unity.OpenFile(dataPath(out, name, b.Hash))
