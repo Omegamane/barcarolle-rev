@@ -737,7 +737,9 @@ weapon and armor targets), recipe lock/unlock, and a ★1 recipe enchanted onto 
 
 Verified on the emulator 2026-12-06 18:59–19:02: the new TowerQuestSchedule (v102, 926 rows) downloaded at boot, the 光 tower
 (schedule 244) entered, floors 1 and 2 won in one run (rune 141 ×30 + medals ×100, boost item 41 ×10 + medals ×100), then the
-player retired: Finish returned `clearFloorIds [4001, 4002]` and progress showed floor 3. Not seen yet: a defeat and floor 51.
+player retired: Finish returned `clearFloorIds [4001, 4002]` and progress showed floor 3. Seen 2026-12-25: a defeat by defeat and by time (popup: retry in
+9 s, or end), a battle resumed after the app was closed, floor 50 won → floor 51 (no battle) ends the run (COMPLETE until Monday), and a new
+tower from wave 1 on the next Monday (moved clock).
 
 - **Schedule:** one tower per week (Monday 05:00 JST), cycling 炎 風 氷 光 闇; the cached rows ended 2023-08-07.
   `master.extendTowerSchedule` (overrides.go) appends weekly rows to 2040 and raises versionCode by 100 + `towerScheduleRevision`
@@ -793,7 +795,8 @@ BossQuestSucceed in 81 s (`partyCharacterFlags` 2 sent; no `dropBonusBinary`), t
 OverallPersonalInfo (week wins 1). Boss enemies have no drop group and no money (Enemy 3301), so a clear pays only the first
 clear reward (500 free stones) and the challenges. The world ranking screen (21:39) sent BossQuestWorldRankingFetch {bossQuestId: 4001} without authentication and showed
 Guest 1st at 1m21s, with the personal best and its party from PersonalRecordList. Also seen (21:43–21:46): Battle 2 won in 201 s (challenges 203/204 only, by time) and Battle 3 lost: BossQuestFail
-{battleSessionToken} answered, then the client refetched BattleSession. Not seen yet: the weekly bonus claim (needs a week change).
+{battleSessionToken} answered, then the client refetched BattleSession. The weekly bonus
+claim was seen 2026-12-25 with the clock on the next Monday: BossQuestOverallBonusRewardReceive {bonusIds: [1]}, two presents, chest grey.
 
 **Implementation notes** (`internal/server/boss.go`, `TestBossQuest`; the file header has the
 details). Start/Succeed/Fail follow the special-quest pattern (`bossQuestId` in the session, challengeCount at Start, AP 0
@@ -1399,7 +1402,7 @@ fields, the medal item and the received medal rewards; a progress record from an
 ### Box gacha イベント限定ガチャ (`internal/server/boxgacha.go`, `TestBoxGacha`)
 
 Verified on the emulator 2026-12-06 (box gacha 1004 with 500 金のハート from a users.json edit: box 1 drawn out in tens,
-the client offered the reset once the featured prizes were gone, reset to box 2, draws there). Bulk buy not seen yet.
+the client offered the reset once the featured prizes were gone, reset to box 2, draws there). Bulk buy seen 2026-12-25 (gacha 12): BoxGachaBulkBuy {expectedBuyCount: 90}, then the client sends BoxGachaReset itself.
 Personal cores show a blank card for 27 of 113 units: `ui/card/unit_core/cor_uni_cad_NNNN` never cached (e.g. 0067).
 18 BoxGacha rows (one per raid event, rotated with it), price
 exchange item 101–113 (the raid's currency, e.g. 104 金のハート) × 2–4 per draw. Boxes: BoxGachaTable rows by box
@@ -1432,7 +1435,7 @@ a multiplayer feature: every local player can join another's boss by relief, a s
   Battle nodes (kind 1, EASY/NORMAL/HARD) name the boss and difficulty that RaidQuestBossRegister summons.
 - RaidQuestBossRegister {raidQuestKind, raidQuestBossId, raidQuestDifficulty, appearanceNumber, raidEventStoryId}:
   the client (RaidQuestFightableBossSelectTask) summons a boss when it has none to fight and finds the new one as the
-  boss missing from its previous RaidQuestBossListFetch. Unique id = owner × 10000 + n. Daily entry limit per difficulty
+  boss missing from its previous RaidQuestBossListFetch. Seen 2026-12-25: with a half-beaten own boss it still asks for another one; both stay playable. Unique id = owner × 10000 + n. Daily entry limit per difficulty
   (−1 = none, all of 1009).
 - Boss max HP = Enemy.hp via difficulty wave → WaveBoss group (BOSS_INDEX 0) → WaveEnemy → Enemy (1009: 120,000 /
   500,000 / 1,600,000). States 1 Appearing, 2 Defeated, 3 Escaped (`escapeSeconds` after appearing, 86,400 for 1009).
