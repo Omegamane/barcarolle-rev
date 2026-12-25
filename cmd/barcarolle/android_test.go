@@ -1,9 +1,11 @@
 package main
 
 import (
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -37,6 +39,7 @@ func TestImportCache(t *testing.T) {
 	put(src, "ui/quest/common.assetbundle/aa/__info", "-1\n1676811712\n1\n__data\n")
 	put(src, "global.assetbundle/bb/__data", "pushed")
 	put(dst, "global.assetbundle/bb/__data", "game's")
+	put(dst, "ui/quest/common.assetbundle/aa/__info", "-1\n1\n1\n__data\n") // a failed copy: no __data
 	importCache(src, dst)
 	for rel, want := range map[string]string{
 		"ui/quest/common.assetbundle/aa/__data": "new",
@@ -59,10 +62,16 @@ func TestCheckUnityCacheRefresh(t *testing.T) {
 	now := time.Unix(1796653070, 0)
 	info := func(sec int64) string { return "-1\n" + strconv.FormatInt(sec, 10) + "\n1\n__data\n" }
 	files := map[string]string{
-		"__info":                   "1688937917\n1\n1796653070", // the cache's own, left alone
-		"old.assetbundle/a/__info": info(1676811712),
-		"new.assetbundle/b/__info": info(now.Unix() - 3600),
+		"__info":                      "1688937917\n1\n1796653070", // the cache's own, left alone
+		"old.assetbundle/a/__info":    info(1676811712),
+		"old.assetbundle/a/__data":    "x",
+		"new.assetbundle/b/__info":    info(now.Unix() - 3600),
+		"new.assetbundle/b/__data":    "x",
+		"failed.assetbundle/c/__info": info(1676811712), // a failed copy: no bundle
 	}
+	var out strings.Builder
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
 	for rel, data := range files {
 		p := filepath.Join(dir, rel)
 		os.MkdirAll(filepath.Dir(p), 0o755)
@@ -70,12 +79,87 @@ func TestCheckUnityCacheRefresh(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	checkUnityCache(dir, now, false, false)
+	checkUnityCache(dir, now, false, false, 0)
+	if !strings.Contains(out.String(), "holds only 2 bundles") {
+		t.Errorf("log %q: want 2 bundles", out.String())
+	}
+	out.Reset()
+	checkUnityCache(dir, now, false, true, cacheBundles)
+	if s := out.String(); !strings.Contains(s, "keep those installed") || strings.Contains(s, "WARNING") {
+		t.Errorf("bundles left in the data apps: %q", s)
+	}
 	want := map[string]string{"__info": files["__info"], "old.assetbundle/a/__info": info(now.Unix()),
 		"new.assetbundle/b/__info": files["new.assetbundle/b/__info"]}
 	for rel, w := range want {
 		if b, _ := os.ReadFile(filepath.Join(dir, rel)); string(b) != w {
 			t.Errorf("%s: %q, want %q", rel, b, w)
+		}
+	}
+}
+
+func TestPlaceBundle(t *testing.T) {
+	dir := t.TempDir()
+	unity := filepath.Join(dir, "files", "UnityCache", "Shared")
+	tmp := cacheTemp(unity, ".data")
+	if tmp != filepath.Join(dir, "files", "barcarolle", ".data") {
+		t.Fatalf("temporary folder %s", tmp)
+	}
+	data := filepath.Join(unity, "a.assetbundle", "11", "__data")
+	// The file can't be moved (here: it's missing): no __info stays behind.
+	if err := placeBundle(filepath.Join(dir, "none"), data); err == nil || exists(filepath.Dir(data)) {
+		t.Fatalf("failed copy left %s behind (%v)", filepath.Dir(data), err)
+	}
+	for _, s := range []string{"first", "second"} { // the second finds the bundle there
+		p := filepath.Join(dir, s)
+		os.WriteFile(p, []byte(s), 0o644)
+		if err := placeBundle(p, data); err != nil || exists(p) {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	if b, _ := os.ReadFile(data); string(b) != "first" {
+		t.Fatalf("__data %q", b)
+	}
+	if _, ok := infoTime(filepath.Join(filepath.Dir(data), "__info")); !ok {
+		t.Fatal("no __info")
+	}
+}
+
+func TestTakeOverAccounts(t *testing.T) {
+	put := func(dir, name, s string) {
+		os.MkdirAll(filepath.Join(dir, "state"), 0o755)
+		os.WriteFile(filepath.Join(dir, "state", name), []byte(s), 0o644)
+	}
+	get := func(dir, name string) string {
+		b, _ := os.ReadFile(filepath.Join(dir, "state", name))
+		return string(b)
+	}
+	moved := func(dir string) int {
+		m, _ := filepath.Glob(filepath.Join(dir, "state.moved-*", "users.json"))
+		return len(m)
+	}
+
+	private, dir := t.TempDir(), t.TempDir()
+	if err := takeOverAccounts(private, dir); err != nil || exists(filepath.Join(dir, "state")) {
+		t.Fatalf("nothing to take over: %v", err)
+	}
+	put(private, "users.json", "accounts")
+	put(private, "calendar.json", "calendar")
+	if err := takeOverAccounts(private, dir); err != nil {
+		t.Fatal(err)
+	}
+	if get(dir, "users.json") != "accounts" || get(dir, "calendar.json") != "calendar" || moved(private) != 1 {
+		t.Fatalf("not taken over: %q, %q, %d kept", get(dir, "users.json"), get(dir, "calendar.json"), moved(private))
+	}
+	// Accounts in the shared folder, or a daily copy of some, are never replaced.
+	for _, own := range []string{"users.json", "users.json.daily"} {
+		private, dir := t.TempDir(), t.TempDir()
+		put(private, "users.json", "old")
+		put(dir, own, "own")
+		if err := takeOverAccounts(private, dir); err != nil || get(dir, own) != "own" || get(private, "users.json") != "old" {
+			t.Fatalf("%s: replaced or moved (%v)", own, err)
+		}
+		if own != "users.json" && exists(filepath.Join(dir, "state", "users.json")) {
+			t.Fatal("accounts put beside a daily copy")
 		}
 	}
 }

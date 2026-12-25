@@ -1206,7 +1206,10 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     - `classes2.dex`, written by the patcher's own dex writer: `barcarolle.App extends com.dmm.asdk.unity.DmmApplication`,
       whose `onCreate` calls `super.onCreate()` and then starts
       `<nativeLibraryDir>/libbarcarolle.so android -apk <sourceDir> -lib <nativeLibraryDir> -files <filesDir>`
-      (`libbarcarolle_x86_64.so` when `os.arch` is x86_64) with `ProcessBuilder`, inside a catch-all.
+      (`libbarcarolle_x86_64.so` when `Build.SUPPORTED_ABIS[0]` is x86_64) with `ProcessBuilder`, inside a catch-all.
+      Up to v0.1.0-rc.11 it read `os.arch`, which the ARM translation may set to the game's (libnativebridge
+      `SetupEnvironment`): on an Android 14 x86_64 emulator the arm64 server was started, crashed with SIGSEGV in
+      `ndk_translation` and left no `barcarolle` folder (a player's report, 2026-12-25). Android 17's emulator says x86_64.
       It passes the API level as `-sdk` (`Build.VERSION.SDK`): the server must not start other programs, because Go's
       os/exec in a Linux build uses `faccessat2` and `pidfd_open`, which many Android versions answer by killing the
       app's process (SIGSYS). Up to v0.1.0-rc.4 it ran `getprop` and died that way on a real phone: a black screen.
@@ -1221,7 +1224,12 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     On the phone:
     - The server logs to `server.log` (nobody reads its stdout or stderr: fds 1 and 2 are moved there and SIGPIPE is
       ignored).
-    - It uses `Android/data/<package>/files/barcarolle/` when writable, else the private files folder.
+    - It uses `Android/data/<package>/files/barcarolle/` when writable, else the private files folder. The start-up class
+      calls `getExternalFilesDir(null)` first, which makes that folder. Up to v0.1.0-rc.11 it didn't, and the first start
+      after an install could fall back to the private folder: on another filesystem, so no bundle could be renamed into
+      the Unity cache ("System Error [300]", a player's new emulator, 2026-12-25). Unfinished bundles now go beside the
+      cache (`cacheTemp`), `__info` is taken away again when `__data` can't be placed (`placeBundle`), and accounts left in
+      the private folder are taken over if the shared one has none (`takeOverAccounts`; the private copy is kept).
     - It listens on 127.0.0.1 only (8080 game, 8081 admin) and exits when re-parented (the game's process is gone).
     - A second start finds the port busy and exits.
 
@@ -1305,6 +1313,10 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       - New fuzz tests: `FuzzDecode` and `FuzzOpen`.
       - govulncheck found no vulnerabilities.
       - `barcarolle serve` accepts this PC only unless given `-lan`. A WSL listener on 127.0.0.1 never reaches
+      Too little space for everything (2026-12-25): the data apps stay open and only the bundles the game asks for are
+      copied, always leaving 256 MB free. Up to v0.1.0-rc.11 they were closed, and every bundle was a 404.
+      The space is measured where the cache will be (`freeSpace`): on a first start its folder doesn't exist, and rc.11
+      took "unknown" for enough. `checkUnityCache` counts `__data`, not `__info`, and `importCache` replaces a folder that has only an `__info`.
         Windows, so the Windows emulator needs `-lan` there. `cmd/server`, the developer server, keeps `0.0.0.0`.
       - On Android 10 and older (the game's minSdk is 23), apps with storage permission can read `Android/data`.
         The user chose a warning: one in `server.log` and one in the README and `docs/phone.md`.

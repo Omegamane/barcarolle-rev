@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"io/fs"
 	"log"
@@ -16,6 +17,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -83,6 +85,11 @@ func androidServe(args []string) error {
 		}
 	}(os.Getppid())
 
+	if private := filepath.Join(*files, "barcarolle"); private != dir {
+		if err := takeOverAccounts(private, dir); err != nil {
+			log.Printf("accounts in the private folder: %v", err)
+		}
+	}
 	if err := unpackAssets(*apk, dir); err != nil {
 		return fmt.Errorf("unpacking the server's data from %s: %w", *apk, err)
 	}
@@ -91,15 +98,16 @@ func androidServe(args []string) error {
 	if ext := externalFiles(*files); ext != "" {
 		unity = filepath.Join(ext, "UnityCache", "Shared")
 	}
-	wifi := loadTransfer(dir, unity)           // an app made for a Wi-Fi transfer: fetch missing bundles from the PC
-	data := openDataApps(dataAPKs, dir, unity) // data apps installed: copy their bundles into the game's cache
+	wifi := loadTransfer(dir, unity)      // an app made for a Wi-Fi transfer: fetch missing bundles from the PC
+	data := openDataApps(dataAPKs, unity) // data apps installed: copy their bundles into the game's cache
 	if unity != "" {
 		go func() {
 			importCache(l.cache, unity)
+			left := 0
 			if data != nil {
-				data.run()
+				left = data.run()
 			}
-			checkUnityCache(unity, time.Now(), wifi != nil, data != nil)
+			checkUnityCache(unity, time.Now(), wifi != nil, data != nil, left)
 			if wifi != nil {
 				wifi.run()
 			}
@@ -237,6 +245,56 @@ func externalFiles(files string) string {
 	return ""
 }
 
+// takeOverAccounts copies the accounts and the calendar of a start that used the app's private folder (the
+// shared one didn't exist yet: up to v0.1.0-rc.11, on the first start after an install) into dir, if dir has
+// no accounts of its own. The private copy is kept under another name.
+func takeOverAccounts(private, dir string) error {
+	src, dst := filepath.Join(private, "state"), filepath.Join(dir, "state")
+	const accounts = "users.json"
+	if st, err := os.Stat(filepath.Join(src, accounts)); err != nil || !st.Mode().IsRegular() {
+		return nil
+	}
+	if own, err := filepath.Glob(filepath.Join(dst, accounts+"*")); err != nil || len(own) > 0 {
+		return err // accounts, or a daily or damaged copy of some: never replaced
+	}
+	ents, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dst, 0o770); err != nil {
+		return err
+	}
+	take := func(name string) error {
+		to := filepath.Join(dst, name)
+		if _, err := os.Lstat(to); err == nil {
+			return nil
+		}
+		b, err := os.ReadFile(filepath.Join(src, name))
+		if err != nil {
+			return err
+		}
+		tmp := filepath.Join(dst, ".taking-over")
+		if err := os.WriteFile(tmp, b, 0o660); err != nil {
+			os.Remove(tmp)
+			return err
+		}
+		return os.Rename(tmp, to)
+	}
+	// The accounts first: once they are there, this never runs again.
+	if err := take(accounts); err != nil {
+		return err
+	}
+	for _, e := range ents {
+		if e.Type().IsRegular() && e.Name() != accounts {
+			if err := take(e.Name()); err != nil {
+				log.Printf("%s from the private folder: %v", e.Name(), err)
+			}
+		}
+	}
+	log.Printf("took over the accounts of an earlier start from the app's private folder")
+	return os.Rename(src, src+".moved-"+time.Now().Format("20060102-150405"))
+}
+
 func writable(dir string) bool {
 	if err := os.MkdirAll(dir, 0o770); err != nil {
 		return false
@@ -267,25 +325,85 @@ func importCache(src, dst string) {
 	moved, had := 0, 0
 	for _, d := range dirs {
 		rel, _ := filepath.Rel(src, d)
-		to := filepath.Join(dst, rel)
-		if _, err := os.Stat(filepath.Join(to, "__data")); err == nil {
+		there, err := importBundle(d, filepath.Join(dst, rel))
+		if err != nil {
+			log.Printf("importing bundles: %v (stopped; the rest are served from %s)", err, src)
+			return
+		}
+		if there {
 			had++
-			os.RemoveAll(d)
-			continue
+		} else {
+			moved++
 		}
-		touchInfo(filepath.Join(d, "__info"), time.Now()) // before the game can see it (see checkUnityCache)
-		if err := os.MkdirAll(filepath.Dir(to), 0o770); err != nil {
-			log.Printf("importing bundles: %v (stopped; the rest are served from %s)", err, src)
-			return
-		}
-		if err := os.Rename(d, to); err != nil {
-			log.Printf("importing bundles: %v (stopped; the rest are served from %s)", err, src)
-			return
-		}
-		moved++
 	}
 	log.Printf("imported %d bundles (%d were already in the game's cache)", moved, had)
 	os.RemoveAll(src) // only empty folders and the root __info are left
+}
+
+// importBundle moves the bundle folder d to its place in the Unity cache; there: the game already has it.
+func importBundle(d, to string) (there bool, err error) {
+	l := placeLock(to)
+	l.Lock()
+	defer l.Unlock()
+	if exists(filepath.Join(to, "__data")) {
+		os.RemoveAll(d)
+		return true, nil
+	}
+	touchInfo(filepath.Join(d, "__info"), time.Now()) // before the game can see it (see checkUnityCache)
+	if err := os.MkdirAll(filepath.Dir(to), 0o770); err != nil {
+		return false, err
+	}
+	// A folder without __data (a copy that failed, up to v0.1.0-rc.11): a folder can't be moved onto it.
+	if err := os.Remove(filepath.Join(to, "__info")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	if err := os.Remove(to); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	return false, os.Rename(d, to)
+}
+
+// placeLocks keep two copies of one bundle (the bulk copy, and one the game is waiting for) from getting in
+// each other's way.
+var placeLocks [64]sync.Mutex
+
+func placeLock(bundleDir string) *sync.Mutex {
+	h := fnv.New32a()
+	h.Write([]byte(bundleDir))
+	return &placeLocks[h.Sum32()%uint32(len(placeLocks))]
+}
+
+// placeBundle moves the finished file tmp into the Unity cache as data (<name>/<hash128>/__data) with its
+// __info. After an error neither is left there. tmp must be on the cache's filesystem (cacheTemp).
+func placeBundle(tmp, data string) error {
+	dir := filepath.Dir(data)
+	l := placeLock(dir)
+	l.Lock()
+	defer l.Unlock()
+	if exists(data) {
+		return os.Remove(tmp)
+	}
+	info := filepath.Join(dir, "__info")
+	err := os.MkdirAll(dir, 0o770)
+	if err == nil {
+		err = os.WriteFile(info, []byte(fmt.Sprintf("-1\n%d\n1\n__data\n", time.Now().Unix())), 0o660)
+	}
+	if err == nil {
+		err = os.Rename(tmp, data)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		os.Remove(info)
+		os.Remove(dir) // only when empty
+	}
+	return err
+}
+
+// cacheTemp is a folder for unfinished bundles on the same filesystem as the game's Unity cache
+// (<files>/UnityCache/Shared): <files>/barcarolle/<name>. The app's private folder is on another one, and a
+// file can't be renamed from there into the cache.
+func cacheTemp(unity, name string) string {
+	return filepath.Join(filepath.Dir(filepath.Dir(unity)), "barcarolle", name)
 }
 
 // adminKeyFile holds the admin page's key, beside server.log: only the game and adb (the phone's owner) can read it.
@@ -319,15 +437,17 @@ const cacheBundles = 17000
 // keeps it) when the game starts, and the copied ones date from when the original game ran, so without the
 // refresh it deleted them (seen on the emulator 2026-12-08: 7,623 of 17,694 gone).
 // wifi: an app made for a Wi-Fi transfer, which fetches the missing bundles itself. data: data apps were
-// installed (and copied), so the rest is in the ones not installed yet.
-func checkUnityCache(dir string, now time.Time, wifi, data bool) {
+// installed (and copied), so the rest is in the ones not installed yet, but for left bundles that are still only
+// in the installed ones. A folder with an __info and no __data is no bundle.
+func checkUnityCache(dir string, now time.Time, wifi, data bool, left int) {
 	n, touched := 0, 0
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() != "__info" || filepath.Dir(p) == dir {
+		if err != nil || d.IsDir() || d.Name() != "__data" {
 			return nil
 		}
 		n++
-		if t, ok := infoTime(p); ok && now.Sub(t) > 30*24*time.Hour && touchInfo(p, now) == nil {
+		info := filepath.Join(filepath.Dir(p), "__info")
+		if t, ok := infoTime(info); ok && now.Sub(t) > 30*24*time.Hour && touchInfo(info, now) == nil {
 			touched++
 		}
 		return nil
@@ -337,6 +457,10 @@ func checkUnityCache(dir string, now time.Time, wifi, data bool) {
 	}
 	if n < cacheBundles && wifi {
 		log.Printf("Unity cache: %d bundles of about 17,700; the Wi-Fi transfer fetches the rest from the PC", n)
+		return
+	}
+	if left > 0 && n+left >= cacheBundles {
+		log.Printf("Unity cache: %d bundles of about 17,700; %d more are in the installed data apps: keep those installed", n, left)
 		return
 	}
 	if n < cacheBundles && data {

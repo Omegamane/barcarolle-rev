@@ -137,14 +137,35 @@ type dataApps struct {
 	seq        int
 	open       sync.RWMutex // held for reading while a copy reads a data app; close takes it
 	closed     bool
+	free       func() int64 // the free space on the cache's filesystem, -1 when unknown
+}
+
+// spareBytes stay free on the phone whatever is copied.
+const spareBytes = 256 << 20
+
+// freeSpace is freeBytes for a folder that may not exist yet (the Unity cache on the first start after an
+// install): the space where it will be made.
+func freeSpace(path string) int64 {
+	for !exists(path) && filepath.Dir(path) != path {
+		path = filepath.Dir(path)
+	}
+	return freeBytes(path)
+}
+
+var errNoSpace = errors.New("not enough space on the phone")
+
+func (d *dataApps) fits(size int64) bool {
+	free := d.free()
+	return free < 0 || size+spareBytes <= free
 }
 
 // openDataApps opens the data apps at paths (empty ones are those not installed); nil when there are none.
-func openDataApps(paths []string, dir, unity string) *dataApps {
+func openDataApps(paths []string, unity string) *dataApps {
 	if unity == "" {
 		return nil
 	}
-	d := &dataApps{unity: unity, tmp: filepath.Join(dir, ".data"), files: map[string]*zip.File{}}
+	d := &dataApps{unity: unity, tmp: cacheTemp(unity, ".data"), files: map[string]*zip.File{},
+		free: func() int64 { return freeSpace(unity) }}
 	os.RemoveAll(d.tmp)
 	for _, p := range paths {
 		if p == "" {
@@ -207,6 +228,9 @@ func (d *dataApps) copy(key string) error {
 	if d.closed {
 		return errors.New("the data apps are closed")
 	}
+	if size := int64(f.UncompressedSize64); !d.fits(size) {
+		return fmt.Errorf("%w for %s", errNoSpace, human(size))
+	}
 	if err := os.MkdirAll(d.tmp, 0o770); err != nil {
 		return err
 	}
@@ -228,20 +252,11 @@ func (d *dataApps) copy(key string) error {
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
-	dir := filepath.Dir(d.path(key))
-	if err == nil {
-		err = os.MkdirAll(dir, 0o770)
-	}
-	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, "__info"), []byte(fmt.Sprintf("-1\n%d\n1\n__data\n", time.Now().Unix())), 0o660)
-	}
-	if err == nil && !exists(d.path(key)) {
-		err = os.Rename(tmp, d.path(key))
-	}
 	if err != nil {
 		os.Remove(tmp)
+		return err
 	}
-	return err
+	return placeBundle(tmp, d.path(key))
 }
 
 // fetchBundle is the server's BundleFetch: a bundle the game asks for before the copy reached it.
@@ -253,9 +268,15 @@ func (d *dataApps) fetchBundle(name, hash string) (string, error) {
 	return d.path(key), nil
 }
 
-// run copies every bundle the Unity cache lacks, then says the data apps can go.
-func (d *dataApps) run() {
-	defer d.close()
+// run copies every bundle the Unity cache lacks, then says the data apps can go. left: how many bundles are
+// still only in the data apps (no space for them all, or a copy failed). They stay open then, and fetchBundle
+// copies the ones the game asks for.
+func (d *dataApps) run() (left int) {
+	defer func() {
+		if left == 0 {
+			d.close()
+		}
+	}()
 	var keys []string
 	var size int64
 	for k, f := range d.files {
@@ -267,29 +288,39 @@ func (d *dataApps) run() {
 	sort.Strings(keys)
 	if len(keys) == 0 {
 		log.Printf("data apps: the game's cache has all their bundles: uninstall the data apps (Barcarolle data 1, 2...) to free the space")
-		return
+		return 0
 	}
-	if free := freeBytes(d.unity); free >= 0 && size+256<<20 > free {
-		log.Printf("data apps: not enough space: %s needed, %s free (keep 256 MB spare); stopped", human(size), human(free))
-		return
+	if !d.fits(size) {
+		log.Printf("data apps: not enough space to copy everything: %s needed and 256 MB spare, %s free. Only what the game asks for "+
+			"is copied: keep the data apps installed. To copy it all, free some space and open the game again", human(size), human(d.free()))
+		return len(keys)
 	}
 	log.Printf("data apps: copying %d bundles (%s) into the game's cache", len(keys), human(size))
 	start := time.Now()
 	jobs := make(chan string)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	failed, done := 0, 0
+	failed, done, noSpace := 0, 0, false
 	last := time.Now()
 	for w := 0; w < 4; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for k := range jobs {
-				err := d.copy(k)
+				mu.Lock()
+				full := noSpace
+				mu.Unlock()
+				err := errNoSpace // once there is no space, the rest isn't tried
+				if !full {
+					err = d.copy(k)
+				}
 				mu.Lock()
 				if err != nil {
 					failed++
-					log.Printf("data apps: %s: %v", k, err)
+					if !noSpace {
+						log.Printf("data apps: %s: %v", k, err)
+					}
+					noSpace = noSpace || errors.Is(err, errNoSpace)
 				} else if done++; time.Since(last) > 10*time.Second {
 					last = time.Now()
 					log.Printf("data apps: %d of %d bundles", done, len(keys))
@@ -307,5 +338,8 @@ func (d *dataApps) run() {
 	log.Printf("data apps: %d bundles copied, %d failed, in %s", done, failed, time.Since(start).Round(time.Second))
 	if failed == 0 {
 		log.Printf("data apps: done: uninstall the installed data apps (Barcarolle data 1, 2...) to free the space")
+	} else {
+		log.Printf("data apps: keep them installed; the game tries the rest again at its next start")
 	}
+	return failed
 }

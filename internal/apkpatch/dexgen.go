@@ -8,9 +8,13 @@ package apkpatch
 //	    public void onCreate() {
 //	        super.onCreate();
 //	        try {
+//	            getExternalFilesDir(null); // makes the folder: the server writes there from its first start
+//	        } catch (Throwable t) {
+//	        }
+//	        try {
 //	            ApplicationInfo ai = getApplicationInfo();
 //	            String apk = ai.sourceDir, lib = ai.nativeLibraryDir;
-//	            String exe = lib.concat("x86_64".equals(System.getProperty("os.arch"))
+//	            String exe = lib.concat("x86_64".equals(Build.SUPPORTED_ABIS[0])
 //	                    ? "/libbarcarolle_x86_64.so" : "/libbarcarolle.so");
 //	            String[] args = {exe, "android", "-apk", apk, "-lib", lib, "-files", getFilesDir().getPath(),
 //	                    "-sdk", Build.VERSION.SDK, "-data", "", "-data", "", "-data", "", "-data", ""};
@@ -32,7 +36,9 @@ package apkpatch
 // The manifest's <application android:name> is pointed at it (setApplicationClass). Android unpacks
 // lib/<abi>/lib*.so on install (extractNativeLibs="true"), and files in the native library folder may
 // be executed, so the server is shipped as libbarcarolle.so. The x86_64 build is for x86_64 emulators,
-// whose ARM translation runs the game's arm64 libraries in an x86_64 process.
+// whose ARM translation runs the game's arm64 libraries in an x86_64 process. Build.SUPPORTED_ABIS is the
+// device's own list, its native ABI first. Not os.arch: the translation may set that to aarch64 for the
+// game's process (Android 14's emulator does), and the arm64 server crashes when translated.
 
 import (
 	"crypto/sha1"
@@ -86,7 +92,6 @@ func (a *dexAsm) invoke(op uint16, m dexMethod, regs ...int) {
 func (a *dexAsm) invokeVirtual(m dexMethod, regs ...int) { a.invoke(0x6e, m, regs...) }
 func (a *dexAsm) invokeSuper(m dexMethod, regs ...int)   { a.invoke(0x6f, m, regs...) }
 func (a *dexAsm) invokeDirect(m dexMethod, regs ...int)  { a.invoke(0x70, m, regs...) }
-func (a *dexAsm) invokeStatic(m dexMethod, regs ...int)  { a.invoke(0x71, m, regs...) }
 func (a *dexAsm) moveResult(r int)                       { a.u(0x0a | uint16(r)<<8) }
 func (a *dexAsm) moveResultObject(r int)                 { a.u(0x0c | uint16(r)<<8) }
 func (a *dexAsm) constString(r int, s string)            { a.u(0x1a|uint16(r)<<8, a.d.stringIdx(s)) }
@@ -101,6 +106,7 @@ func (a *dexAsm) newInstance(r int, t string) { a.u(0x22|uint16(r)<<8, a.d.typeI
 func (a *dexAsm) newArray(dst, size int, t string) {
 	a.u(0x23|uint16(dst)<<8|uint16(size)<<12, a.d.typeIdx(t))
 }
+func (a *dexAsm) agetObject(dst, arr, idx int) { a.u(0x46|uint16(dst)<<8, uint16(arr)|uint16(idx)<<8) }
 func (a *dexAsm) aputObject(val, arr, idx int) { a.u(0x4d|uint16(val)<<8, uint16(arr)|uint16(idx)<<8) }
 func (a *dexAsm) igetObject(dst, obj int, f dexField) {
 	a.u(0x54|uint16(dst)<<8|uint16(obj)<<12, a.d.fieldIdx(f))
@@ -202,14 +208,17 @@ func appClassCode(d *dexBuilder) (initCode, onCreate dexCode) {
 	const this = 8
 	a = &dexAsm{d: d}
 	a.invokeSuper(dexMethod{tDmmApp, "onCreate", "V", ""}, this)
-	try := len(a.code)
+	ext := len(a.code)
+	a.const4(0, 0)
+	a.invokeVirtual(dexMethod{tContext, "getExternalFilesDir", tFile, tString}, this, 0)
+	try := len(a.code) // also where an error of the call above goes on
 	a.invokeVirtual(dexMethod{tContext, "getApplicationInfo", tAppInfo, ""}, this)
 	a.moveResultObject(0)
 	a.igetObject(7, 0, dexField{tAppInfo, "sourceDir", tString})
 	a.igetObject(0, 0, dexField{tAppInfo, "nativeLibraryDir", tString})
-	a.constString(1, "os.arch")
-	a.invokeStatic(dexMethod{"Ljava/lang/System;", "getProperty", tString, tString}, 1)
-	a.moveResultObject(1)
+	a.sgetObject(1, dexField{"Landroid/os/Build;", "SUPPORTED_ABIS", "[" + tString})
+	a.const4(2, 0)
+	a.agetObject(1, 1, 2)
 	a.constString(2, "x86_64")
 	a.invokeVirtual(dexMethod{tString, "equals", "Z", "Ljava/lang/Object;"}, 2, 1)
 	a.moveResult(1)
@@ -247,7 +256,7 @@ func appClassCode(d *dexBuilder) (initCode, onCreate dexCode) {
 	}
 	a.invokeVirtual(dexMethod{tContext, "getPackageManager", tPM, ""}, this)
 	a.moveResultObject(0)
-	tries := []dexTry{{start: try, end: len(a.code)}} // handler: filled in below
+	tries := []dexTry{{start: ext, end: try, handler: try}, {start: try, end: len(a.code)}} // 2nd handler: filled in below
 	for i, pkg := range DataPackages {
 		s := len(a.code)
 		a.constString(1, pkg)
@@ -267,7 +276,7 @@ func appClassCode(d *dexBuilder) (initCode, onCreate dexCode) {
 	a.returnVoid()
 	handler := len(a.code)
 	a.returnVoid()
-	tries[0].handler, tries[len(tries)-1].handler = handler, handler
+	tries[1].handler, tries[len(tries)-1].handler = handler, handler
 	onCreate = dexCode{registers: 9, ins: 1, outs: 3, insns: a.code, tries: tries}
 	return
 }

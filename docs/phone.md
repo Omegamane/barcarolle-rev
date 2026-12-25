@@ -85,6 +85,8 @@ game copies the bundles its cache lacks out of them, and copies a bundle the gam
 - Space: the data apps and the game's copy take 4.5 GB each, so about 9.5 GB must be free for a while. With less,
   install one data app at a time: install it, open the game for a few minutes (on the emulator a 1.9 GB data app took under 1.5 minutes),
   close it, uninstall it, then the next. The title may stay white until the last one is copied.
+  From the release after v0.1.0-rc.11, the game also runs with all three installed and too little space to copy them:
+  it copies only the files it needs, so keep the data apps installed. `server.log` says so.
 - Too early? Uninstalling before the copy finished does no harm: install the data apps again and open the game.
 - Needs a game app from v0.1.0-rc.4 or later (older ones don't look for data apps). Choice 3 → data apps makes
   only the data apps, for an app installed earlier.

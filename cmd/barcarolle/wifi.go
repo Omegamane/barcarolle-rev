@@ -304,7 +304,7 @@ func loadTransfer(dir, unity string) *transferClient {
 		log.Printf("wifi transfer: %s unreadable (%v)", transferFile, err)
 		return nil
 	}
-	tmp := filepath.Join(dir, ".wifi")
+	tmp := cacheTemp(unity, ".wifi")
 	os.RemoveAll(tmp)
 	return &transferClient{cfg: &cfg, unity: unity, tmp: tmp, inflight: map[string]chan struct{}{},
 		client: &http.Client{Timeout: 10 * time.Minute}}
@@ -416,16 +416,7 @@ func (t *transferClient) fetch(key string, sum fileSum, seq int) error {
 		os.Remove(tmp)
 		return err
 	}
-	dir := filepath.Dir(t.path(key))
-	if err := os.MkdirAll(dir, 0o770); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "__info"), []byte(fmt.Sprintf("-1\n%d\n1\n__data\n", time.Now().Unix())), 0o660); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, t.path(key))
+	return placeBundle(tmp, t.path(key))
 }
 
 // fetchBundle is the server's BundleFetch: a bundle the game asks for before the transfer brought it.
@@ -450,7 +441,7 @@ func (t *transferClient) run() {
 		return
 	}
 	log.Printf("wifi transfer: %d bundles (%s) missing; looking for the PC at %s", len(keys), human(size), strings.Join(t.cfg.URLs, ", "))
-	if free := freeBytes(t.unity); free >= 0 && size+256<<20 > free {
+	if free := freeSpace(t.unity); free >= 0 && size+256<<20 > free {
 		log.Printf("wifi transfer: not enough space: %s needed, %s free (keep 256 MB spare); stopped", human(size), human(free))
 		return
 	}

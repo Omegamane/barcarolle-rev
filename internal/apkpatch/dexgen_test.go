@@ -54,11 +54,22 @@ func TestAppDex(t *testing.T) {
 		os.WriteFile(p, b, 0o644)
 	}
 	// onCreate's try blocks: sorted, not overlapping, inside the code, each handler an instruction start,
-	// and one per data app.
+	// one per data app, one for the shared folder.
 	d := &dexBuilder{collect: true, strs: map[string]int{}, types: map[string]int{}, protos: map[dexProto]int{},
 		fields: map[dexField]int{}, methods: map[dexMethod]int{}}
 	_, on := appClassCode(d)
-	if len(on.tries) != 2+len(DataPackages) {
+	// The server is chosen by the device's ABI list; os.arch is the game's under ARM translation.
+	if _, ok := d.fields[dexField{"Landroid/os/Build;", "SUPPORTED_ABIS", "[" + tString}]; !ok {
+		t.Error("Build.SUPPORTED_ABIS isn't read")
+	}
+	if _, ok := d.strs["os.arch"]; ok {
+		t.Error("os.arch is read")
+	}
+	// The shared folder is made before the server starts (else its first start uses the private one).
+	if _, ok := d.methods[dexMethod{tContext, "getExternalFilesDir", tFile, tString}]; !ok {
+		t.Error("getExternalFilesDir isn't called")
+	}
+	if len(on.tries) != 3+len(DataPackages) {
 		t.Fatalf("%d try blocks", len(on.tries))
 	}
 	for i, tr := range on.tries {
