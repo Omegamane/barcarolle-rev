@@ -1,4 +1,5 @@
-// Package store keeps per-player data in one JSON file (rewritten atomically on every change).
+// Package store keeps per-player data in one JSON file (rewritten atomically on every change), with one
+// copy a day beside it that takes over if the file is ever damaged (file.go).
 //
 // Player data is stored generically: Records maps a client UserData class name
 // (e.g. "UnitUserData") to its rows, each a field-name map. The server encodes rows with the
@@ -11,12 +12,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 )
 
 // Record is one user data row (field name -> value). Numbers come back from JSON as float64;
@@ -44,6 +45,7 @@ type User struct {
 // holding the old ones can no longer sign in (account transfer). Call it inside Update.
 func (s *Store) NewCredentials(u *User) {
 	s.data.RetiredSignatures = append(s.data.RetiredSignatures, u.UserSignatureID)
+	s.backedUp = time.Time{} // the daily copy must know the device's new login
 	u.UserSignatureID, u.CipherToken, u.LoginSessionToken = s.randHex(16), s.randHex(48), s.randHex(16)
 }
 
@@ -92,11 +94,18 @@ type Store struct {
 	path string // empty: in memory only (OpenMemory)
 	data fileData
 	rand io.Reader
+
+	backedUp time.Time // when the daily copy was made; zero: make one at the next save
 }
 
-// Open loads (or creates) the store at path.
+func newFileData() fileData { return fileData{NextOwnerID: 100001} }
+
+// Open loads (or creates) the store at path. A damaged file is replaced by its daily copy.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, data: fileData{NextOwnerID: 100001}, rand: rand.Reader}
+	s := &Store{path: path, data: newFileData(), rand: rand.Reader}
+	if st, err := os.Stat(path + backupSuffix); err == nil {
+		s.backedUp = st.ModTime()
+	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, os.MkdirAll(filepath.Dir(path), 0o755)
@@ -105,14 +114,16 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(b, &s.data); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		if err := s.restore(b, err); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
 
 // OpenMemory is an empty store that is never written to disk (replays).
 func OpenMemory() *Store {
-	return &Store{data: fileData{NextOwnerID: 100001}, rand: rand.Reader}
+	return &Store{data: newFileData(), rand: rand.Reader}
 }
 
 // SetRand replaces the source of new credentials (crypto/rand); replays fix a seed.
@@ -130,11 +141,11 @@ func (s *Store) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	if err := WriteFile(s.path, b); err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	s.backup(b)
+	return nil
 }
 
 // BySignature finds a user by userSignatureId.
@@ -206,6 +217,7 @@ func (s *Store) Create(now int64, seed func(*User)) (*User, error) {
 		seed(u)
 	}
 	s.data.Users = append(s.data.Users, u)
+	s.backedUp = time.Time{} // the daily copy must know the new login
 	return u, s.save()
 }
 

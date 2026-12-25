@@ -614,11 +614,7 @@ func (s *Server) saveCalendar(c master.Calendar) error {
 	if err := os.MkdirAll(filepath.Dir(s.cfg.CalendarPath), 0o755); err != nil {
 		return err
 	}
-	tmp := s.cfg.CalendarPath + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.cfg.CalendarPath)
+	return store.WriteFile(s.cfg.CalendarPath, b)
 }
 
 // accountExport is the export file: one account's records, without its login credentials.

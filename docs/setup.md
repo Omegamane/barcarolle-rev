@@ -57,7 +57,7 @@ The manual route, step by step, with the development server (`cmd/server`). The
    go build -o build/server ./cmd/server && ./build/server
    ```
 
-   It listens on IPv4 `0.0.0.0:8080`. Player data goes to `state/users.json` (delete it to start over) and
+   It listens on IPv4 `0.0.0.0:8080`. Player data goes to `state/users.json` (delete it to start over; `users.json.daily` beside it is the automatic copy) and
    request logs to `logs/`. Run `./build/server -h` for the flags. The admin page is at
    <http://127.0.0.1:8081/admin/>: see [Admin page and accounts](admin.md).
    If the device reaches the server at another address than the emulator's `http://10.0.2.2:8080` (a phone on

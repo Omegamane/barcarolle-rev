@@ -981,6 +981,20 @@ JSON API; the game port never serves it. Requests must name a loopback Host (no 
 - The players list notes accounts deleted in the game (owner reset) and transfer codes issued, in progress or used.
 - Tests: `TestAdmin` (guard, grant, unlock, calendar open/back, export/import, reset, delete), `master.TestCalendarShift`.
 
+## Save file (`internal/store`, since 2026-12-25)
+
+`users.json` (all accounts) is rewritten on every change, before the reply goes out: `users.json.tmp`, fsync, rename, fsync of the folder
+(`store.WriteFile`, also used for `calendar.json`). fsync costs about 10 ms per save on the emulator (2 ms without), the same while 1.2 GB is
+being copied beside it. A left-over `.tmp` is harmless. Up to v0.1.0-rc.9 there was no fsync, and an unreadable file stopped the server at start.
+
+- **Daily copy** `users.json.daily`: the data of the first save once the copy is 24 h old (its file time), and at once when an account is
+  created or gets a new login, so a device can always sign in to the copy.
+- **Damaged file** (not JSON: empty, zeros, cut short): `Open` keeps it as `users.json.damaged-<date>`, writes the copy back and logs a WARNING. Without a
+  usable copy (none, damaged too, no account) it changes nothing and the start fails as before. A *missing* file is a new start, copy or not.
+- A full disk: the call fails with 13000, the file stays, and the change is saved with the next save that works.
+- Checked 2026-12-25: 30 of 30 rewards kept with the server killed right after the answer; 80 kills during 1,188 saves, never unreadable; the game started
+  from a save file cut in half (`TestDailyCopy`, `TestDamagedFile`, `TestDamagedNoCopy`).
+
 ## Account transfer, owner reset, birthday (Phase 7, `internal/server/transfer.go`)
 
 | Endpoint | Sealed with | Request → reply | Server |

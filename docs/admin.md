@@ -40,6 +40,10 @@ The game shows changes after a screen change; restarting the app always shows ev
   (アカウント連携). The old device is then signed out.
 - **Backups on a phone:** `adb pull /sdcard/Android/data/jp.co.fanzagames.grisaia_barcarolle_x/files/barcarolle/state`
   copies every account on the phone.
+- **Automatic daily copy:** beside `state/users.json` the server keeps `users.json.daily`, renewed once a day while someone
+  plays. If the save file is ever damaged (a crash of the phone or PC, a power cut), the next start uses the copy, so at most about a day
+  of play is lost, and keeps the damaged file as `users.json.damaged-<date>`. The copy is on the same device: it doesn't
+  replace a backup of your own. To go back to it by hand, close the game, then copy it over `users.json`.
 - **Starting over:** the title screen's delete-data button gives the device a new guest. The old account stays on
   the server; the admin page shows it and can delete it.
 
