@@ -966,6 +966,36 @@ A core card is the unit's portrait in a gem, in a basket whose colour shows the 
 - Check: the known cards made the same way differ from the originals by 4.5 to 8.8 of 255 on average (`TestCoreCardsLikeOriginals` checks some of
   them). Seen in the game: item list → ユニットコア, no blank card left. Prepare takes about 3 s for all 57 bundles.
 
+## Translation (Phase 9, `cmd/translate`, `internal/translation`, `internal/prepare/translate.go`)
+
+A translation is a folder of text files without any original text: each line names its place and a hash of the original
+(the first 10 hex digits of its SHA-256). A line whose original differs is left out and reported. `translate build` makes a folder with changed copies
+of the bundles, their `bundles.json`, a manifest and `master.json`; `server -translation DIR` serves it. Without the flag
+the game is Japanese, byte for byte as before.
+
+- **Story:** every string of a script (EVSC) gets its own copy in the string table, so texts of any length can be put in. All 523
+  scripts come back byte-identical when nothing is changed. Every message is `READ_MESSAGE(speaker, text, size, 0, voice)`;
+  the whole game has one choice (`BRANCH_DISP`). `$` is a control character (`$n` = line break).
+- **Bundles** keep their name and CAB and get a new Hash128, so the client downloads them once more. Screens start from the rebuilt version if there is one.
+- **Master tables:** replaced by hash, per field. The client downloads a table only when its versionCode rises, so
+  `translation.json` (next to the player data) counts each table up when its texts change, also when the translation is
+  switched off. A copy of the player data needs a copy of this file, else a device can stay on the other language.
+- **Line breaks** are set by `build`, measured with the player's own font. `adventure/common`, in the game's units:
+
+| Text | Box | Font size | Behaviour |
+|---|---|---|---|
+| Message | 730 wide, 3 lines | 23 | never wraps by itself; the limit used is 694, because the log wraps at 664 with size 22 |
+| Synopsis (skip popup) | 520 wide, 5 lines | 24 | never wraps by itself; the limit used is 504 |
+| Speaker | 311 wide, 1 line | 22 | cut off |
+| Choice | 562 wide, 1 line | 28 | cut off |
+
+- **Rows counted in characters:** some screens break texts in code. `CommonUIUtility.moldingString` 0xB4AA34 (14 callers) can count
+  Latin letters as half a character (`calcCharArrayByteNum` 0xB4A918); `insertNewLine` 0xB49D7C (8 callers, the skill popup among them) and
+  `UnitDetailSkillPlateBaseView.setCustomSkillInfo` (`moldingOverString` 0xB49FB4) break or shorten skill texts after about 20 letters, though there is room for
+  twice as many. Not patched yet; needs a new APK.
+- Seen on the emulator 2026-12-25 with 6 adventures, `Unit`, `UnitSpecialSkill` and two screens: message box, log, skip popup, unit list, unit
+  detail, skill popup; then with the translation off: Japanese again without clearing any data.
+
 ## Admin tools (Phase 7, `internal/server/admin.go`)
 
 A second listener (`-admin`, default `127.0.0.1:8081`, loopback only) serves `/admin/` (the embedded `admin.html`) and a

@@ -12,6 +12,7 @@ Code layout, the notes, tests and the reverse-engineering tools.
 | `internal/apkpatch` | the APK patcher and signer (v1 + v2), the Go port of `tools/patch_client.py` |
 | `internal/prepare` | makes the server's files from the game's: bundle lists, asset manifest, and the recipes that rebuild never-cached screens, guides and art |
 | `internal/unity` | reads and writes the game's Unity asset bundles |
+| `cmd/translate`, `internal/translation` | makes a translation from text files and the player's own game files |
 | `cmd/replay`, `internal/replay` | regression replays: recorded client traffic played back against the current server |
 | `internal/apicodec` | the API wire format: MessagePack sealed with AES-256-CBC and a SHA-256 check |
 | `internal/master` | serves the cached master data byte for byte, plus overrides for the newer-build data |
@@ -79,6 +80,22 @@ It takes an offset (`+50w`, `+1d12h`) or a time in Japan (`"2027-01-04 04:58"`).
 clock from the server's answers. The flag refuses the default player data, calendar and logs: accounts that have seen
 the future can't go back. The game also keeps the future event dates it downloaded. So afterwards, start the normal server, press
 "Back to the normal rotation" on the admin page (this raises the tables' versions) and restart the game.
+
+## Translations
+
+A translation is a folder of tab-separated text files that hold no original text (`internal/translation` describes them). None is
+included here. With one in `translation/en`:
+
+```sh
+go build -o build/translate ./cmd/translate
+./build/translate extract story 1000101            # the original texts, to translate from; also: master TABLE, ui BUNDLE
+./build/translate stamp                            # adds the originals' hashes to new lines
+./build/translate build                            # writes build/translated/en and lists what doesn't fit
+./build/server -translation build/translated/en
+```
+
+Restart the game afterwards. Without `-translation` the game goes back to Japanese by itself. The output of `extract` and `build` comes from
+the game's files: never publish it.
 
 ## Reverse-engineering tools
 

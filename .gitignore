@@ -31,3 +31,5 @@ notes/prompts/
 notes/phase*_prompt.md
 notes/phase*_continue_prompt.md
 .claude/
+# Translations: private for now (texts derived from the game), and the working files with its original text
+/translation/
