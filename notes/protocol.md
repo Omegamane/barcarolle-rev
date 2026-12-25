@@ -1402,6 +1402,12 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     The three calls (0xF44BC4, 0xF44CE0, 0xF44EE8) go to 32 new bytes after the menu code (0x28F2538, same padding; the first PT_LOAD now ends at
     0x28F2558): `x0 = (x0 + 62135596800 + 32400) * 10^7; ret`, the ticks of a DateTime in Japan. No other caller of `makeLocalDateTime` changes:
     shown times stay in the device's clock, so the missions page says リセット AM3:00 in UTC+7. `TestJapanDateTime` runs the code in a small interpreter.
+15. **Scroll lists that went blank** (v1.23.0, 2026-12-25, both patchers). `UnityEngine.UI.ScrollRect.LateUpdate` (0x13D2374) divides by
+    `Time.unscaledDeltaTime`. A frame of 0 s during a drag gave 0/0: velocity and position became NaN, the list and its scrollbar
+    disappeared, and no drag brought them back until the screen was opened again (no exception, nothing in logcat). Later Unity versions skip such a frame.
+    Six instructions at 0x13D2428 now use max(frame time, 1/1024 s) and store `Vector2.zero` directly to make room; no new code, normal
+    frames unchanged. It is the base class of the game's scroll lists (`UIScrollRect`, `UIDrumRollScrollRect`), so any of them could be hit. Seen in 記録 on the
+    emulator: random drags blanked the list after 4, 6 and 1 rounds before, not once in 39 rounds after (same seeds). Not yet tried on a phone.
 
 ## Open items (carried into Phases 3–4)
 
