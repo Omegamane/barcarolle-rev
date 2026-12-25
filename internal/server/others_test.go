@@ -139,3 +139,45 @@ func TestCallerOf(t *testing.T) {
 		}
 	}
 }
+
+// These calls need no login, and a request has room for millions of ids: the reply must not grow with them.
+func TestOtherPlayersTooManyIDs(t *testing.T) {
+	ts, _ := newTestServer(t)
+	defer ts.Close()
+	srv := ts.Config.Handler.(*Server)
+	me := login(t, ts)
+	id := int(n(me.fetchData("OwnerInfoFetch", "ownerUniqueId")))
+	u := srv.store.ByOwner(id)
+	srv.store.Update(func() error {
+		u.Add(raidBossClass, store.Record{"raidQuestBossUniqueId": 77, "ownerUniqueId": id, "raidQuestBossState": raidBossDefeated})
+		return nil
+	})
+	anon := &client{t: t, base: ts.URL, token: apicodec.DefaultToken}
+	for _, tc := range []struct {
+		ep, key string
+		id      int
+	}{
+		{"UnitCharacterOtherListFetch", "ownerUniqueIds", id},
+		{"OtherOwnerInfoFetch", "ownerUniqueIds", id},
+		{"TargetRaidQuestBossInfoFetch", "raidQuestBossUniqueIds", 77},
+	} {
+		rows := func(times int) int {
+			ids := make([]any, times)
+			for i := range ids {
+				ids[i] = tc.id
+			}
+			r, code := anon.call("POST", tc.ep, msgpack.Map{{Key: tc.key, Value: ids}})
+			if code != "0" {
+				t.Fatalf("%s: code %s", tc.ep, code)
+			}
+			return len(get(r, "datas").([]any))
+		}
+		one := rows(1)
+		if one == 0 || rows(5) != 5*one { // the client repeats some ids
+			t.Errorf("%s: %d rows for one id, %d for five", tc.ep, one, rows(5))
+		}
+		if got := rows(5 * maxLookupIDs); got != maxLookupIDs*one {
+			t.Errorf("%s: %d rows for %d ids, want %d", tc.ep, got, 5*maxLookupIDs, maxLookupIDs*one)
+		}
+	}
+}

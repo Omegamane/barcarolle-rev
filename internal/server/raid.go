@@ -831,7 +831,7 @@ func handleRaidQuestReliefRequestLotteryDraw(s *Server, c *call) (any, int) {
 // them (auth false, no session: a public read by id). The boss list popup and the battle result read
 // HP left and damage from here.
 func handleTargetRaidQuestBossInfoFetch(s *Server, c *call) (any, int) {
-	ids := c.ints("raidQuestBossUniqueIds")
+	ids := c.lookupIDs("raidQuestBossUniqueIds")
 	now := s.cfg.Now().Unix()
 	users := s.store.Users()
 	datas := []any{}

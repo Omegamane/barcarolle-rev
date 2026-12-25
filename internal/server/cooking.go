@@ -720,7 +720,7 @@ func intsAny(ids []int) []any {
 // profiles); the generic reply would return the caller's own record.
 func handleOtherOwnerInfoFetch(s *Server, c *call) (any, int) {
 	var rows []any
-	for _, id := range c.ints("ownerUniqueIds") {
+	for _, id := range c.lookupIDs("ownerUniqueIds") {
 		if o := s.store.ByOwner(id); o != nil {
 			if r := o.First("OwnerUserData"); r != nil {
 				rows = append(rows, s.schemas.Row("OwnerUserData", r))
@@ -741,7 +741,7 @@ func handleUnitCharacterOtherListFetch(s *Server, c *call) (any, int) {
 	const cls = "UnitCharacterUserData"
 	caller := s.callerOf(c)
 	var owners []*store.User
-	for _, id := range c.ints("ownerUniqueIds") {
+	for _, id := range c.lookupIDs("ownerUniqueIds") {
 		if o := s.store.ByOwner(id); o != nil {
 			owners = append(owners, o)
 		}

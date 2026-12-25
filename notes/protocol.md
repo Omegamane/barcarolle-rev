@@ -1337,6 +1337,13 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
         code is in no log, APK or player package. The page writes only text, never HTML. Fixed: the age check after the body.
         `TestAdminLink`, `TestAdminLinkChanges`; govulncheck and
         Defender clean; the replayed sessions answer as before.
+    - **Recheck for v0.1.0-rc.10 (2026-12-25; not signed off by the user yet):** the changes since rc.9 are the Phase 8 fixes in the
+      server, client patch 14 (Japan time) and the safer save file. No new permission, program start, listener or outside connection; `-clock` exists in
+      `cmd/server` only. One finding, fixed: three calls that need no login (`OtherOwnerInfoFetch`, `UnitCharacterOtherListFetch`,
+      `TargetRaidQuestBossInfoFetch`) answered with rows for every id sent, so one request with millions of ids could use up the server's
+      memory (another app on the phone, or the network with `-lan`). They now read 1,000 ids at most (`lookupIDs`); the client asks for a few.
+      To know: `users.json.daily` and `users.json.damaged-*` hold login tokens like `users.json`, in the same folder with the same
+      rights, and a deleted account can stay in the daily copy until the next one.
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

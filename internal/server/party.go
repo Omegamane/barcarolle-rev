@@ -102,6 +102,17 @@ func (c *call) ints(key string) []int {
 	return out
 }
 
+// maxLookupIDs is far more than the client ever asks for at once (a page of a ranking, a few sellers).
+const maxLookupIDs = 1000
+
+// lookupIDs is ints for calls without a session that answer with rows per id, cut at maxLookupIDs: a request
+// has room for millions of ids, and the reply to those would use up the memory. Repeated ids stay (the
+// client sends some: one player selling several materials).
+func (c *call) lookupIDs(key string) []int {
+	ids := c.ints(key)
+	return ids[:min(len(ids), maxLookupIDs)]
+}
+
 // setSlots writes ids into fields prefix1..prefixN (missing entries become 0).
 func setSlots(r store.Record, prefix string, ids []int, n int) {
 	for i := 0; i < n; i++ {
