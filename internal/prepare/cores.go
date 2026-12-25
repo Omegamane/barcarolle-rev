@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 )
 
 // The unit core cards (ui/card/unit_core): a unit's portrait in a gem, in a basket whose colour shows the
@@ -60,6 +61,7 @@ type newCore struct {
 func coreName(unit int) string {
 	return fmt.Sprintf("ui/card/unit_core/cor_uni_cad_%04d.assetbundle", unit)
 }
+func isCore(name string) bool { return strings.HasPrefix(name, "ui/card/unit_core/") }
 func portraitName(unit int) string {
 	return fmt.Sprintf("ui/card/user_icon/prf_unt_%04d.assetbundle", unit)
 }
@@ -188,16 +190,27 @@ func (a *artwork) placed(p portraitAt) []tone {
 // of the portrait there. empty is the card without a portrait.
 type coreMix [cardSize * cardSize][3]struct{ empty, veil, share float32 }
 
-// learnCores fits the mix to the cached cards.
+// learnCores fits the mix to the cached cards. Damaged ones are left out.
 func (r *rebuilder) learnCores() *coreMix {
-	list := r.samples()
-	cards, arts := make([]*artwork, len(list)), make([][]tone, len(list))
-	var colour, alpha [3]float64 // of the portraits, in the opening
-	for i, s := range list {
-		cards[i], arts[i] = r.readArt(coreName(s.unit)), r.readArt(portraitName(s.unit)).placed(s)
-		if cards[i].w != cardSize || cards[i].h != cardSize {
-			failf("%s isn't %dx%d", coreName(s.unit), cardSize, cardSize)
+	var cards []*artwork
+	var arts [][]tone
+	for _, s := range r.samples() {
+		err := attempt(func() {
+			card, art := r.readArt(coreName(s.unit)), r.readArt(portraitName(s.unit)).placed(s)
+			if card.w != cardSize || card.h != cardSize {
+				failf("it isn't %dx%d", cardSize, cardSize)
+			}
+			cards, arts = append(cards, card), append(arts, art)
+		})
+		if err != nil {
+			fmt.Fprintf(r.log, "core card of unit %d not used: %v\n", s.unit, err)
 		}
+	}
+	if len(cards) < minCoreSamples {
+		failf("only %d core cards to learn from", len(cards))
+	}
+	var colour, alpha [3]float64 // of the portraits, in the opening
+	for i := range arts {
 		for y := 50; y < 130; y++ {
 			for x := 50; x < 150; x++ {
 				for k := range 3 {
@@ -207,7 +220,7 @@ func (r *rebuilder) learnCores() *coreMix {
 			}
 		}
 	}
-	mix, weight := new(coreMix), make([]float64, len(list))
+	mix, weight := new(coreMix), make([]float64, len(cards))
 	for i := range mix {
 		for k := range 3 {
 			for j := range weight {
@@ -216,7 +229,7 @@ func (r *rebuilder) learnCores() *coreMix {
 			var fit [3]float64
 			for round := range 4 { // cards that don't fit count less each time
 				a, b := [3][3]float64{{1e-6}, {0, 0.3}, {0, 0, 0.3}}, [3]float64{}
-				for j := range list {
+				for j := range cards {
 					v, want := [3]float64{1, float64(arts[j][i][3]), float64(arts[j][i][k])}, float64(cards[j].pix[i][k])
 					if round > 0 {
 						weight[j] = 1 / max(1, math.Abs(fit[0]+fit[1]*v[1]+fit[2]*v[2]-want)/0.03)

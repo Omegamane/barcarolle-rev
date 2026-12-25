@@ -962,7 +962,7 @@ A core card is the unit's portrait in a gem, in a basket whose colour shows the 
   How basket, gem and portrait mix is worked out per pixel from the 53 gold cards that have both pictures: card = empty card + veil × portrait's
   alpha + share × portrait's colour, outliers dropped. Tuned by eye: the share is raised by a fifth, and the gem's facets are left out over the face.
 - The code holds only numbers (where the portrait lies in each of the 53 cards), no art. An original the player has is never replaced; with fewer
-  than 25 of the 53, or without a source picture, that card stays blank as before.
+  than 25 of the 53, or without a source picture, that card stays blank as before. A damaged file costs only its own card.
 - Check: the known cards made the same way differ from the originals by 4.5 to 8.8 of 255 on average (`TestCoreCardsLikeOriginals` checks some of
   them). Seen in the game: item list → ユニットコア, no blank card left. Prepare takes about 3 s for all 57 bundles.
 
@@ -1358,6 +1358,10 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       memory (another app on the phone, or the network with `-lan`). They now read 1,000 ids at most (`lookupIDs`); the client asks for a few.
       To know: `users.json.daily` and `users.json.damaged-*` hold login tokens like `users.json`, in the same folder with the same
       rights, and a deleted account can stay in the daily copy until the next one.
+    - **Recheck for v0.1.0-rc.11 (2026-12-25, not signed off yet; the accepted risks above still apply):** since rc.10 only `barcarolle prepare` changed (the unit
+      core cards); server, patches and phone code are the same. It reads bundles by fixed names from the player's copy and writes only to its own
+      `rebuilt` folder: no new permission, program start, listener or connection. One finding, fixed: a damaged core card or portrait (about 80 files,
+      read for the first time) would have stopped the whole step; now only that card is left out (`TestCoreCardsUnreadable`).
 
     **Verified on the emulator 2026-12-08:** the x86_64 server ran as the game's child process, the game booted and
     reached home as guest 100009 (seeded accounts). There were 157 requests: every API call returned error code 0, and

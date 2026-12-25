@@ -89,12 +89,17 @@ func Rebuild(deps, cache, out string, log io.Writer) error {
 	}
 	wg.Wait()
 	for i, n := range names {
-		if errs[i] != nil {
+		if errs[i] != nil && !isCore(n) {
 			return fmt.Errorf("%s: %w", n, errs[i])
 		}
 	}
 	var old []Bundle
 	for i, n := range names {
+		if errs[i] != nil { // only a picture: the rest works without it
+			fmt.Fprintf(log, "left out %s: %v\n", n, errs[i])
+			delete(index, n)
+			continue
+		}
 		if o, ok := index[n]; ok && o.Hash != built[i].Hash {
 			o.Name = &n
 			old = append(old, o)
@@ -112,6 +117,12 @@ func Rebuild(deps, cache, out string, log io.Writer) error {
 }
 
 func (r *rebuilder) run(rc recipe) (b Bundle, err error) {
+	err = attempt(func() { b = rc.build(r.open(rc.template)) })
+	return
+}
+
+// attempt runs f and returns what it panics with as an error.
+func attempt(f func()) (err error) {
 	defer func() {
 		switch x := recover().(type) {
 		case nil:
@@ -121,7 +132,8 @@ func (r *rebuilder) run(rc recipe) (b Bundle, err error) {
 			err = fmt.Errorf("the game files aren't as expected: %v", x)
 		}
 	}()
-	return rc.build(r.open(rc.template)), nil
+	f()
+	return
 }
 
 type syncWriter struct {

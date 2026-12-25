@@ -5,7 +5,9 @@ import (
 	"maps"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -97,4 +99,37 @@ func TestCoreRecipes(t *testing.T) {
 	if n := len(r.coreRecipes()); n != 0 {
 		t.Errorf("%d cards from too few originals", n)
 	}
+}
+
+// Core cards that can't be read cost only themselves: the screens are still rebuilt.
+func TestCoreCardsUnreadable(t *testing.T) {
+	r, dir := coreRebuilder(t), t.TempDir()
+	unreadable := func(names ...string) {
+		for _, n := range names {
+			b := r.deps[n]
+			b.Hash = strings.Repeat("0", 32) // no such file
+			r.deps[n] = b
+		}
+	}
+	rebuild := func(want int, wantLog string) {
+		t.Helper()
+		deps, out, log := filepath.Join(dir, "deps.json"), filepath.Join(dir, "out"), &strings.Builder{}
+		if err := writeJSON(deps, r.deps); err != nil {
+			t.Fatal(err)
+		}
+		if err := Rebuild(deps, r.cache, out, log); err != nil {
+			t.Fatal(err)
+		}
+		index := map[string]Bundle{}
+		if err := readJSON(filepath.Join(out, "bundles.json"), &index); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(index) - len(recipes); got != want || !strings.Contains(log.String(), wantLog) {
+			t.Errorf("%d core cards, want %d and %q in the log:\n%s", got, want, wantLog, log)
+		}
+	}
+	unreadable(portraitName(1), coreName(2)) // one to make, one to learn from
+	rebuild(26, "core card of unit 2 not used")
+	unreadable(coreName(goldCard)) // the template
+	rebuild(0, "left out "+coreName(4))
 }
