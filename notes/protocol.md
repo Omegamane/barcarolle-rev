@@ -1374,7 +1374,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       core cards); server, patches and phone code are the same. It reads bundles by fixed names from the player's copy and writes only to its own
       `rebuilt` folder: no new permission, program start, listener or connection. One finding, fixed: a damaged core card or portrait (about 80 files,
       read for the first time) would have stopped the whole step; now only that card is left out (`TestCoreCardsUnreadable`).
-    - **Recheck for v0.1.0-rc.12 (2026-12-25, not signed off yet; the accepted risks above still apply):** since rc.11 the start-up class (server chosen by
+    - **Recheck for v0.1.0-rc.12 (2026-12-25, signed off by the user the same day; the accepted risks above still apply):** since rc.11 the start-up class (server chosen by
       `Build.SUPPORTED_ABIS`, `getExternalFilesDir` called first) and the server's handling of bundle files on the phone changed. The app differs
       from rc.11's only in our server binaries, `classes2.dex`, `admin-link` and the signature files; the manifest is the same, byte for byte. No new
       permission, program start, listener or connection. What the new code deletes: its own unfinished files, a pushed bundle the game already has, and
