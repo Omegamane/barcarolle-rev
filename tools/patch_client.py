@@ -22,8 +22,8 @@ profile whose original bytes match the input APK is used (offsets below are v1.0
      Aiad ad-tracker boot, and calls complete() directly, which launches UnityPlayerProxyActivity.
      complete() no longer sends the DMM page-view ping. Dex SHA-1 and Adler-32 are recomputed.
   v1.23.0 only (lib_extras_1230): the title screen's transfer button, transfer codes over HTTP, header menu entries
-     引き継ぎコード and タイトルへ, and with --skip-tutorial-battles the prologue without its two
-     training battles (otherwise their guide bundles come from barcarolle prepare).
+     引き継ぎコード and タイトルへ, the day border (05:00) in Japan time as on the server, and with
+     --skip-tutorial-battles the prologue without its two training battles (otherwise their guide bundles come from barcarolle prepare).
 
 Then it rewrites the zip itself: untouched entries are copied as raw compressed bytes,
 patched ones are recompressed with their original method, stored entries are aligned
@@ -142,6 +142,25 @@ def a_str_x_pre(rt, rn, off):  # str xt, [xn, #off]!
     return 0xF8000C00 | _imm(off, 8, "str pre") << 12 | rn << 5 | rt
 
 
+def a_movz_x(rd, imm):  # mov xd, #imm
+    return 0xD2800000 | _imm(imm, 16, "movz") << 5 | rd
+
+
+def a_movk_x(rd, imm, shift):  # movk xd, #imm, lsl #shift
+    return 0xF2800000 | (shift // 16) << 21 | _imm(imm, 16, "movk") << 5 | rd
+
+
+def a_add_x(rd, rn, rm):  # add xd, xn, xm
+    return 0x8B000000 | rm << 16 | rn << 5 | rd
+
+
+def a_mul_x(rd, rn, rm):  # mul xd, xn, xm
+    return 0x9B007C00 | rm << 16 | rn << 5 | rd
+
+
+A_RET = 0xD65F03C0
+
+
 def a_branch(pc, target, link):  # b / bl
     d = (target - pc) >> 2
     if not -(1 << 25) <= d < (1 << 25):
@@ -177,6 +196,20 @@ TUTORIAL_INITIALIZE = 0x1D9C834       # UITutorialManager.initialize (reloads Ow
 IS_DMM_ENV = 0xFB3010                 # PlatformTypeExtensions.isDmmEnvironment(PlatformType)
 TRANSFER_ISSUE_DMM = 0x1DFF82C        # TransferCodeIssueTask.initialize: bl isDmmEnvironment(current platform)
 TRANSFER_VERIFY_DMM = 0x1DFFF2C       # TransferCodeVerifyTask.initialize: same
+MAKE_LOCAL_DATE_TIME = 0x1D4F9AC      # UnixTime.makeLocalDateTime(UnixTime): the device's time zone
+DAY_BORDERS = (0xF44BC4, 0xF44CE0, 0xF44EE8)  # DailyCheckUtility.calculateNext{Daily,Weekly,Monthly}UpdateBorderTime: bl it
+
+
+def japan_date_time() -> bytes:
+    """The DateTime of Unix time x0 in Japan (UTC+9, no daylight saving): ticks = (x0 + seconds from year 1 to 1970 +
+    9 h) * 10^7. Only touches x0 and x8."""
+    offset, per_second = 62135596800 + 9 * 3600, 10_000_000
+    return struct.pack("<8I",
+                       a_movz_x(8, offset & 0xFFFF), a_movk_x(8, offset >> 16 & 0xFFFF, 16), a_movk_x(8, offset >> 32, 32),
+                       a_add_x(0, 0, 8),
+                       a_movz_x(8, per_second & 0xFFFF), a_movk_x(8, per_second >> 16, 16),
+                       a_mul_x(0, 0, 8),
+                       A_RET)
 
 
 def menu_cave():
@@ -289,16 +322,22 @@ def lib_extras_1230(b: bytearray, skip_battles: bool = False):
     code = menu_cave()
     put(CAVE, bytes(len(code)), code, "menu code")
     put(CCTOR_HOOK, w(a_ldr_x(8, 21, 0)), w(a_branch(CCTOR_HOOK, CAVE, False)), "menu hook")
+    # The server's day, week and month change at 05:00 in Japan; the client used 05:00 in the device's time zone, so
+    # outside Japan an open game offered missions the server had already reset (E41002). Displayed times stay local.
+    jst, jst_code = CAVE + len(code), japan_date_time()
+    put(jst, bytes(len(jst_code)), jst_code, "Japan time code")
+    for site in DAY_BORDERS:
+        put(site, w(a_branch(site, MAKE_LOCAL_DATE_TIME, True)), w(a_branch(site, jst, True)), "day border in Japan time")
     # Grow the first PT_LOAD (R-X, file offset = vaddr) over the code; the next segment starts at
     # file 0x28F2C60 / vaddr 0x28F3C60, so nothing overlaps.
     phoff, = struct.unpack_from("<Q", b, 0x20)
     p_type, _, p_off, p_vaddr, _, p_filesz, p_memsz = struct.unpack_from("<IIQQQQQ", b, phoff)
-    end = CAVE + len(code)
+    end = jst + len(jst_code)
     if (p_type, p_off, p_vaddr, p_filesz, p_memsz) != (1, 0, 0, 0x28F2444, 0x28F2444):
         raise PatchError(f"{LIB}: first PT_LOAD is not the expected one")
     nxt_off, = struct.unpack_from("<Q", b, phoff + 56 + 8)
     if end > nxt_off:
-        raise PatchError("menu code overruns the next segment")
+        raise PatchError("added code overruns the next segment")
     struct.pack_into("<QQ", b, phoff + 32, end, end)
 
 

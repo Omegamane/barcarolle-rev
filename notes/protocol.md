@@ -433,16 +433,15 @@ shop 124), ten 10-pulls on 感謝ガチャ (+100 in shop 169), GachaPointList re
   PresentUserData has no box-kind field. `PresentReceive {presentBoxKind, presentUniqueIds}` →
   `{presentHistoryUniqueIds}`; the client refreshes by the rewards' kinds (`createTaskAtPresentReceiveResult`).
   Errors 29000 not exists, 29001 having limit, 29002 expired. Server: receivableTerm = +180 days (our choice).
-- The client works out the day border in the **device's** time zone (`DailyCheckUtility.calculateNextDailyUpdateBorderTime` 0xf44b4c,
-  `makeLocalDateTime`): the missions' remaining time and its date-change check follow local 05:00, the server resets at 05:00 JST.
-  From the code this can't loop: the server stamps `lastUpdateTime` on every DailyCheck.
-  **Seen 2026-12-25 with a moved clock on a UTC+7 device (open, finding 19):** between 05:00 JST and 05:00 device time an open game still
-  shows the old day's missions as claimable, and the claim gets 41002 (通信エラー). A restart fixes the lists. At 05:00 device time the
-  game shows 日付が変わりました and sends one DailyCheck; no loop. The gap is JST minus the device's offset: 2 h in UTC+7, 8 h in UTC+1, 14 h
-  in UTC-5. The weekday check of the special quests (`SpecialQuestMasterData.isOpen` 0x10A0378) is local too, without effect: all 19 are
-  open every day (`openDayOfWeekTargets` 127).
-  Local time enters by `UnixTime.makeLocalDateTime` calls at 0xF44BC4 (daily), 0xF44CE0 (weekly), 0xF44EE8 (monthly);
-  the borders only use hour, minute and second (and the date), so a JST version there would be enough. Displayed event times can stay local.
+- **Day border.** The original client works it out in the **device's** time zone (`DailyCheckUtility.calculateNextDailyUpdateBorderTime` 0xf44b4c,
+  `makeLocalDateTime`), the server resets at 05:00 JST. Since 2026-12-25 the client is patched to JST ("Client patches needed", 14; v1.23.0 only).
+  Before that, on a UTC+7 device with a moved clock: between 05:00 JST and 05:00 device time an open game showed the old day's missions as
+  claimable and the claim got 41002 (通信エラー), until a restart. The gap is JST minus the device's offset (2 h in UTC+7, 8 h in UTC+1, 14 h in UTC-5).
+  Seen with the patch, 2026-12-28 04:51-05:03 JST: リセット AM3:00, あと6分; after 05:00 the first screen change shows 日付が変わりました and sends one
+  DailyCheck, then daily and weekly missions are at 0 (あと23時間, あと6日). **Left as in the original:** only a scene change checks the date
+  (`AppSceneInterrupter`), so a missions page left open across the border still gets 41002 on a claim; leaving the page renews it.
+  The weekday check of the special quests (`SpecialQuestMasterData.isOpen` 0x10A0378) is local too, without effect: all 19 are open every day
+  (`openDayOfWeekTargets` 127).
 - `DailyCheck` (no reply keys) refetches DailyInfo, WeeklyInfo, MissionProgress, OwnerRecordInfo, GachaBuyRecord, ...
   Server: resets DailyUserData / WeeklyUserData counters and daily/weekly missions at the 05:00 / Monday border and
   counts login days (`totalLoginDays`, `continuousLoginDays`, `bestContinuousLoginDays`; last counted day kept as an
@@ -1339,6 +1338,11 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     (2021.1.28f1) has the hole. The option's first byte (arm64 `0xD5B2F0`, armv7 `0xB44AFE` in v1.23.0) is now `C0`,
     which another app's Java string can't produce there. Unity's patcher for finished APKs changes the same byte, to `8`.
     Checked byte for byte and booted on the emulator; the attack itself wasn't tried (Windows Defender blocks the command).
+14. **Day border in Japan time** (v1.23.0, 2026-12-25, both patchers; finding 19 of Phase 8). `DailyCheckUtility.calculateNext{Daily,Weekly,Monthly}UpdateBorderTime`
+    read the clock with `UnixTime.makeLocalDateTime` (0x1D4F9AC), so the border was 05:00 in the device's time zone and the server's 05:00 JST.
+    The three calls (0xF44BC4, 0xF44CE0, 0xF44EE8) go to 32 new bytes after the menu code (0x28F2538, same padding; the first PT_LOAD now ends at
+    0x28F2558): `x0 = (x0 + 62135596800 + 32400) * 10^7; ret`, the ticks of a DateTime in Japan. No other caller of `makeLocalDateTime` changes:
+    shown times stay in the device's clock, so the missions page says リセット AM3:00 in UTC+7. `TestJapanDateTime` runs the code in a small interpreter.
 
 ## Open items (carried into Phases 3–4)
 

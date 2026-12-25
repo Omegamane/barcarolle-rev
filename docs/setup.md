@@ -47,7 +47,7 @@ The manual route, step by step, with the development server (`cmd/server`). The
    (keep it so `adb install -r` can upgrade later). The patches force guest login, change the server
    URL, allow plain HTTP and skip the DMM SDK's online start-up. For v1.23.0 they also bring back the title
    screen's transfer button, send transfer codes over plain HTTP instead of the DMM SDK, add 引き継ぎコード (transfer code) and
-   タイトルへ (back to the title) to the menu, and
+   タイトルへ (back to the title) to the menu, reset the day at 05:00 Japan time like the server (not the device's 05:00), and
    keep the prologue's two training battles, whose guide scripts and tap overlays were never cached: step 2
    builds stand-ins (new guide text; `-skip-tutorial-battles` skips the battles instead). `notes/protocol.md` ("Client patches needed") lists them all.
 

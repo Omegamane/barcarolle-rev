@@ -28,6 +28,12 @@ func aStrX(rt, rn, off int) uint32 {
 func aStrW(rt, rn, off int) uint32 {
 	return 0xB9000000 | imm(off/4, 12, "str")<<10 | uint32(rn)<<5 | uint32(rt)
 }
+func aMovzX(rd, v int) uint32 { return 0xD2800000 | imm(v, 16, "movz")<<5 | uint32(rd) }
+func aMovkX(rd, v, shift int) uint32 {
+	return 0xF2800000 | uint32(shift/16)<<21 | imm(v, 16, "movk")<<5 | uint32(rd)
+}
+func aAddX(rd, rn, rm int) uint32 { return 0x8B000000 | uint32(rm)<<16 | uint32(rn)<<5 | uint32(rd) }
+func aMulX(rd, rn, rm int) uint32 { return 0x9B007C00 | uint32(rm)<<16 | uint32(rn)<<5 | uint32(rd) }
 func aStrXPre(rt, rn, off int) uint32 {
 	return 0xF8000C00 | imm(off, 8, "str pre")<<12 | uint32(rn)<<5 | uint32(rt)
 }
@@ -49,7 +55,9 @@ func aAdrp(pc, rd, target int) uint32 {
 	return 0x90000000 | uint32(d&3)<<29 | uint32((d>>2)&0x7FFFF)<<5 | uint32(rd)
 }
 
-// v1.23.0 functions and data (Il2CppDumper names; notes/protocol.md, "Client patches needed", 7-10).
+const aRet = 0xD65F03C0
+
+// v1.23.0 functions and data (Il2CppDumper names; notes/protocol.md, "Client patches needed", 7-10 and 14).
 const (
 	concatFn           = 0x18BE130 // System.String.Concat(string, string)
 	objectNew          = 0x92D5B4  // il2cpp_codegen_object_new(Il2CppClass*)
@@ -70,6 +78,10 @@ const (
 	isDmmEnv           = 0xFB3010  // PlatformTypeExtensions.isDmmEnvironment(PlatformType)
 	transferIssueDmm   = 0x1DFF82C // TransferCodeIssueTask.initialize: bl isDmmEnvironment(current platform)
 	transferVerifyDmm  = 0x1DFFF2C // TransferCodeVerifyTask.initialize: same
+	makeLocalDateTime  = 0x1D4F9AC // UnixTime.makeLocalDateTime(UnixTime): the device's time zone
+	dailyBorder        = 0xF44BC4  // DailyCheckUtility.calculateNextDailyUpdateBorderTime: bl makeLocalDateTime
+	weeklyBorder       = 0xF44CE0  // calculateNextWeeklyUpdateBorderTime: same
+	monthlyBorder      = 0xF44EE8  // calculateNextMonthlyUpdateBorderTime: same
 )
 
 var (
@@ -144,6 +156,18 @@ func menuCave() []byte {
 	return a.bytes()
 }
 
+// japanDateTime returns the DateTime of Unix time x0 in Japan (UTC+9, no daylight saving):
+// ticks = (x0 + seconds from year 1 to 1970 + 9 h) * 10^7. It only touches x0 and x8.
+func japanDateTime() []byte {
+	const offset, perSecond = 62135596800 + 9*3600, 10000000
+	return w32(
+		aMovzX(8, offset&0xFFFF), aMovkX(8, offset>>16&0xFFFF, 16), aMovkX(8, offset>>32, 32),
+		aAddX(0, 0, 8),
+		aMovzX(8, perSecond&0xFFFF), aMovkX(8, perSecond>>16, 16),
+		aMulX(0, 0, 8),
+		aRet)
+}
+
 func w32(ws ...uint32) []byte {
 	b := make([]byte, 4*len(ws))
 	for i, w := range ws {
@@ -153,7 +177,8 @@ func w32(ws ...uint32) []byte {
 }
 
 // libExtras1230: the title transfer button, transfer codes over HTTP, two header menu entries, the
-// tutorial fixes, and (only with skipBattles) the prologue without its two training battles.
+// tutorial fixes, the day border in Japan time, and (only with skipBattles) the prologue without its two
+// training battles.
 func libExtras1230(b []byte, skipBattles bool) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -199,6 +224,12 @@ func libExtras1230(b []byte, skipBattles bool) (err error) {
 	code := menuCave()
 	put(cave, make([]byte, len(code)), code, "menu code")
 	put(cctorHook, w32(aLdrX(8, 21, 0)), w32(aBranch(cctorHook, cave, false)), "menu hook")
+	// The server's day, week and month change at 05:00 in Japan; the client used 05:00 in the device's time zone.
+	jst := cave + len(code)
+	put(jst, make([]byte, len(japanDateTime())), japanDateTime(), "Japan time code")
+	for _, off := range []int{dailyBorder, weeklyBorder, monthlyBorder} {
+		put(off, w32(aBranch(off, makeLocalDateTime, true)), w32(aBranch(off, jst, true)), "day border in Japan time")
+	}
 	// Grow the first PT_LOAD (R-X, file offset = vaddr) over the code.
 	phoff := int(binary.LittleEndian.Uint64(b[0x20:]))
 	ph := b[phoff:]
@@ -207,12 +238,12 @@ func libExtras1230(b []byte, skipBattles bool) (err error) {
 	pVaddr := binary.LittleEndian.Uint64(ph[16:])
 	pFilesz := binary.LittleEndian.Uint64(ph[32:])
 	pMemsz := binary.LittleEndian.Uint64(ph[40:])
-	end := uint64(cave + len(code))
+	end := uint64(jst + len(japanDateTime()))
 	if pType != 1 || pOff != 0 || pVaddr != 0 || pFilesz != 0x28F2444 || pMemsz != 0x28F2444 {
 		return errf("%s: first PT_LOAD is not the expected one", LibName)
 	}
 	if nxt := binary.LittleEndian.Uint64(b[phoff+56+8:]); end > nxt {
-		return errf("menu code overruns the next segment")
+		return errf("added code overruns the next segment")
 	}
 	binary.LittleEndian.PutUint64(ph[32:], end)
 	binary.LittleEndian.PutUint64(ph[40:], end)
