@@ -1358,7 +1358,7 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
       memory (another app on the phone, or the network with `-lan`). They now read 1,000 ids at most (`lookupIDs`); the client asks for a few.
       To know: `users.json.daily` and `users.json.damaged-*` hold login tokens like `users.json`, in the same folder with the same
       rights, and a deleted account can stay in the daily copy until the next one.
-    - **Recheck for v0.1.0-rc.11 (2026-12-25, not signed off yet; the accepted risks above still apply):** since rc.10 only `barcarolle prepare` changed (the unit
+    - **Recheck for v0.1.0-rc.11 (2026-12-25, signed off by the user the same day; the accepted risks above still apply):** since rc.10 only `barcarolle prepare` changed (the unit
       core cards); server, patches and phone code are the same. It reads bundles by fixed names from the player's copy and writes only to its own
       `rebuilt` folder: no new permission, program start, listener or connection. One finding, fixed: a damaged core card or portrait (about 80 files,
       read for the first time) would have stopped the whole step; now only that card is left out (`TestCoreCardsUnreadable`).
