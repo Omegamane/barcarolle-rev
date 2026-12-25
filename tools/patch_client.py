@@ -196,6 +196,9 @@ TUTORIAL_INITIALIZE = 0x1D9C834       # UITutorialManager.initialize (reloads Ow
 IS_DMM_ENV = 0xFB3010                 # PlatformTypeExtensions.isDmmEnvironment(PlatformType)
 TRANSFER_ISSUE_DMM = 0x1DFF82C        # TransferCodeIssueTask.initialize: bl isDmmEnvironment(current platform)
 TRANSFER_VERIFY_DMM = 0x1DFFF2C       # TransferCodeVerifyTask.initialize: same
+SCROLL_LATE_UPDATE = 0x13D2428        # ScrollRect.LateUpdate: bl get_unscaledDeltaTime ... stp Vector2.zero
+UNSCALED_DELTA_TIME = 0x13E9494       # Time.get_unscaledDeltaTime
+VECTOR2_ZERO = 0x13DF128              # Vector2.get_zero
 MAKE_LOCAL_DATE_TIME = 0x1D4F9AC      # UnixTime.makeLocalDateTime(UnixTime): the device's time zone
 DAY_BORDERS = (0xF44BC4, 0xF44CE0, 0xF44EE8)  # DailyCheckUtility.calculateNext{Daily,Weekly,Monthly}UpdateBorderTime: bl it
 
@@ -318,6 +321,20 @@ def lib_extras_1230(b: bytearray, skip_battles: bool = False):
     for site, what in ((TRANSFER_ISSUE_DMM, "transfer code issue over HTTP"),
                        (TRANSFER_VERIFY_DMM, "transfer code verify over HTTP")):
         put(site, w(a_branch(site, IS_DMM_ENV, True)), w(a_mov_wzr(0)), what)
+    # ScrollRect.LateUpdate divides by the frame time (Unity guards this in later versions): dragging during a frame of
+    # 0 s made the scroll position NaN, and the list stayed blank until its screen was opened again. The frame time is now
+    # at least 1/1024 s; Vector2.zero is stored directly to make room.
+    pc = SCROLL_LATE_UPDATE
+    put(pc,
+        w(a_mov_x(0, 31)) + w(a_branch(pc + 4, UNSCALED_DELTA_TIME, True)) + w(a_mov_x(0, 31)) + w(0xFD0003E0)
+        + w(a_branch(pc + 16, VECTOR2_ZERO, True)) + w(0x2D3307A0),  # str d0, [sp]; bl; stp s0, s1, [x29, #-0x68]
+        w(a_branch(pc, UNSCALED_DELTA_TIME, True))
+        + w(0x52A75008)   # mov w8, #0x3a800000 (1/1024)
+        + w(0x1E270101)   # fmov s1, w8
+        + w(0x1E214800)   # fmax s0, s0, s1
+        + w(0xFD0003E0)   # str d0, [sp]
+        + w(0xF81983BF),  # stur xzr, [x29, #-0x68]
+        "scroll lists survive a frame of 0 s")
     put(CCTOR_ARRAY_LEN, w(a_movz_w(1, 11)), w(a_movz_w(1, 13)), "menu array 11 -> 13")
     code = menu_cave()
     put(CAVE, bytes(len(code)), code, "menu code")

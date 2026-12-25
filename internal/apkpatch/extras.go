@@ -78,6 +78,9 @@ const (
 	isDmmEnv           = 0xFB3010  // PlatformTypeExtensions.isDmmEnvironment(PlatformType)
 	transferIssueDmm   = 0x1DFF82C // TransferCodeIssueTask.initialize: bl isDmmEnvironment(current platform)
 	transferVerifyDmm  = 0x1DFFF2C // TransferCodeVerifyTask.initialize: same
+	scrollLateUpdate   = 0x13D2428 // ScrollRect.LateUpdate: bl get_unscaledDeltaTime ... stp Vector2.zero
+	unscaledDeltaTime  = 0x13E9494 // Time.get_unscaledDeltaTime
+	vector2Zero        = 0x13DF128 // Vector2.get_zero
 	makeLocalDateTime  = 0x1D4F9AC // UnixTime.makeLocalDateTime(UnixTime): the device's time zone
 	dailyBorder        = 0xF44BC4  // DailyCheckUtility.calculateNextDailyUpdateBorderTime: bl makeLocalDateTime
 	weeklyBorder       = 0xF44CE0  // calculateNextWeeklyUpdateBorderTime: same
@@ -220,6 +223,19 @@ func libExtras1230(b []byte, skipBattles bool) (err error) {
 	}{{transferIssueDmm, "transfer code issue over HTTP"}, {transferVerifyDmm, "transfer code verify over HTTP"}} {
 		put(s.off, w32(aBranch(s.off, isDmmEnv, true)), w32(aMovWzr(0)), s.what)
 	}
+	// ScrollRect.LateUpdate divides by the frame time (Unity guards this in later versions): dragging during a frame of
+	// 0 s made the scroll position NaN, and the list stayed blank until its screen was opened again. The frame time is now
+	// at least 1/1024 s; Vector2.zero is stored directly to make room.
+	put(scrollLateUpdate,
+		w32(aMovX(0, 31), aBranch(scrollLateUpdate+4, unscaledDeltaTime, true), aMovX(0, 31), 0xFD0003E0,
+			aBranch(scrollLateUpdate+16, vector2Zero, true), 0x2D3307A0), // str d0, [sp]; bl; stp s0, s1, [x29, #-0x68]
+		w32(aBranch(scrollLateUpdate, unscaledDeltaTime, true),
+			0x52A75008,  // mov w8, #0x3a800000 (1/1024)
+			0x1E270101,  // fmov s1, w8
+			0x1E214800,  // fmax s0, s0, s1
+			0xFD0003E0,  // str d0, [sp]
+			0xF81983BF), // stur xzr, [x29, #-0x68]
+		"scroll lists survive a frame of 0 s")
 	put(cctorArrayLen, w32(aMovzW(1, 11)), w32(aMovzW(1, 13)), "menu array 11 -> 13")
 	code := menuCave()
 	put(cave, make([]byte, len(code)), code, "menu code")
