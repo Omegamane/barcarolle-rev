@@ -436,6 +436,13 @@ shop 124), ten 10-pulls on 感謝ガチャ (+100 in shop 169), GachaPointList re
 - The client works out the day border in the **device's** time zone (`DailyCheckUtility.calculateNextDailyUpdateBorderTime` 0xf44b4c,
   `makeLocalDateTime`): the missions' remaining time and its date-change check follow local 05:00, the server resets at 05:00 JST.
   From the code this can't loop: the server stamps `lastUpdateTime` on every DailyCheck.
+  **Seen 2026-12-25 with a moved clock on a UTC+7 device (open, finding 19):** between 05:00 JST and 05:00 device time an open game still
+  shows the old day's missions as claimable, and the claim gets 41002 (通信エラー). A restart fixes the lists. At 05:00 device time the
+  game shows 日付が変わりました and sends one DailyCheck; no loop. The gap is JST minus the device's offset: 2 h in UTC+7, 8 h in UTC+1, 14 h
+  in UTC-5. The weekday check of the special quests (`SpecialQuestMasterData.isOpen` 0x10A0378) is local too, without effect: all 19 are
+  open every day (`openDayOfWeekTargets` 127).
+  Local time enters by `UnixTime.makeLocalDateTime` calls at 0xF44BC4 (daily), 0xF44CE0 (weekly), 0xF44EE8 (monthly);
+  the borders only use hour, minute and second (and the date), so a JST version there would be enough. Displayed event times can stay local.
 - `DailyCheck` (no reply keys) refetches DailyInfo, WeeklyInfo, MissionProgress, OwnerRecordInfo, GachaBuyRecord, ...
   Server: resets DailyUserData / WeeklyUserData counters and daily/weekly missions at the 05:00 / Monday border and
   counts login days (`totalLoginDays`, `continuousLoginDays`, `bestContinuousLoginDays`; last counted day kept as an
@@ -779,7 +786,7 @@ term start is from an earlier run: its counts go back to 0 (`resetShopGoodsRun`,
 the one ★5ユニット交換券 per period applies afresh. **ExchangeItemReset** (server-only; the client never reads it) is applied at
 the day change in `counters()`: every reset in (previous daily update, now] clears the item, checking the row's time and one
 period before it (the row may already name its next run). Resets, all at 05:00: raid currencies 101–112 a week after their event's
-shop closes (金のハート 104: 2026-12-17), A/D memory tickets (2/3) most months, ★5ユニット交換券 (1) and エンドエルピス (17) at the
+shop closes (金のハート 104: 2026-12-17; 112 seen cleared at 2027-01-14 05:05), A/D memory tickets (2/3) most months, ★5ユニット交換券 (1) and エンドエルピス (17) at the
 first period's end. `TestEventShopRotation`, `TestRotation` (ShopGoods part).
 Verified on the emulator 2026-12-07 00:02: the second エンドエルピス period shop listed its 6 goods (open to 01/21), ShopGoodsBuy
 90143 (★5ユニット交換券) for 40 エンドエルピス (40 from a users.json edit; the real source is ranking placing rewards, 10 for 1st),
