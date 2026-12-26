@@ -31,6 +31,8 @@ barcarolle verify FILE.apk         check a patched APK
 barcarolle admin                   open the admin page of the server inside the APK (phone on adb)
 barcarolle push                    copy the game's bundles onto the phone (only those it lacks)
 barcarolle data-apps               the game's bundles as data apps (APKs) for a phone with no network or cable
+barcarolle translate               the translators' editor in the browser (docs/translation.md)
+barcarolle serve -translated       start the server with the translation built in the editor
 ```
 
 `serve` accepts connections from this PC only, unless you add `-lan`. Use `-lan` for a phone over Wi-Fi, or
@@ -42,7 +44,8 @@ next to the program; else `barcarolle-data/` next to it; else the repository it 
 made by `setup` holds `master/`, `cache/` (about 5 GB), `bundle_deps.json`, `manifest/`, `rebuilt/`, `state/`
 (accounts, copied once and never overwritten), `logs/`, `key/` (the signing key, so new APKs upgrade the
 installed one), `apk/original.apk` and the patched APK. `config.json` remembers the address the APK was patched
-for, which `serve` uses for the help pages. **The data folder holds your game files: don't share it.**
+for, which `serve` uses for the help pages. The editor adds `my-translation/` (your texts) and `translated/` (the files
+made of them, `build/my-translation/` in a repository). **The data folder holds your game files: don't share it.**
 
 On Windows with the repository inside WSL, nothing has to be copied: put `barcarolle.exe` in a Windows folder
 and next to it a `barcarolle-data.txt` whose first line is the repository's Windows path (`wslpath -w .` prints

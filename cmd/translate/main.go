@@ -6,31 +6,38 @@
 //	translate extract ui adventure/common
 //	translate stamp                            add the missing hashes of the originals to the text files
 //	translate build                            make the folder for `server -translation`
+//	translate edit                             the translators' editor, a page in the browser (internal/transedit)
 //
 // What extract prints is the game's text, and what build makes holds the game's files: never publish either.
 package main
 
 import (
 	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"barcarolle-rev/internal/app"
+	"barcarolle-rev/internal/drafts"
 	"barcarolle-rev/internal/gamedata"
 	"barcarolle-rev/internal/master"
 	"barcarolle-rev/internal/prepare"
+	"barcarolle-rev/internal/transedit"
 	"barcarolle-rev/internal/translation"
 )
 
 type tool struct {
 	o         app.Options
 	dir, out  string
+	addr      string
+	drafts    bool
 	all, todo bool
 	src       *prepare.Source
 	ms        *master.Set
@@ -44,6 +51,8 @@ func main() {
 	flag.StringVar(&t.out, "out", "build/translated/en", "build: folder it makes")
 	flag.BoolVar(&t.all, "all", false, "extract story: unit episodes whole, not only up to the first picture (explicit scenes)")
 	flag.BoolVar(&t.todo, "todo", false, "extract: only what the text files lack")
+	flag.StringVar(&t.addr, "addr", "127.0.0.1:8090", "edit: where the page is; only this computer can open it")
+	flag.BoolVar(&t.drafts, "drafts", false, "edit: offer the unchecked English draft where the folder has no text (internal/drafts)")
 	flag.Parse()
 	err := t.run(flag.Args())
 	t.w.Flush()
@@ -54,7 +63,7 @@ func main() {
 
 func (t *tool) run(args []string) (err error) {
 	if len(args) == 0 {
-		return fmt.Errorf("want extract, stamp or build")
+		return fmt.Errorf("want extract, stamp, build or edit")
 	}
 	if t.src, err = prepare.OpenSource(t.o.BundleDeps, t.o.RebuiltDir, t.o.CacheDir, os.Stderr); err != nil {
 		return err
@@ -69,6 +78,8 @@ func (t *tool) run(args []string) (err error) {
 		return t.stamp()
 	case "build":
 		return t.build()
+	case "edit":
+		return t.edit()
 	}
 	return fmt.Errorf("no command %q", args[0])
 }
@@ -298,4 +309,25 @@ func (t *tool) unused(texts translation.Master) (out []string, err error) {
 	}
 	slices.Sort(out)
 	return out, nil
+}
+
+// edit serves the editor until it is stopped.
+func (t *tool) edit() error {
+	var d *translation.Texts
+	if t.drafts {
+		var err error
+		if d, err = drafts.English(); err != nil {
+			return err
+		}
+	}
+	e, err := transedit.Open(transedit.Paths{Deps: t.o.BundleDeps, Rebuilt: t.o.RebuiltDir, Cache: t.o.CacheDir, Master: t.o.MasterDir,
+		Texts: t.dir, Out: t.out}, d)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	return e.Run(ctx, t.addr, func(url string) {
+		log.Printf("The editor is at %s (texts in %s). Ctrl+C stops it; everything is saved as you type.", url, t.dir)
+	})
 }

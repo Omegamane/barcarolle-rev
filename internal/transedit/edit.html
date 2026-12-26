@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translation editor</title>
+<style>
+@font-face { font-family: Story; src: url(/font); }
+:root { color-scheme: light dark; --bg: #f5f7fa; --panel: #fff; --ink: #1b2433; --soft: #5a677c; --line: #d8dfe9; --accent: #1d63c4; --warn: #b3361f; --ok: #1e7d4f; --draft: #8a5a00; --game: #26344a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131924; --panel: #1b2331; --ink: #e6ebf3; --soft: #9aa7bb; --line: #303b4d; --accent: #7fb2ff; --warn: #ff9a82; --ok: #72cf9f; --draft: #e9b85c; --game: #26344a; } }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 300px 1fr; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Yu Gothic UI", "Noto Sans CJK JP", sans-serif; }
+header { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { font-size: 16px; margin: 0 8px 0 0; } h2 { font-size: 20px; line-height: 1.3; margin: 0; } h3 { font-size: 15px; margin: 0; }
+button, .button, input, select, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }
+button, .button { cursor: pointer; text-decoration: none; } button:hover, .button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.main { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+#q { flex: 1; min-width: 160px; max-width: 420px; }
+nav { overflow-y: auto; border-right: 1px solid var(--line); padding: 8px; }
+summary { cursor: pointer; padding: 5px 6px; border-radius: 6px; display: flex; gap: 8px; } summary::before { content: "▸"; color: var(--soft); } [open] > summary::before { content: "▾"; }
+summary span:first-child, nav button span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+nav button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 4px 6px 4px 24px; }
+nav button:hover { background: var(--panel); } nav [aria-current] { background: var(--panel); box-shadow: inset 3px 0 var(--accent); }
+.count { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; } .count.full { color: var(--ok); }
+main { overflow-y: auto; padding: 20px 24px 40vh; } main > * { max-width: 1180px; }
+.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; } .top h2 { flex: 1 1 300px; }
+.soft { color: var(--soft); } .bad { color: var(--warn); } .good { color: var(--ok); }
+article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 6px 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+article header { all: unset; grid-column: 1 / 3; display: flex; gap: 10px; align-items: baseline; font-size: 14px; }
+article header b { font-weight: 600; } article header .state { margin-left: auto; }
+.ja { margin: 0; white-space: pre-wrap; font-size: 16px; line-height: 1.7; }
+textarea { width: 100%; resize: vertical; display: block; field-sizing: content; min-height: 2.6em; line-height: 1.5; padding: 8px 10px; }
+.box { margin-top: 8px; background: var(--game); color: #fff; font-family: Story, sans-serif; border-radius: 4px; padding: 8px 12px; overflow-x: auto; }
+.box div { white-space: pre; font-size: calc(var(--s) * .8px); line-height: 1.3; width: calc(var(--w) * .8px); min-height: calc(var(--n) * var(--s) * 1.04px); }
+.box i { font-style: normal; color: #ffab96; }
+.state.draft { color: var(--draft); } .state button { padding: 1px 8px; margin-left: 4px; color: var(--ink); } textarea.draft { border-color: var(--draft); border-style: dashed; }
+.hint { font-size: 14px; margin: 6px 0 0; } .hint button { padding: 1px 8px; margin-left: 6px; }
+#hits button { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; width: 100%; text-align: left; margin-bottom: 6px; } #hits small { grid-column: 1 / 3; color: var(--soft); }
+dialog { background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 10px; max-width: 760px; width: calc(100% - 32px); max-height: 85vh; padding: 20px; } dialog::backdrop { background: #0008; }
+dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; } dialog .end { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.pick { border-top: 1px solid var(--line); padding: 10px 0; } .pick label { display: flex; gap: 8px; margin-top: 4px; } .pick p { margin: 4px 0; white-space: pre-wrap; }
+@media (max-width: 820px) { body { grid-template: auto auto 1fr / 1fr; } header { grid-column: 1; } nav { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--line); } article { grid-template-columns: minmax(0, 1fr); } article header { grid-column: 1; } main { padding: 16px 16px 40vh; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Translation editor</h1>
+  <input id="q" type="search" placeholder="Search the original and the translation" aria-label="Search the original and the translation">
+  <button id="import">Add someone's translation…</button>
+  <a class="button" href="/export.zip" download>Export mine</a>
+  <button id="build">Build for the game</button>
+  <input id="file" type="file" accept=".zip" hidden>
+</header>
+<nav id="nav" aria-label="Texts"></nav>
+<main id="main"><p class="soft">Loading…</p></main>
+<dialog id="dlg"></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
+const api = async (path, body) => {
+  const zip = body instanceof Blob;
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': zip ? 'application/zip' : 'application/json' }, body: zip ? body : JSON.stringify(body) });
+  const v = await r.json().catch(() => ({ error: 'The editor gave no proper answer (' + r.status + ').' }));
+  if (!r.ok) throw new Error(v.error);
+  return v;
+};
+const say = e => e instanceof TypeError ? 'The editor program isn’t running. Start it again, then edit this line once more.' : e.message;
+let sections = [], current = null, filter = 'all', rows = [], turn = 0;
+const waiting = new Set(); // rows with a change that isn't saved yet
+
+function dialog(title, ...kids) {
+  const d = $('dlg');
+  d.replaceChildren(el('h2', { textContent: title }), ...kids);
+  if (!d.open) d.showModal();
+  return d;
+}
+const closing = (text = 'Close') => el('button', { textContent: text, onclick: () => $('dlg').close() });
+
+async function list() {
+  const v = await api('/api/sections');
+  sections = v.sections;
+  drawNav();
+  if (v.screens === 'reading') setTimeout(() => list().catch(() => {}), 1500);
+  else if (v.screens) $('nav').append(el('p', { className: 'bad', textContent: 'The screens can’t be read: ' + v.screens }));
+}
+function count(n, done, total) { n.textContent = done + '/' + total; n.className = 'count' + (done === total ? ' full' : ''); return n; }
+function drawNav() {
+  const open = new Set([...document.querySelectorAll('nav details[open]')].map(d => d.dataset.g)), groups = new Map();
+  for (const s of sections) groups.has(s.group) ? groups.get(s.group).push(s) : groups.set(s.group, [s]);
+  const at = $('nav').scrollTop;
+  $('nav').replaceChildren(...[...groups].map(([g, ss]) => {
+    const d = el('details', { open: open.has(g) || ss.some(s => s.id === current) },
+      el('summary', {}, el('span', { textContent: g }), count(el('span'), ss.reduce((a, s) => a + s.done, 0), ss.reduce((a, s) => a + s.total, 0))),
+      ...ss.map(s => {
+        const b = el('button', { onclick: () => show(s.id) }, el('span', { textContent: s.name }), count(el('span'), s.done, s.total));
+        if (s.id === current) b.setAttribute('aria-current', 'true');
+        return b;
+      }));
+    d.dataset.g = g;
+    return d;
+  }));
+  $('nav').scrollTop = at;
+}
+
+const flush = async () => {
+  await Promise.all([...waiting].map(r => r.save()));
+  await Promise.all(rows.map(r => r.chain));
+  if (waiting.size) throw new Error('Some texts aren’t saved, so this page stays as it is. Is the editor program still running?');
+};
+const failed = e => { dialog('That didn’t work', el('p', { textContent: say(e) }), el('div', { className: 'end' }, closing())); };
+
+async function show(id, key, hash) {
+  const mine = ++turn;
+  let v;
+  try { await flush(); v = await api('/api/section?id=' + encodeURIComponent(id)); } catch (e) { return failed(e); }
+  if (mine !== turn) return;
+  if (current !== id) filter = 'all';
+  current = id;
+  history.replaceState(null, '', '#' + id);
+  $('q').value = '';
+  drawNav();
+  rows = v.texts.map(t => row(id, t));
+  const sel = el('select', { onchange: () => { filter = sel.value; sift(); } }, ...[['all', 'All texts'], ['open', 'Still to do'], ['draft', 'Drafts to check'], ['problem', 'Doesn’t fit']].map(([value, textContent]) => el('option', { value, textContent, selected: value === filter })));
+  sel.setAttribute('aria-label', 'Which texts to show');
+  $('main').replaceChildren(
+    el('div', { className: 'top' }, el('h2', { textContent: v.group + ': ' + v.name }), sel, el('span', { className: 'soft', textContent: 'Ctrl+Enter: done, next open text' })),
+    v.draft ? el('p', { className: 'soft', textContent: v.draft + ' texts here only have a draft: made by a machine, checked by nobody. Correct it, rewrite it, or keep it if it’s right.' }) : '',
+    ...rows.map(r => r.node), el('p', { id: 'none', className: 'soft', hidden: true, textContent: 'No texts like that here.' }));
+  sift();
+  const to = key && rows.find(r => r.t.key === key && r.t.hash === hash);
+  if (to) { to.node.scrollIntoView({ block: 'center' }); to.area.focus({ preventScroll: true }); } else $('main').scrollTop = 0;
+}
+function sift() {
+  let n = 0;
+  for (const r of rows) { const on = filter === 'all' || (filter === 'open' ? !r.t.tr : filter === 'draft' ? !r.t.tr && !!r.t.draft : !!r.t.fit?.problems.length); r.node.hidden = !on; r.node.style.display = on ? '' : 'none'; n += on; }
+  $('none').hidden = n > 0;
+}
+
+function row(id, t) {
+  const state = el('span', { className: 'state soft' });
+  state.setAttribute('role', 'status');
+  const area = el('textarea', { value: t.tr || t.draft || '', rows: 1, spellcheck: true });
+  area.setAttribute('aria-label', 'Translation of: ' + t.text);
+  const under = el('div');
+  const kind = { synopsis: 'Synopsis', choice: 'Choice', message: 'Narration' }[t.box] || '';
+  const who = t.box === 'message' && t.who ? (t.whoTr || t.who) : t.box === 'speaker' ? 'Name' : t.box && t.box !== 'title' ? kind : t.who;
+  const r = { t, area, timer: 0, chain: Promise.resolve() };
+  const mark = () => {
+    const draft = !t.tr && t.draft && area.value === t.draft;
+    area.classList.toggle('draft', !!draft);
+    if (!draft) return false;
+    state.className = 'state draft';
+    state.replaceChildren('Machine draft, not checked ', el('button', { textContent: 'It’s right, keep it', onclick: r.keep }));
+    return true;
+  };
+  // keep saves a draft as it is: from then on it counts as somebody's translation.
+  r.keep = () => { waiting.add(r); return r.save(); };
+  const draw = () => {
+    under.replaceChildren();
+    if (t.fit) {
+      const lines = el('div'), bad = t.fit.problems.length > 0;
+      t.fit.lines.forEach((l, i) => lines.append(i ? '\n' : '', i < t.fit.max ? l : el('i', { textContent: l })));
+      lines.style.cssText = `--s:${t.fit.size};--w:${t.fit.width};--n:${t.fit.max}`;
+      under.append(el('div', { className: 'box' }, lines));
+      if (bad) under.append(el('p', { className: 'hint bad', textContent: 'Doesn’t fit: ' + t.fit.problems.join('; ') + '.' }));
+    }
+    const use = (label, text) => el('p', { className: 'hint soft' }, label + ' “' + text + '”', el('button', { textContent: 'Use', onclick: () => { area.value = text; changed(); area.focus(); } }));
+    if (!area.value && t.same) under.append(use('The same text is translated elsewhere as', t.same));
+    if (!area.value && t.stale) under.append(use('Written for another version of this text:', t.stale));
+  };
+  const changed = () => {
+    waiting.add(r); area.classList.remove('draft'); state.textContent = 'Not saved yet'; state.className = 'state soft';
+    clearTimeout(r.timer); r.timer = setTimeout(r.save, 450);
+    if (!area.value) { t.fit = null; draw(); }
+  };
+  r.save = () => {
+    clearTimeout(r.timer);
+    if (!waiting.has(r)) return r.chain;
+    waiting.delete(r);
+    const text = area.value;
+    return r.chain = r.chain.then(async () => {
+      try {
+        const v = await api('/api/save', { id, key: t.key, hash: t.hash, text });
+        t.tr = text.trim();
+        if (area.value === text) {
+          t.fit = v.fit; draw(); area.classList.remove('draft'); state.className = 'state good'; state.textContent = 'Saved';
+          if (!t.tr && t.draft) { state.className = 'state soft'; state.replaceChildren('Emptied ', el('button', { textContent: 'Show the draft again', onclick: () => { area.value = t.draft; if (mark()) refit(); } })); }
+        }
+        const s = sections.find(s => s.id === id);
+        if (s && (s.done !== v.done || s.draft !== v.draft)) { s.done = v.done; s.draft = v.draft; drawNav(); }
+      } catch (e) { waiting.add(r); state.textContent = 'Not saved: ' + say(e); state.className = 'state bad'; }
+    });
+  };
+  const refit = async () => { const v = await api('/api/section?id=' + encodeURIComponent(id)).catch(() => null), x = v?.texts.find(x => x.key === t.key && x.hash === t.hash); if (x) { t.fit = x.fit; draw(); } };
+  area.oninput = changed;
+  area.onblur = () => { r.save(); };
+  area.onkeydown = e => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.isComposing) return;
+    e.preventDefault(); area.classList.contains('draft') ? r.keep() : r.save();
+    const next = rows.slice(rows.indexOf(r) + 1).find(x => !x.t.tr && !waiting.has(x) && !x.node.hidden);
+    if (next) { next.node.scrollIntoView({ block: 'center' }); next.area.focus({ preventScroll: true }); } else r.chain.then(() => { if (!waiting.has(r)) state.textContent = 'Saved. No open text after this one'; });
+  };
+  r.node = el('article', {}, el('header', {}, el('b', { textContent: who }), t.whoTr && t.who !== t.whoTr ? el('span', { className: 'soft', lang: 'ja', textContent: t.who }) : null, state),
+    el('p', { className: 'ja', lang: 'ja', textContent: t.text }), el('div', {}, area, under));
+  draw();
+  mark();
+  return r;
+}
+
+let asking = 0;
+$('q').oninput = () => { clearTimeout(asking); asking = setTimeout(search, 250); };
+async function search() {
+  const q = $('q').value.trim();
+  if (!q) return current ? show(current) : welcome();
+  const mine = ++turn;
+  let hits;
+  try { await flush(); hits = await api('/api/search?q=' + encodeURIComponent(q)); } catch (e) { return failed(e); }
+  if (mine !== turn) return;
+  $('main').replaceChildren(el('div', { className: 'top' }, el('h2', { textContent: hits.length ? `${hits.length}${hits.length === 200 ? ' or more' : ''} texts with “${q}”` : `No text with “${q}”` })),
+    el('div', { id: 'hits' }, ...hits.map(h => el('button', { onclick: () => show(h.id, h.key, h.hash) }, el('small', { textContent: h.group + ': ' + h.name }), el('span', { lang: 'ja', textContent: h.text }), el('span', { textContent: h.tr ? (h.draft ? 'Draft: ' : '') + h.tr : 'Not translated', className: h.tr && !h.draft ? '' : 'soft' })))));
+}
+
+$('build').onclick = async () => {
+  const b = $('build'); b.disabled = true; b.textContent = 'Building…';
+  try { await flush(); const v = await api('/api/build', {}); dialog('Built', el('p', { textContent: 'To see it, restart the server with the translation, then the game. Texts nobody has checked are in it as drafts. Report:' }), el('pre', { textContent: v.report }), el('div', { className: 'end' }, closing())); }
+  catch (e) { dialog('Building didn’t work', el('pre', { textContent: say(e) }), el('div', { className: 'end' }, closing())); }
+  b.disabled = false; b.textContent = 'Build for the game';
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = '';
+  if (!f) return;
+  let v;
+  try { await flush(); v = await api('/api/import', new Blob([f], { type: 'application/zip' })); } catch (e) { return dialog('Nothing was added', el('p', { textContent: say(e) }), el('div', { className: 'end' }, closing())); }
+  await list(); if (current) await show(current);
+  const said = [`${v.added} new texts added.`, v.same ? `${v.same} were the same as yours.` : '', v.unknown ? `${v.unknown} skipped: they belong to another version of the game’s texts, or to scenes left out here.` : ''].filter(Boolean).join(' ');
+  if (!v.conflicts.length) return dialog('Added', el('p', { textContent: said }), el('div', { className: 'end' }, closing()));
+  const picks = v.conflicts.map((c, i) => {
+    const radio = (value, text) => el('label', {}, el('input', { type: 'radio', name: 'c' + i, value, checked: value === 'mine' }), el('span', { textContent: (value === 'mine' ? 'Yours: ' : 'Theirs: ') + text }));
+    return el('div', { className: 'pick' }, el('span', { className: 'soft', textContent: c.name }), el('p', { lang: 'ja', textContent: c.text }), radio('mine', c.mine), radio('theirs', c.theirs));
+  });
+  const note = el('p', { className: 'bad' });
+  dialog('Choose where you differ', el('p', { textContent: `${said} ${v.conflicts.length} texts are translated differently. Yours stay unless you choose theirs.` }), ...picks, note,
+    el('div', { className: 'end' }, el('button', { textContent: 'Take theirs everywhere', onclick: () => picks.forEach(p => { p.querySelector('[value=theirs]').checked = true; }) }),
+      el('button', { className: 'main', textContent: 'Save these choices', onclick: async () => {
+        try {
+          for (const [i, c] of v.conflicts.entries()) if (picks[i].querySelector(':checked').value === 'theirs') await api('/api/save', { id: c.id, key: c.key, hash: c.hash, text: c.theirs });
+          $('dlg').close(); await list(); if (current) await show(current);
+        } catch (e) { note.textContent = 'Not all choices were saved: ' + say(e); }
+      } })));
+};
+
+function welcome() {
+  $('main').replaceChildren(el('h2', { textContent: 'Choose a text on the left' }),
+    el('p', { textContent: 'The Japanese comes from your own game files. What you write is saved as you type, and shown the way the game’s box will show it.' }),
+    sections.some(s => s.draft) ? el('p', { textContent: 'Some texts start with a draft made by a machine. A draft counts as open until you correct it or keep it, and it isn’t exported.' }) : '',
+    el('p', { textContent: '“Export mine” makes a file with your translation only, without any of the game’s text, so you can pass it on. Screenshots of this page and copies of the Japanese are the game’s content: don’t publish those.' }));
+}
+addEventListener('beforeunload', e => { if (waiting.size) { flush().catch(() => {}); e.preventDefault(); } });
+list().then(() => { const id = decodeURIComponent(location.hash.slice(1)); sections.some(s => s.id === id) ? show(id) : welcome(); }).catch(e => $('main').replaceChildren(el('p', { className: 'bad', textContent: say(e) })));
+</script>
+</body>
+</html>

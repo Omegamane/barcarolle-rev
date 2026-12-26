@@ -391,12 +391,14 @@ func (p *picture) arrow(tail, tip point) {
 }
 
 // gameFont is a font from the player's own global.assetbundle.
-func (r *rebuilder) gameFont(name string) *font {
+func (r *rebuilder) gameFont(name string) *font { return openFont(r.gameFontData(name)) }
+
+func (r *rebuilder) gameFontData(name string) []byte {
 	c := r.open("global.assetbundle")
 	for _, o := range c.order {
 		if classNames[o.Type.ClassID] == "Font" {
 			if t := c.t(o.PathID); t["m_Name"] == name {
-				return openFont(t["m_FontData"].([]byte))
+				return t["m_FontData"].([]byte)
 			}
 		}
 	}

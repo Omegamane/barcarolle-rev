@@ -81,6 +81,7 @@ func runMenu() error {
   4. Phone: open the admin page
   5. Emulator: make the app and install it, then start the server
   6. Start the server (for the emulator)
+  7. Translate the game into English (an editor in your browser)
   0. Quit
 
 `)
@@ -102,6 +103,8 @@ func runMenu() error {
 			err = m.emulator()
 		case "6":
 			err = m.serve()
+		case "7":
+			err = m.translate()
 		case "0", "q", "Q":
 			return nil
 		default:
@@ -754,6 +757,9 @@ func (m *menu) serve() error {
 	args := []string{"-data", m.l.dir, "-open=" + strconv.FormatBool(runtime.GOOS == "windows")}
 	if isWSL() { // a Windows emulator can't reach a WSL listener on 127.0.0.1
 		args = append(args, "-lan")
+	}
+	if m.l.hasTranslation() && m.yes("\nA translation is built. Play with it? (n: the original Japanese)") {
+		args = append(args, "-translated")
 	}
 	return serve(args, false)
 }

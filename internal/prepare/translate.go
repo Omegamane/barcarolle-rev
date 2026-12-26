@@ -29,11 +29,18 @@ const (
 	synopsisSize                         = 24
 	speakerWidth, speakerSize            = 311, 22
 	choiceWidth, choiceSize              = 562, 28
-	widthMargin                  float64 = 0.98 // the game draws whole pixels per letter
+	titleWidth, titleSize                = 280, 23 // a chapter's name in the story list
+	widthMargin                  float64 = 0.98    // the game draws whole pixels per letter
 )
 
 // Source reads the texts of the game's bundles, the rebuilt ones included.
-type Source struct{ r *rebuilder }
+type Source struct {
+	r        *rebuilder
+	fontOnce sync.Once
+	font     *font
+	fontData []byte
+	fontErr  error
+}
 
 // OpenSource takes the bundle list, the rebuilt bundles' folder and the bundle cache.
 func OpenSource(deps, rebuilt, cache string, log io.Writer) (*Source, error) {
@@ -48,7 +55,7 @@ func OpenSource(deps, rebuilt, cache string, log io.Writer) (*Source, error) {
 	for n, b := range extra {
 		r.deps[n], r.dirs[n] = b, rebuilt
 	}
-	return &Source{r}, nil
+	return &Source{r: r}, nil
 }
 
 func scriptBundle(id int) string {
@@ -73,6 +80,7 @@ func (c *clone) textAsset() []byte {
 // StoryText is one text of an adventure: its synopsis, a message or an answer of a choice.
 type StoryText struct {
 	Key, Speaker, Text string
+	Size               int  // a message's font size, else 0
 	Pictured           bool // after the script's first still or movie
 }
 
@@ -84,11 +92,11 @@ func (s *Source) Story(id int) (out []StoryText, err error) {
 		out = append(out, StoryText{Key: "synopsis", Text: syn})
 		_, err = rewriteScript(s.r.open(scriptBundle(id)).textAsset(), func(t *scriptText) {
 			if t.op == opBranchDisp {
-				out = append(out, StoryText{fmt.Sprintf("%d.1", t.at), "", t.a, t.pictured},
-					StoryText{fmt.Sprintf("%d.2", t.at), "", t.b, t.pictured})
+				out = append(out, StoryText{fmt.Sprintf("%d.1", t.at), "", t.a, 0, t.pictured},
+					StoryText{fmt.Sprintf("%d.2", t.at), "", t.b, 0, t.pictured})
 				return
 			}
-			out = append(out, StoryText{strconv.Itoa(t.at), t.a, t.b, t.pictured})
+			out = append(out, StoryText{strconv.Itoa(t.at), t.a, t.b, t.size, t.pictured})
 		})
 		check(err)
 	})
@@ -117,6 +125,121 @@ func (s *Source) UI(bundle string) (out []UIText, err error) {
 		}
 	})
 	return
+}
+
+// Stories lists the adventures there are scripts of.
+func (s *Source) Stories() (ids []int) {
+	for n := range s.r.deps {
+		var id int
+		if _, err := fmt.Sscanf(n, "adventure/eventdata/eventdata%d.evsc.assetbundle", &id); err == nil && n == scriptBundle(id) {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// Screens lists the bundles that can hold a screen's fixed texts.
+func (s *Source) Screens() (names []string) {
+	for n := range s.r.deps {
+		if strings.HasPrefix(n, "ui/") || strings.HasPrefix(n, "battle/") || n == "adventure/common.assetbundle" {
+			names = append(names, n)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// Box is a text box of the story, whose size is known.
+type Box string
+
+const (
+	BoxMessage  Box = "message"
+	BoxSynopsis Box = "synopsis"
+	BoxSpeaker  Box = "speaker"
+	BoxChoice   Box = "choice"
+	BoxTitle    Box = "title"
+)
+
+// limits are a box's font size, width and number of lines. A message brings its own size.
+func (b Box) limits(messageSize int) (size, width, lines int) {
+	switch b {
+	case BoxMessage:
+		return messageSize, messageWidth, messageLines
+	case BoxSynopsis:
+		return synopsisSize, synopsisWidth, synopsisLines
+	case BoxSpeaker:
+		return speakerSize, speakerWidth, 1
+	case BoxChoice:
+		return choiceSize, choiceWidth, 1
+	case BoxTitle:
+		return titleSize, titleWidth, 1
+	}
+	return 0, 0, 0
+}
+
+// loadFont opens the story's font, once.
+func (s *Source) loadFont() error {
+	s.fontOnce.Do(func() {
+		s.fontErr = attempt(func() {
+			s.fontData = s.r.gameFontData(storyFont)
+			s.font = openFont(s.fontData)
+		})
+	})
+	return s.fontErr
+}
+
+// StoryFont is the file of the font the story uses, from the player's own game files.
+func (s *Source) StoryFont() ([]byte, error) {
+	err := s.loadFont()
+	return s.fontData, err
+}
+
+// Fitted is a text as its box shows it.
+type Fitted struct {
+	Lines    []string `json:"lines"`
+	Size     int      `json:"size"`
+	Width    int      `json:"width"`
+	Max      int      `json:"max"` // lines the box has
+	Problems []string `json:"problems"`
+}
+
+// Fit wraps a text for its box and says what is wrong with it. messageSize is a message's font size.
+func (s *Source) Fit(box Box, text string, messageSize int) (Fitted, error) {
+	if err := s.loadFont(); err != nil {
+		return Fitted{}, err
+	}
+	size, width, lines := box.limits(messageSize)
+	if width == 0 {
+		return Fitted{}, fmt.Errorf("no box %q", box)
+	}
+	f := Fitted{Lines: s.font.wrap(text, size, float64(width)*widthMargin), Size: size, Width: width, Max: lines, Problems: []string{}}
+	if len(f.Lines) > lines {
+		f.Problems = append(f.Problems, fmt.Sprintf("%d lines, the box has %d", len(f.Lines), lines))
+	}
+	for _, l := range f.Lines {
+		if w := s.font.width(l, size); w > float64(width) {
+			f.Problems = append(f.Problems, fmt.Sprintf("a line is %.0f pixels wide, the box has %d", w, width))
+		}
+	}
+	if box == BoxMessage && strings.Contains(text, "$") {
+		f.Problems = append(f.Problems, "$ is a control character of the game")
+	}
+	if m := s.font.missing(text); m != "" {
+		f.Problems = append(f.Problems, "the game's font has no "+m)
+	}
+	return f, nil
+}
+
+// missing are the letters of a text that the font lacks.
+func (f *font) missing(text string) string {
+	var out []string
+	for _, r := range text {
+		if q := strconv.Quote(string(r)); r != '\n' && f.glyph(r) == 0 && !slices.Contains(out, q) {
+			out = append(out, q)
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // width is a line's width in pixels at a font size.
@@ -180,7 +303,7 @@ func Translate(o TranslateOptions) (problems []string, err error) {
 	}
 	s.r.out = o.Out
 	t := &translator{Source: s, texts: o.Texts}
-	if err := attempt(func() { t.font = s.r.gameFont(storyFont) }); err != nil {
+	if err := s.loadFont(); err != nil {
 		return nil, err
 	}
 	var jobs []func() Bundle
@@ -241,7 +364,6 @@ func Translate(o TranslateOptions) (problems []string, err error) {
 type translator struct {
 	*Source
 	texts    *translation.Texts
-	font     *font
 	mu       sync.Mutex
 	problems []string
 }
@@ -265,18 +387,14 @@ func (t *translator) line(id int, key, original string) string {
 	return l.Text
 }
 
-// fit wraps a text for its box and reports one that doesn't fit.
-func (t *translator) fit(what, text string, size, width, lines int) string {
-	out := t.font.wrap(text, size, float64(width)*widthMargin)
-	if len(out) > lines {
-		t.problem("%s: %d lines, the box has %d: %q", what, len(out), lines, text)
+// fit wraps a text for its box and reports what is wrong with it.
+func (t *translator) fit(what string, box Box, text string, messageSize int) string {
+	f, err := t.Fit(box, text, messageSize)
+	check(err)
+	for _, p := range f.Problems {
+		t.problem("%s: %s: %q", what, p, text)
 	}
-	for _, l := range out {
-		if w := t.font.width(l, size); w > float64(width) {
-			t.problem("%s: a line is %.0f pixels wide, the box has %d: %q", what, w, width, l)
-		}
-	}
-	return strings.Join(out, "\n")
+	return strings.Join(f.Lines, "\n")
 }
 
 func (t *translator) script(id int) Bundle {
@@ -289,7 +407,7 @@ func (t *translator) script(id int) Bundle {
 				key := fmt.Sprintf("%s.%d", at, i+1)
 				used[key] = true
 				if s := t.line(id, key, *p); s != "" {
-					*p = t.fit(fmt.Sprintf("story %d %s", id, key), s, choiceSize, choiceWidth, 1)
+					*p = t.fit(fmt.Sprintf("story %d %s", id, key), BoxChoice, s, 0)
 				}
 			}
 			return
@@ -297,14 +415,11 @@ func (t *translator) script(id int) Bundle {
 		used[at] = true
 		if x.a != "" {
 			if s, ok := t.texts.Speakers[translation.Hash(x.a)]; ok {
-				x.a = t.fit("speaker "+translation.Hash(x.a), s, speakerSize, speakerWidth, 1)
+				x.a = t.fit("speaker "+translation.Hash(x.a), BoxSpeaker, s, 0)
 			}
 		}
 		if s := t.line(id, at, x.b); s != "" {
-			if strings.Contains(s, "$") {
-				t.problem("story %d %s: $ is a control character of the game", id, at)
-			}
-			x.b = strings.ReplaceAll(t.fit(fmt.Sprintf("story %d %s", id, at), s, x.size, messageWidth, messageLines), "\n", "$n")
+			x.b = strings.ReplaceAll(t.fit(fmt.Sprintf("story %d %s", id, at), BoxMessage, s, x.size), "\n", "$n")
 		}
 	})
 	check(err)
@@ -322,7 +437,7 @@ func (t *translator) synopsis(id int) Bundle {
 	old, err := readStringTable(c.textAsset())
 	check(err)
 	if s := t.line(id, "synopsis", old); s != "" {
-		s = t.fit(fmt.Sprintf("story %d synopsis", id), s, synopsisSize, synopsisWidth, synopsisLines)
+		s = t.fit(fmt.Sprintf("story %d synopsis", id), BoxSynopsis, s, 0)
 		c.edit(c.first("TextAsset"))["m_Script"] = string(stringTable(s))
 	}
 	return c.savePatched()

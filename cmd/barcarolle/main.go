@@ -10,6 +10,7 @@
 //	barcarolle verify FILE.apk        check a patched APK against the original
 //	barcarolle admin                  open the admin page of the server inside the APK (phone on adb)
 //	barcarolle push                   copy the bundle cache onto the phone (only what it lacks)
+//	barcarolle translate              the translators' editor, a page in the browser (translate.go)
 //	barcarolle android ...            (on the phone) the server inside the APK, started by the game
 //
 // The data folder is -data; else the folder named in barcarolle-data.txt next to the executable; else
@@ -61,6 +62,8 @@ Commands:
   barcarolle data-apps               put the game's bundles into a few data apps (APKs) for a phone with
                                      no network or cable: install them with the game, open the game once,
                                      then uninstall them
+  barcarolle translate               the translators' editor: translate the game's texts in the browser, share
+                                     the result, build it for the game (then: barcarolle serve -translated)
 
 Every command takes -data DIR. Without it: the folder named in barcarolle-data.txt next to this
 program, else barcarolle-data next to it, else the repository it is run from. Run "barcarolle <command> -h" for a command's options.
@@ -98,6 +101,8 @@ func main() {
 		err = phonePush(args)
 	case "data-apps":
 		err = dataAppsCmd(args)
+	case "translate":
+		err = translateCmd(args)
 	case "help":
 		fmt.Print(usage)
 	default:
@@ -120,6 +125,7 @@ type layout struct {
 	dir, kind                                     string // kind: "data folder" or "repository"
 	master, cache, deps, rebuilt, manifest        string
 	db, calendar, logs, help, key, apk, out, conf string
+	texts, translated                             string // the player's translation, and the files made of it
 }
 
 func packageLayout(dir string) layout {
@@ -128,7 +134,8 @@ func packageLayout(dir string) layout {
 		master: j("master"), cache: j("cache"), deps: j("bundle_deps.json"), rebuilt: j("rebuilt"),
 		manifest: j("manifest", "DmmAndroid"), db: j("state", "users.json"), calendar: j("state", "calendar.json"),
 		logs: j("logs"), help: j("help"), key: j("key"), apk: j("apk", "original.apk"),
-		out: j("barcarolle-x-patched.apk"), conf: j("config.json")}
+		out: j("barcarolle-x-patched.apk"), conf: j("config.json"),
+		texts: j("my-translation", "en"), translated: j("translated", "en")}
 }
 
 func repoLayout(dir string) layout {
@@ -138,7 +145,8 @@ func repoLayout(dir string) layout {
 		rebuilt: j("build", "rebuilt"), manifest: j("build", "assetbundles", "DmmAndroid"),
 		db: j("state", "users.json"), calendar: j("state", "calendar.json"), logs: j("logs"), help: j("help"),
 		key: j("build", "debug-key"), apk: j("raw", "apk", "new.apk"), out: j("build", "barcarolle-x-patched.apk"),
-		conf: j("state", "desktop.json")}
+		conf:  j("state", "desktop.json"),
+		texts: j("my-translation", "en"), translated: j("build", "my-translation", "en")}
 }
 
 func isRepo(dir string) bool {
@@ -251,6 +259,7 @@ func serve(args []string, double bool) error {
 	admin := fs.String("admin", "127.0.0.1:8081", "admin page address (loopback only; empty = off)")
 	public := fs.String("public-url", "", "address the device reaches the server at (default: the root the APK was patched for)")
 	skipTut := fs.Bool("skip-tutorial", false, "new guests start with the tutorial done (no prologue)")
+	translated := fs.Bool("translated", false, "serve the game with the translation built in the editor (barcarolle translate)")
 	open := fs.Bool("open", double && runtime.GOOS == "windows", "open the admin page in the browser")
 	fs.Parse(args)
 	l := resolve(*data)
@@ -268,6 +277,13 @@ func serve(args []string, double bool) error {
 	}
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
+	o.TranslationState = filepath.Join(filepath.Dir(l.db), "translation.json") // also without: it takes the texts out again
+	if *translated {
+		if !l.hasTranslation() {
+			return fmt.Errorf("no translation is built in %s: open the editor (barcarolle translate) and choose \"Build for the game\"", l.translated)
+		}
+		o.Translation = l.translated
+	}
 	o.PublicURL = l.loadConfig().Root
 	if *public != "" {
 		o.PublicURL = *public

@@ -14,11 +14,14 @@ package translation
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -53,8 +56,13 @@ func Read(path string) ([]Line, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return Parse(f, path)
+}
+
+// Parse reads a file's content; name is for its errors.
+func Parse(r io.Reader, name string) ([]Line, error) {
 	var out []Line
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<20)
 	for n := 1; sc.Scan(); n++ {
 		l := strings.TrimSuffix(sc.Text(), "\r")
@@ -69,7 +77,7 @@ func Read(path string) ([]Line, error) {
 		case len(c) == 3 && (c[1] == "" || isHash(c[1])):
 			out = append(out, Line{Key: c[0], Hash: c[1], Text: unescape(c[2])})
 		default:
-			return nil, fmt.Errorf("%s:%d: want key, hash and text with tabs between them", path, n)
+			return nil, fmt.Errorf("%s:%d: want key, hash and text with tabs between them", name, n)
 		}
 	}
 	return out, sc.Err()
@@ -77,7 +85,16 @@ func Read(path string) ([]Line, error) {
 
 // Write replaces a file.
 func Write(path string, lines []Line) error {
-	var b strings.Builder
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, Format(lines), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// Format is a file's content.
+func Format(lines []Line) []byte {
+	var b bytes.Buffer
 	for _, l := range lines {
 		if l.Key == "" {
 			b.WriteString(l.Note + "\n")
@@ -85,11 +102,7 @@ func Write(path string, lines []Line) error {
 		}
 		fmt.Fprintf(&b, "%s\t%s\t%s\n", l.Key, l.Hash, escape(l.Text))
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return b.Bytes()
 }
 
 func escape(s string) string   { return strings.ReplaceAll(s, "\n", `\n`) }
@@ -109,75 +122,104 @@ type Master map[string]map[string]map[string]string
 
 // Load reads a translation's folder.
 func Load(dir string) (*Texts, error) {
-	t := &Texts{Speakers: map[string]string{}, Story: map[int]map[string]Line{}, Master: Master{},
-		UI: map[string]map[int64]Line{}}
 	if _, err := os.Stat(dir); err != nil {
 		return nil, err
 	}
-	err := Files(dir, func(kind, name, path string) error {
+	t := New()
+	return t, Files(dir, func(kind, name, path string) error {
 		lines, err := Read(path)
 		if err != nil {
 			return err
 		}
-		for _, l := range lines {
-			if l.Key == "" || l.Text == "" {
-				continue
-			}
-			if l.Hash == "" && kind != "speakers" {
-				t.Unhashed++
-				continue
-			}
-			switch kind {
-			case "speakers":
-				if !isHash(l.Key) {
-					return fmt.Errorf("%s: %q isn't a hash", path, l.Key)
-				}
-				t.Speakers[l.Key] = l.Text
-			case "story":
-				id, err := strconv.Atoi(name)
-				if err != nil {
-					return fmt.Errorf("%s: not an adventure id", path)
-				}
-				if t.Story[id] == nil {
-					t.Story[id] = map[string]Line{}
-				}
-				t.Story[id][l.Key] = l
-			case "master":
-				if t.Master[name] == nil {
-					t.Master[name] = map[string]map[string]string{}
-				}
-				if t.Master[name][l.Key] == nil {
-					t.Master[name][l.Key] = map[string]string{}
-				}
-				t.Master[name][l.Key][l.Hash] = l.Text
-			case "ui":
-				id, err := strconv.ParseInt(l.Key, 10, 64)
-				if err != nil {
-					return fmt.Errorf("%s: %q isn't a path id", path, l.Key)
-				}
-				if t.UI[name] == nil {
-					t.UI[name] = map[int64]Line{}
-				}
-				t.UI[name][id] = l
-			}
-		}
-		return nil
+		return t.Add(kind, name, path, lines)
 	})
-	return t, err
+}
+
+// LoadFS reads a translation from a file system, for the drafts inside the program.
+func LoadFS(fsys fs.FS) (*Texts, error) {
+	t := New()
+	return t, FilesFS(fsys, func(kind, name, path string) error {
+		f, err := fsys.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		lines, err := Parse(f, path)
+		if err != nil {
+			return err
+		}
+		return t.Add(kind, name, path, lines)
+	})
+}
+
+// New is an empty translation.
+func New() *Texts {
+	return &Texts{Speakers: map[string]string{}, Story: map[int]map[string]Line{}, Master: Master{},
+		UI: map[string]map[int64]Line{}}
+}
+
+// Add puts a file's lines into the translation, over what is there. kind and name are Files's; path is for errors.
+func (t *Texts) Add(kind, name, path string, lines []Line) error {
+	for _, l := range lines {
+		if l.Key == "" || l.Text == "" {
+			continue
+		}
+		if l.Hash == "" && kind != "speakers" {
+			t.Unhashed++
+			continue
+		}
+		switch kind {
+		case "speakers":
+			if !isHash(l.Key) {
+				return fmt.Errorf("%s: %q isn't a hash", path, l.Key)
+			}
+			t.Speakers[l.Key] = l.Text
+		case "story":
+			id, err := strconv.Atoi(name)
+			if err != nil {
+				return fmt.Errorf("%s: not an adventure id", path)
+			}
+			if t.Story[id] == nil {
+				t.Story[id] = map[string]Line{}
+			}
+			t.Story[id][l.Key] = l
+		case "master":
+			if t.Master[name] == nil {
+				t.Master[name] = map[string]map[string]string{}
+			}
+			if t.Master[name][l.Key] == nil {
+				t.Master[name][l.Key] = map[string]string{}
+			}
+			t.Master[name][l.Key][l.Hash] = l.Text
+		case "ui":
+			id, err := strconv.ParseInt(l.Key, 10, 64)
+			if err != nil {
+				return fmt.Errorf("%s: %q isn't a path id", path, l.Key)
+			}
+			if t.UI[name] == nil {
+				t.UI[name] = map[int64]Line{}
+			}
+			t.UI[name][id] = l
+		}
+	}
+	return nil
 }
 
 // Files calls f for every text file: its kind (speakers, story, master, ui) and its name (adventure id, table,
 // bundle).
 func Files(dir string, f func(kind, name, path string) error) error {
-	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(p) != ".tsv" {
+	return FilesFS(os.DirFS(dir), func(kind, name, p string) error {
+		return f(kind, name, filepath.Join(dir, filepath.FromSlash(p)))
+	})
+}
+
+// FilesFS is Files for a file system.
+func FilesFS(fsys fs.FS, f func(kind, name, path string) error) error {
+	return fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path.Ext(p) != ".tsv" {
 			return err
 		}
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			return err
-		}
-		kind, name, ok := strings.Cut(strings.TrimSuffix(filepath.ToSlash(rel), ".tsv"), "/")
+		kind, name, ok := strings.Cut(strings.TrimSuffix(p, ".tsv"), "/")
 		switch {
 		case !ok && kind == "speakers":
 		case ok && (kind == "story" || kind == "master"):

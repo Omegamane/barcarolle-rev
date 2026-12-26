@@ -83,8 +83,8 @@ the future can't go back. The game also keeps the future event dates it download
 
 ## Translations
 
-A translation is a folder of tab-separated text files that hold no original text (`internal/translation` describes them). None is
-included here. With one in `translation/en`:
+A translation is a folder of tab-separated text files that hold no original text (`internal/translation` describes them). The program
+includes one as a draft for its editor, `internal/drafts/en` (machine-made, unchecked). With one of your own in `translation/en`:
 
 ```sh
 go build -o build/translate ./cmd/translate
@@ -96,6 +96,19 @@ go build -o build/translate ./cmd/translate
 
 Restart the game afterwards. Without `-translation` the game goes back to Japanese by itself. The output of `extract` and `build` comes from
 the game's files: never publish it.
+
+### The editor
+
+```sh
+./build/translate edit                             # then open http://127.0.0.1:8090/
+./build/translate -texts translation/fr -out build/translated/fr edit    # another translation; a new folder is fine
+```
+
+A page for translators: the original beside the translation, shown as the game's text box will show it, with what doesn't fit. It saves
+as you type. "Export mine" makes a zip of the text files, which hold nothing of the game; "Add someone's translation" takes one in and asks
+where both differ. It has no machine translation, answers this computer only. `-drafts` offers the texts of
+`internal/drafts/en` where the folder has none, as players see it with `barcarolle translate` ([Translating the game](translation.md)). The page itself shows the
+game's text: don't publish screenshots of it.
 
 ## Reverse-engineering tools
 
