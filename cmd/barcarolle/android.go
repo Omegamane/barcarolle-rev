@@ -118,8 +118,12 @@ func androidServe(args []string) error {
 	o.Addr, o.AdminAddr, o.PublicURL = "127.0.0.1:8080", "127.0.0.1:8081", "http://127.0.0.1:8080"
 	o.MasterDir, o.CacheDir, o.BundleDeps, o.RebuiltDir, o.Manifest = l.master, l.cache, l.deps, l.rebuilt, l.manifest
 	o.DB, o.CalendarPath, o.LogDir, o.HelpDir = l.db, l.calendar, l.logs, l.help
-	o.KeepDir = filepath.Join(dir, "keep") // bundles the game deletes from its own cache (app.NestedBundles)
-	o.CacheFallback = unity                // bundles not moved yet are in l.cache, the rest in the game's cache
+	o.KeepDir = filepath.Join(dir, "keep")                                     // bundles the game deletes from its own cache (app.NestedBundles)
+	o.TranslationState = filepath.Join(filepath.Dir(l.db), "translation.json") // also without: it takes the texts out again
+	if l.hasTranslation() {                                                    // in this app (embedTranslation); the player can switch it off in the help screen
+		o.Translation = l.translated
+	}
+	o.CacheFallback = unity // bundles not moved yet are in l.cache, the rest in the game's cache
 	// A bundle the game asks for before the copy or the transfer brought it: fetched first.
 	var fetch []func(name, hash string) (string, error)
 	if data != nil {
@@ -153,6 +157,9 @@ func androidServe(args []string) error {
 	return err
 }
 
+// translatedAssets is where a translation lies in the app's data (packageLayout's translated).
+const translatedAssets = "translated/en"
+
 // unpackAssets copies the server's data out of the APK when the APK changed (install or upgrade).
 // seed/ files (accounts, calendar from the PC) are copied only where the phone has none yet.
 func unpackAssets(apk, dir string) error {
@@ -170,7 +177,7 @@ func unpackAssets(apk, dir string) error {
 		return err
 	}
 	defer zr.Close()
-	for _, sub := range []string{"master", "rebuilt", "manifest", "help", "keep", transferFile, adminLinkFile} {
+	for _, sub := range []string{"master", "rebuilt", "manifest", "help", "keep", "translated", transferFile, adminLinkFile} {
 		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
 			return err
 		}

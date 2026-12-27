@@ -766,7 +766,7 @@ func (m *menu) serve() error {
 
 func newPatchOpts(root string, standalone bool) patchOpts {
 	f := false
-	return patchOpts{root: &root, skip: &f, standalone: &standalone, noAccounts: &f, quiet: true}
+	return patchOpts{root: &root, skip: &f, standalone: &standalone, noAccounts: &f, quiet: true, translation: new(string)}
 }
 
 // phoneOpts are the options for the phone's app. This computer's accounts go into it only when the player says
@@ -780,6 +780,9 @@ func (m *menu) phoneOpts() patchOpts {
 		noAccounts = !m.yesOrNo("Copy this computer's accounts into the app?")
 	}
 	po.noAccounts = &noAccounts
+	if m.l.hasTranslation() && m.yes("\nA translation is built. Put it into the app? (The game's help screen switches between it and Japanese.)") {
+		po.translation = &m.l.translated
+	}
 	return po
 }
 

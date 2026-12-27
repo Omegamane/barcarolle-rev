@@ -30,8 +30,9 @@ everyone who plays on that server. The topic is only there while the server runs
 
 Without the translation, the next start of the server brings the Japanese back. Your account isn't touched.
 
-This works with the server on your computer (an emulator, or a phone that plays through it). The phone app with the server inside doesn't take a
-translation yet.
+**On a phone with the server inside the app:** build the translation first, then make the app again with choice 2 in the menu and answer yes when
+it asks about the translation (or `barcarolle patch -standalone -translation DIR`, with the folder that holds the built files, `translated/en` in the
+data folder). Install it over the old app: your account stays. After you change the translation, build it and make the app again.
 
 ## Work together
 

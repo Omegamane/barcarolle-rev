@@ -23,6 +23,9 @@ started with the game, and the game connects to `http://127.0.0.1:8080`. How it 
   (`-port`) and opens it with the key. The browser keeps the key in a cookie. Use `-adb PATH` when adb isn't on
   the PATH, and `-s SERIAL` when more than one device is connected.
 
+A built translation can go in too (the menu asks; about 2 MB): its files, and copies of the originals they replace, so the player can switch the
+language in the game's help screen ([Translating the game](translation.md)).
+
 The 5 GB of game bundles don't go in the APK. The game loads them from its Unity cache, and asks the server
 only for the ones it lacks. adb can't write into that cache, because the game creates its folders without group
 write access. So `barcarolle push` copies them into the server's folder instead. Install the APK, start the game

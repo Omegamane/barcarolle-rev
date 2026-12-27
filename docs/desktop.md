@@ -26,7 +26,7 @@ barcarolle [serve]                 start the server (the default when not starte
 barcarolle prepare                 make the server's files from the game's (the menu's step 1)
 barcarolle setup -from-repo DIR    copy the game files from this repository into a data folder, then patch the APK
 barcarolle patch [-root URL]       patch the APK again, e.g. for a phone (http://192.168.x.y:8080)
-barcarolle patch -standalone       an APK with the server inside (a phone needs no PC)
+barcarolle patch -standalone       an APK with the server inside (a phone needs no PC); -translation DIR adds a built translation
 barcarolle verify FILE.apk         check a patched APK
 barcarolle admin                   open the admin page of the server inside the APK (phone on adb)
 barcarolle push                    copy the game's bundles onto the phone (only those it lacks)

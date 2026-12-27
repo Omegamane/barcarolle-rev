@@ -357,14 +357,16 @@ type patchOpts struct {
 	skip, standalone, noAccounts *bool
 	quiet                        bool            // the menu: one line instead of the patch report and the next-step hints
 	wifi                         *transferConfig // with standalone: the app fetches missing bundles from this PC
+	translation                  *string         // with standalone: a built translation that goes into the app ("" = none)
 }
 
 func patchFlags(fs *flag.FlagSet) patchOpts {
 	return patchOpts{
-		root:       fs.String("root", "", "server address the game connects to, at most 34 bytes (default: the last one used, or "+apkpatch.DefaultRoot+" for the emulator)"),
-		skip:       fs.Bool("skip-tutorial-battles", false, "skip the prologue's two training battles"),
-		standalone: fs.Bool("standalone", false, "put the server inside the APK: it starts with the game, no PC needed ("+standaloneRoot+"); writes "+standaloneName),
-		noAccounts: fs.Bool("no-accounts", false, "with -standalone: don't copy this folder's accounts into the APK (they seed a phone that has none)"),
+		root:        fs.String("root", "", "server address the game connects to, at most 34 bytes (default: the last one used, or "+apkpatch.DefaultRoot+" for the emulator)"),
+		skip:        fs.Bool("skip-tutorial-battles", false, "skip the prologue's two training battles"),
+		standalone:  fs.Bool("standalone", false, "put the server inside the APK: it starts with the game, no PC needed ("+standaloneRoot+"); writes "+standaloneName),
+		noAccounts:  fs.Bool("no-accounts", false, "with -standalone: don't copy this folder's accounts into the APK (they seed a phone that has none)"),
+		translation: fs.String("translation", "", "with -standalone: put this built translation into the APK, e.g. barcarolle-data/translated/en (made by \"Build for the game\" in the editor)"),
 	}
 }
 
@@ -381,6 +383,8 @@ func doPatch(l layout, po patchOpts) error {
 			return fmt.Errorf("-standalone always uses %s", standaloneRoot)
 		}
 		root = standaloneRoot
+	} else if *po.translation != "" {
+		return errors.New("-translation needs -standalone; with the server on this computer use: barcarolle serve -translated")
 	} else if root == "" {
 		root = c.Root
 	}
@@ -392,7 +396,7 @@ func doPatch(l layout, po patchOpts) error {
 	}
 	opts := apkpatch.Options{APK: l.apk, Out: l.out, Root: root, KeyDir: l.key, SkipBattles: *po.skip, Log: os.Stdout}
 	if *po.standalone {
-		e, err := embedFiles(l, !*po.noAccounts)
+		e, err := embedFiles(l, !*po.noAccounts, *po.translation)
 		if err != nil {
 			return err
 		}
@@ -442,8 +446,8 @@ const gamePackage = "jp.co.fanzagames.grisaia_barcarolle_x"
 
 // embedFiles gathers what the server inside the APK needs: the server built for Android (static Linux
 // builds, made by tools/build_desktop.sh) and its data (master data, manifest, rebuilt screens, help
-// pages; the accounts and calendar as a seed).
-func embedFiles(l layout, accounts bool) (*apkpatch.Embed, error) {
+// pages; the accounts and calendar as a seed; a built translation, if there is one).
+func embedFiles(l layout, accounts bool, translation string) (*apkpatch.Embed, error) {
 	exeDir := "."
 	if exe, err := os.Executable(); err == nil {
 		exeDir = filepath.Dir(exe)
@@ -519,6 +523,11 @@ func embedFiles(l layout, accounts bool) (*apkpatch.Embed, error) {
 			}
 		}
 	}
+	if translation != "" {
+		if err := embedTranslation(l, translation, add); err != nil {
+			return nil, err
+		}
+	}
 	if accounts {
 		for _, s := range []struct{ src, dst string }{{l.db, "seed/state/users.json"}, {l.calendar, "seed/state/calendar.json"}} {
 			if err := add(s.src, s.dst, false); err != nil {
@@ -532,6 +541,63 @@ func embedFiles(l layout, accounts bool) (*apkpatch.Embed, error) {
 	}
 	fmt.Printf("  server inside the APK: %d data files (%s)\n", len(e.Assets), human(int64(total)))
 	return e, nil
+}
+
+// embedTranslation adds a built translation, and copies of the originals of its bundles: the phone has those only in
+// the game's own cache, where the game may clear a bundle's other versions, and the player can switch back to them.
+func embedTranslation(l layout, dir string, add func(src, dst string, need bool) error) error {
+	read := func(p string) (list map[string]struct {
+		Hash128 string `json:"hash128"`
+	}, err error) {
+		b, err := os.ReadFile(p)
+		if err == nil {
+			err = json.Unmarshal(b, &list)
+		}
+		if err != nil {
+			err = fmt.Errorf("translation: %w", err)
+		}
+		return
+	}
+	for _, f := range []string{"master.json", "DmmAndroid"} {
+		if !exists(filepath.Join(dir, f)) {
+			return fmt.Errorf("no built translation in %s (%s is missing): open the editor (barcarolle translate) and choose \"Build for the game\"", dir, f)
+		}
+	}
+	bundles, err := read(filepath.Join(dir, "bundles.json"))
+	if err != nil {
+		return err
+	}
+	rebuilt, err := read(filepath.Join(l.rebuilt, "bundles.json"))
+	if err != nil {
+		return err
+	}
+	deps, err := read(l.deps)
+	if err != nil {
+		return err
+	}
+	// Only the listed files: a folder built into more than once can hold older versions.
+	for _, f := range []string{"bundles.json", "master.json", "DmmAndroid"} {
+		if err := add(filepath.Join(dir, f), translatedAssets+"/"+f, true); err != nil {
+			return err
+		}
+	}
+	for n, b := range bundles {
+		rel := n + "/" + b.Hash128 + "/__data"
+		if err := add(filepath.Join(dir, filepath.FromSlash(rel)), translatedAssets+"/"+rel, true); err != nil {
+			return err
+		}
+		if _, ok := rebuilt[n]; ok {
+			continue // its original is in the app already
+		}
+		if d, ok := deps[n]; ok {
+			rel := n + "/" + d.Hash128 + "/__data"
+			if err := add(filepath.Join(l.cache, filepath.FromSlash(rel)), "keep/"+rel, false); err != nil {
+				return err
+			}
+		}
+	}
+	fmt.Printf("  translation in the app: %d files from %s\n", len(bundles), dir)
+	return nil
 }
 
 func patch(args []string) error {

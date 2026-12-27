@@ -988,8 +988,12 @@ the game is Japanese, byte for byte as before.
     original tables, versions counted up in `translation.json` (written before the tables are published), rotating tables through `Rotate`.
   - A bundle has the same path in both languages. The server picks the file by `?param` (Hash128), so a device still running with the other
     manifest never stores the wrong language under a hash. The device keeps both versions (seen in its UnityCache 2026-12-27), so switching
-    back downloads only the tables. For the phone (server inside the APK, no translation yet) check first that the originals in the game's own
-    cache really survive: `loadAssetBundleFile` calls `ClearOtherCachedVersions` (see NestedBundles).
+    back downloads only the tables.
+  - **Server inside the APK** (2026-12-27): `patch -standalone -translation DIR` (`embedTranslation`) puts the built files into
+    `assets/barcarolle/translated/en` (only those in bundles.json) and the originals of its bundles, unless rebuilt, into `keep/`: on the phone they
+    exist only in the game's own cache, where `ClearOtherCachedVersions` might delete them (see NestedBundles). The server uses them when they are
+    there; `translation.json` and `language.json` lie beside the accounts. Seen on the emulator: chapter 2 story 1, never cached there, in English
+    from `translated/`, in Japanese from `keep/`. An app older than this, installed over it, leaves the translated tables on the device.
   - Seen on the emulator 2026-12-27 (guest 100010, `state/lang-check/`): topic, page, English → Japanese → English; chapter title and story 1 changed
     together, only after the restart. A device that once saw a server with its clock ahead (`-clock`) has a higher Help version and doesn't get
     the topic: the test emulator had v2018297 from a +50w test; the check used a throwaway build with Help raised by 500,000.
