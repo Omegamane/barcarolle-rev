@@ -17,37 +17,41 @@ import (
 // when its versionCode rises, so a table's versions count up in the file state each time its texts change, also when
 // the translation is switched off again (texts is nil then). Without the file and without texts nothing changes.
 // The game's data on a device follows only one such file: a server with another one may leave it on old texts.
-// Call it after ApplyOverrides and before Rotate.
-func (s *Set) Translate(texts translation.Master, state string, now time.Time) (tables, replaced int, err error) {
+// Call it after ApplyOverrides and before Rotate. It may be called again while the server runs, to switch between the
+// original and the translation: it always starts from the original tables. A rotating table (rotation.go) shows its new
+// texts after the next Rotate. changed names the tables whose texts differ from the call before (from the file).
+func (s *Set) Translate(texts translation.Master, state string, now time.Time) (changed []string, replaced int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	revs := map[string]textRevision{}
 	b, err := os.ReadFile(state)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
-		return 0, 0, err
+		return nil, 0, err
 	default:
 		if err := json.Unmarshal(b, &revs); err != nil {
-			return 0, 0, fmt.Errorf("%s: %w", state, err)
+			return nil, 0, fmt.Errorf("%s: %w", state, err)
 		}
 	}
-	changed := false
 	names := maps.Clone(revs)
 	for n := range texts {
 		names[n] = revs[n]
 	}
+	var tables []*Table
 	for _, name := range slices.Sorted(maps.Keys(names)) {
-		t := s.Get(name)
-		if t == nil {
+		orig := s.original(name)
+		if orig == nil {
 			continue
 		}
-		hash := ""
+		t, hash := *orig, ""
 		if fields := texts[name]; len(fields) > 0 {
-			n, err := s.replaceTexts(name, fields)
+			n, err := replaceTexts(&t, fields)
 			if err != nil {
-				return tables, replaced, err
+				return nil, 0, err
 			}
 			if n > 0 {
-				tables, replaced = tables+1, replaced+n
+				replaced += n
 				hash = translation.Hash(string(t.Records))
 			}
 		}
@@ -55,21 +59,53 @@ func (s *Set) Translate(texts translation.Master, state string, now time.Time) (
 		if hash != r.Hash {
 			// Minutes, like the Help table's: a file that was lost and started again still goes up.
 			r = textRevision{Hash: hash, Revision: max(r.Revision+1, helpVersionBump(now)-1_000_000)}
-			revs[name], changed = r, true
+			revs[name], changed = r, append(changed, name)
 		}
 		t.VersionCode += r.Revision
+		tables = append(tables, &t)
 	}
-	if !changed {
-		return tables, replaced, nil
+	// The file first: versions a device has seen but the file hasn't would go down at the next start.
+	if len(changed) > 0 {
+		if b, err = json.MarshalIndent(revs, "", " "); err != nil {
+			return nil, 0, err
+		}
+		tmp := state + ".tmp"
+		if err := os.WriteFile(tmp, b, 0o644); err != nil {
+			return nil, 0, err
+		}
+		if err := os.Rename(tmp, state); err != nil {
+			return nil, 0, err
+		}
 	}
-	if b, err = json.MarshalIndent(revs, "", " "); err != nil {
-		return tables, replaced, err
+	for _, t := range tables {
+		if st := s.rot[t.Type]; st != nil {
+			st.base, st.sumK = t, -1 // published by the next Rotate
+		} else {
+			s.Tables[t.Type] = t
+		}
 	}
-	tmp := state + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return tables, replaced, err
+	return changed, replaced, nil
+}
+
+// original returns a table as it was before the first Translate (nil: no such table). The caller holds mu.
+func (s *Set) original(name string) *Table {
+	if t := s.orig[name]; t != nil {
+		return t
 	}
-	return tables, replaced, os.Rename(tmp, state)
+	for id, t := range s.Tables {
+		if t.Name != name {
+			continue
+		}
+		if st := s.rot[id]; st != nil {
+			t = st.base
+		}
+		if s.orig == nil {
+			s.orig = map[string]*Table{}
+		}
+		s.orig[name] = t
+		return t
+	}
+	return nil
 }
 
 type textRevision struct {
@@ -77,9 +113,10 @@ type textRevision struct {
 	Revision int    `json:"revision"`
 }
 
-func (s *Set) replaceTexts(table string, fields map[string]map[string]string) (n int, err error) {
-	version := s.Get(table).VersionCode
-	err = s.Override(table, func(r map[string]any) {
+// replaceTexts leaves the version alone: Translate counts.
+func replaceTexts(t *Table, fields map[string]map[string]string) (n int, err error) {
+	version := t.VersionCode
+	err = t.override(func(r map[string]any) {
 		for f, texts := range fields {
 			if old, ok := r[f].(string); ok {
 				if to, ok := texts[translation.Hash(old)]; ok {
@@ -89,6 +126,6 @@ func (s *Set) replaceTexts(table string, fields map[string]map[string]string) (n
 			}
 		}
 	})
-	s.Get(table).VersionCode = version // Translate counts
+	t.VersionCode = version
 	return
 }

@@ -136,10 +136,12 @@ type Set struct {
 	Skipped []string
 
 	// mu guards Tables once the server runs: Rotate swaps in new *Table values (a published Table is
-	// never modified). Load and ApplyOverrides run before serving and don't lock.
+	// never modified), and so does Translate. Load and ApplyOverrides run before serving and don't lock.
 	mu  sync.RWMutex
 	rot map[int]*rotState // event rotation state (rotation.go)
 	cal Calendar          // calendar shift for opening an event on demand (rotation.go)
+
+	orig map[string]*Table // the tables Translate changes, as they were before (translate.go)
 }
 
 // LoadTypes reads internal/gamedata/master_types.json ({"id": "name"}).

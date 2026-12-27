@@ -20,6 +20,10 @@ func (s *Set) Override(name string, fn func(row map[string]any)) error {
 	if t == nil {
 		return fmt.Errorf("override: table %s not loaded", name)
 	}
+	return t.override(fn)
+}
+
+func (t *Table) override(fn func(row map[string]any)) error {
 	recs, err := t.Decode()
 	if err != nil {
 		return err

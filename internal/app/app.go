@@ -51,7 +51,9 @@ type Options struct {
 	HelpDir      string // help pages that replace the official site's
 	SkipTutorial bool   // new guests start with the tutorial done
 
-	Translation      string // folder made by cmd/translate: translated bundles, their manifest, master.json ("" = the original)
+	// Translation is a folder made by cmd/translate: translated bundles, their manifest, master.json ("" = the original
+	// only). The player can switch it off and on in the help screen; language.json beside TranslationState keeps that.
+	Translation      string
 	TranslationState string // versions of the translated master tables ("" = no translation, ever)
 
 	// For replays (internal/replay): a nil Now/Rand means the real clock and crypto/rand; an empty DB
@@ -144,7 +146,8 @@ func Build(o Options) (*server.Server, error) {
 	} else {
 		log.Printf("master override: Help: %d topic pages linked to %s/help/", n, strings.TrimRight(o.PublicURL, "/"))
 	}
-	if err := translate(ms, o, now()); err != nil {
+	tr, err := translate(ms, o, now)
+	if err != nil {
 		return nil, fmt.Errorf("translation: %w", err)
 	}
 	var cal master.Calendar
@@ -196,15 +199,14 @@ func Build(o Options) (*server.Server, error) {
 	if _, err := addBundles(bundles, o.RebuiltDir, "rebuilt"); err != nil {
 		return nil, err
 	}
-	if o.Translation != "" {
-		n, err := addBundles(bundles, o.Translation, "translated")
+	if tr != nil {
+		n, err := addBundles(tr.Bundles, o.Translation, "translated")
 		if err != nil {
 			return nil, err
 		}
 		if n == 0 {
 			return nil, fmt.Errorf("translation: no bundles in %s (make them with translate build)", o.Translation)
 		}
-		o.Manifest = filepath.Join(o.Translation, "DmmAndroid")
 	}
 	if _, err := os.Stat(o.Manifest); err != nil {
 		log.Printf("manifest: %v (run barcarolle prepare)", err)
@@ -241,6 +243,7 @@ func Build(o Options) (*server.Server, error) {
 		Strict:           o.Strict,
 		CalendarPath:     o.CalendarPath,
 		HelpDir:          o.HelpDir,
+		Translation:      tr,
 		SkipTutorial:     o.SkipTutorial,
 		Now:              o.Now,
 		Rand:             o.Rand,
@@ -278,29 +281,54 @@ func addBundles(bundles map[string]server.Bundle, dir, what string) (int, error)
 	return len(list), nil
 }
 
-// translate puts the translation's texts into the master tables, or takes them out again.
-func translate(ms *master.Set, o Options, now time.Time) error {
+// translate puts the translation's texts into the master tables if the player chose it (or never chose), or takes them
+// out again, and returns what the server needs to switch between the two. Without a translation it returns nil.
+func translate(ms *master.Set, o Options, now func() time.Time) (*server.Translation, error) {
 	if o.TranslationState == "" {
-		return nil
+		return nil, nil
+	}
+	if o.Translation == "" {
+		_, _, err := ms.Translate(nil, o.TranslationState, now())
+		return nil, err
+	}
+	b, err := os.ReadFile(filepath.Join(o.Translation, "master.json"))
+	if err != nil {
+		return nil, err
 	}
 	var texts translation.Master
-	if o.Translation != "" {
-		b, err := os.ReadFile(filepath.Join(o.Translation, "master.json"))
-		if err != nil {
-			return err
-		}
-		if err := json.Unmarshal(b, &texts); err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(o.TranslationState), 0o755); err != nil {
-			return err
-		}
+	if err := json.Unmarshal(b, &texts); err != nil {
+		return nil, err
 	}
-	tables, n, err := ms.Translate(texts, o.TranslationState, now)
-	if err == nil && o.Translation != "" {
-		log.Printf("translation: %d texts in %d master tables from %s", n, tables, o.Translation)
+	dir := filepath.Dir(o.TranslationState)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
 	}
-	return err
+	if err := ms.AddLanguageTopic(o.PublicURL); err != nil {
+		return nil, err
+	}
+	choice := filepath.Join(dir, "language.json")
+	tr := &server.Translation{
+		ManifestPath: filepath.Join(o.Translation, "DmmAndroid"),
+		Bundles:      map[string]server.Bundle{},
+		On:           server.LoadLanguage(choice),
+		ChoicePath:   choice,
+		Master: func(on bool) ([]string, error) {
+			t := texts
+			if !on {
+				t = nil
+			}
+			changed, n, err := ms.Translate(t, o.TranslationState, now())
+			if err == nil && on {
+				log.Printf("translation: %d texts in the master tables from %s", n, o.Translation)
+			}
+			return changed, err
+		},
+	}
+	if !tr.On {
+		log.Printf("translation: off, Japanese was chosen in the game (help screen, %q)", "言語 / Language")
+	}
+	_, err = tr.Master(tr.On)
+	return tr, err
 }
 
 // serveHTTP serves h with timeouts on reading requests, so connections that send nothing (or a byte a minute) are

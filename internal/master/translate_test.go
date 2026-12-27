@@ -55,3 +55,77 @@ func TestTranslateVersions(t *testing.T) {
 		last = v
 	}
 }
+
+// Switched on a running server, plain and rotating tables change their texts back and forth, and every published
+// version is higher than the one before; a restart in either language doesn't go down either.
+func TestTranslateSwitch(t *testing.T) {
+	state := filepath.Join(t.TempDir(), "translation.json")
+	now := time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)
+	texts := translation.Master{
+		"Unit":      {"name": {translation.Hash("元"): "One"}},
+		"RaidEvent": {"name": {translation.Hash("元"): "One"}},
+	}
+	start := func(x translation.Master) *Set {
+		t.Helper()
+		plain, err := msgpack.Marshal([]any{[]any{"id", "name"}, []any{int64(1), "元"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		event, err := msgpack.Marshal([]any{[]any{"id", "name", "openStartTime", "openEndTime"},
+			[]any{int64(1), "元", float64(RotationStart), float64(RotationStart + 7*86400)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := &Set{Tables: map[int]*Table{5: {Type: 5, Name: "Unit", VersionCode: 3, Records: plain, Rows: 1},
+			6: {Type: 6, Name: "RaidEvent", VersionCode: 3, Records: event, Rows: 1}}}
+		if _, _, err := s.Translate(x, state, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Rotate(now.Unix()); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	last := map[string]int{}
+	check := func(what string, s *Set, want string, rises bool) {
+		t.Helper()
+		for _, n := range []string{"Unit", "RaidEvent"} {
+			tb := s.Get(n)
+			rows, err := tb.RowMaps()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rows[0]["name"] != want {
+				t.Errorf("%s: %s is %v, want %s", what, n, rows[0]["name"], want)
+			}
+			if tb.VersionCode < last[n] || (tb.VersionCode > last[n]) != rises {
+				t.Errorf("%s: %s version %d after %d", what, n, tb.VersionCode, last[n])
+			}
+			last[n] = tb.VersionCode
+			if at, _ := toInt64(rows[0]["openStartTime"]); n == "RaidEvent" && at <= RotationStart {
+				t.Errorf("%s: the event didn't rotate", what)
+			}
+		}
+	}
+	s := start(texts)
+	check("start", s, "One", true)
+	for i, x := range []translation.Master{nil, texts, texts, nil} {
+		changed, _, err := s.Translate(x, state, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Rotate(now.Unix()); err != nil {
+			t.Fatal(err)
+		}
+		want := "元"
+		if x != nil {
+			want = "One"
+		}
+		if (len(changed) == 2) != (i != 2) {
+			t.Errorf("switch %d changed %v", i, changed)
+		}
+		check("switch", s, want, i != 2)
+	}
+	check("restart", start(nil), "元", false)
+	check("restart, translated", start(texts), "One", true)
+}

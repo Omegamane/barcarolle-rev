@@ -48,6 +48,8 @@ type Config struct {
 	CalendarPath string
 	// HelpDir holds help pages written to replace the official site's (see help.go); may be empty.
 	HelpDir string
+	// Translation, when set, can be switched on and off in the game's help screen (language.go).
+	Translation *Translation
 	// SkipTutorial creates new guests with the tutorial done (tutorialStep 10000), as before the
 	// prologue was restored. By default a new guest starts at step 0 and plays the prologue
 	// (adventures 91-94), which needs the patched client's tutorial-battle skip (tools/patch_client.py).
@@ -82,6 +84,7 @@ type Server struct {
 	lastUser  atomic.Pointer[store.User] // owner of the latest signed-in call (see unitOwner)
 	lastByIP  sync.Map                   // the same per client address (string -> *store.User; see callerOf)
 	randMu    sync.Mutex
+	lang      language // language.go
 }
 
 // Endpoint says how the client sends an endpoint (internal/gamedata/endpoints.json).
@@ -124,7 +127,11 @@ func New(cfg Config, m *master.Set, st *store.Store, t Tables) *Server {
 	if cfg.UnknownErrorCode == 0 {
 		cfg.UnknownErrorCode = ErrDbConnectFailed
 	}
-	return &Server{cfg: cfg, master: m, store: st, schemas: t.Schemas, responses: t.Responses, endpoints: t.Endpoints}
+	s := &Server{cfg: cfg, master: m, store: st, schemas: t.Schemas, responses: t.Responses, endpoints: t.Endpoints}
+	if tr := cfg.Translation; tr != nil {
+		s.lang.on, s.lang.wanted = tr.On, tr.On
+	}
+	return s
 }
 
 // logRecord is one JSONL line (same layout as tools/logserver.py, plus "handler").
@@ -188,6 +195,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveAPI(w, r, body, rec)
 	case strings.HasPrefix(r.URL.Path, "/AssetBundles/"):
 		s.serveAsset(w, r, rec)
+	case s.cfg.Translation != nil && r.URL.Path == "/help/"+master.LanguageHelp:
+		s.serveLanguage(w, r, body, rec)
 	case strings.HasPrefix(r.URL.Path, "/help/"):
 		s.serveHelp(w, r, rec)
 	default:
@@ -214,7 +223,7 @@ func (s *Server) writePlain(w http.ResponseWriter, rec *logRecord, status int, t
 }
 
 // serveAsset serves the generated manifest and cached bundles by their hashed CDN path.
-// ?param (manifest: hourly ticks; bundle: Hash128) is ignored but logged.
+// ?param is hourly ticks for the manifest and the Hash128 for a bundle; it only chooses the language (language.go).
 func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logRecord) {
 	prefix := "/AssetBundles/DmmAndroid/"
 	if !strings.HasPrefix(r.URL.Path, prefix) {
@@ -223,11 +232,13 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logReco
 		return
 	}
 	rel := strings.TrimPrefix(r.URL.Path, prefix)
+	param := r.URL.Query().Get("param")
+	b, ok := s.bundle(rel, param)
 	var file string
 	if rel == "DmmAndroid" {
-		file = s.cfg.ManifestPath
+		file = s.manifestPath()
 		rec.Note = "manifest"
-	} else if b, ok := s.cfg.Bundles[rel]; ok {
+	} else if ok {
 		dir := s.cfg.CacheDir
 		if b.Dir != "" {
 			dir = b.Dir
@@ -244,13 +255,13 @@ func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rec *logReco
 		} else if b.Dir != "" {
 			rec.Note += " (rebuilt)"
 		}
-		if p := r.URL.Query().Get("param"); p != "" && p != b.Hash128 {
-			rec.Note += " (client param " + p + " differs)"
+		if param != "" && param != b.Hash128 {
+			rec.Note += " (client param " + param + " differs)"
 		}
 	}
 	f, err := os.Open(file)
 	if file != "" && err != nil && s.cfg.BundleFetch != nil {
-		if b, ok := s.cfg.Bundles[rel]; ok && b.Dir == "" {
+		if ok && b.Dir == "" {
 			if p, ferr := s.cfg.BundleFetch(b.Name, b.Hash128); ferr == nil {
 				if f, err = os.Open(p); err == nil {
 					rec.Note += " (fetched from the PC)"

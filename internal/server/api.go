@@ -207,7 +207,7 @@ func handleMasterDataDownload(s *Server, c *call) (any, int) {
 		return nil, ErrMasterDataDownloadInvalid
 	}
 	name := s.master.Types[t]
-	if tb, ok := s.master.Tables[t]; ok {
+	if tb, ok := s.master.TableByType(t); ok {
 		c.note = fmt.Sprintf("%d %s v%d, %d rows", t, name, tb.VersionCode, tb.Rows)
 	} else {
 		c.note = fmt.Sprintf("%d %s (generated)", t, name)

@@ -22,6 +22,12 @@ Your texts are in `my-translation/en`, as plain text files. Keep a copy of that 
 2. Stop the editor, then choose **6** in the menu and answer yes when it asks about the translation, or run `barcarolle serve -translated`.
 3. Start the game again.
 
+Texts nobody has translated yet stay in Japanese.
+
+**Switch the language in the game:** open the menu, then ヘルプ (help). The first topic, **言語 / Language**, has a page with two buttons. Close
+the game completely and start it again: the language changes at the next start. The server remembers the choice, and it applies to
+everyone who plays on that server. The topic is only there while the server runs with a translation.
+
 Without the translation, the next start of the server brings the Japanese back. Your account isn't touched.
 
 This works with the server on your computer (an emulator, or a phone that plays through it). The phone app with the server inside doesn't take a

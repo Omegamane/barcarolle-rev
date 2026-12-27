@@ -980,6 +980,20 @@ the game is Japanese, byte for byte as before.
 - **Master tables:** replaced by hash, per field. The client downloads a table only when its versionCode rises, so
   `translation.json` (next to the player data) counts each table up when its texts change, also when the translation is
   switched off. A copy of the player data needs a copy of this file, else a device can stay on the other language.
+- **Switch in the game** (2026-12-27, `internal/server/language.go`): with `-translation`, `AddLanguageTopic` puts 言語 / Language (help ids 10, 11)
+  at the top of the help screen; its page `/help/language.html` has a button per language. The choice is per server (the manifest is fetched
+  before login) and saved in `language.json` beside `translation.json`; English until somebody chooses.
+  - It takes effect at the next **manifest** request, because the client fetches the manifest once per app start (not on return to the title),
+    but checks the master tables all the time: bundles and tables change together. `Set.Translate` can run again on a live server: from the
+    original tables, versions counted up in `translation.json` (written before the tables are published), rotating tables through `Rotate`.
+  - A bundle has the same path in both languages. The server picks the file by `?param` (Hash128), so a device still running with the other
+    manifest never stores the wrong language under a hash. The device keeps both versions (seen in its UnityCache 2026-12-27), so switching
+    back downloads only the tables. For the phone (server inside the APK, no translation yet) check first that the originals in the game's own
+    cache really survive: `loadAssetBundleFile` calls `ClearOtherCachedVersions` (see NestedBundles).
+  - Seen on the emulator 2026-12-27 (guest 100010, `state/lang-check/`): topic, page, English → Japanese → English; chapter title and story 1 changed
+    together, only after the restart. A device that once saw a server with its clock ahead (`-clock`) has a higher Help version and doesn't get
+    the topic: the test emulator had v2018297 from a +50w test; the check used a throwaway build with Help raised by 500,000.
+  - The page takes POST only from itself (Origin / Sec-Fetch-Site). The buttons say 日本語 and English whatever the translation's language is.
 - **Line breaks** are set by `build`, measured with the player's own font. `adventure/common`, in the game's units:
 
 | Text | Box | Font size | Behaviour |
