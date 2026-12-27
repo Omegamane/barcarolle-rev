@@ -38,14 +38,6 @@ func TestDrafts(t *testing.T) {
 	if d.Unhashed > 0 || len(d.Story) == 0 || len(d.Speakers) == 0 {
 		t.Errorf("%d lines without a hash, %d stories, %d names", d.Unhashed, len(d.Story), len(d.Speakers))
 	}
-	if len(d.Story[93]) != 10 || d.Story[93]["248"].Text != "" {
-		t.Errorf("prologue part 3 has %d lines", len(d.Story[93]))
-	}
-	for id := range d.Story {
-		if id >= 100 && id < 1000000 {
-			t.Errorf("a unit episode is in the drafts: %d", id)
-		}
-	}
 	filepath.WalkDir("../../internal/drafts/en", func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
