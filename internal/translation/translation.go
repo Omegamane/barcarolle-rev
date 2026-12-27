@@ -25,6 +25,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"barcarolle-rev/internal/store"
 )
 
 // Hash names an original text in the translation files.
@@ -85,11 +87,7 @@ func Parse(r io.Reader, name string) ([]Line, error) {
 
 // Write replaces a file.
 func Write(path string, lines []Line) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, Format(lines), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return store.WriteFile(path, Format(lines))
 }
 
 // Format is a file's content.

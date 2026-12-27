@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -272,5 +273,33 @@ func TestDrafts(t *testing.T) {
 	save(t, h, "story/93", "20", "語り", "")
 	if s := open(t, h, "story/93"); s.Done != 0 || s.Draft != 2 {
 		t.Errorf("emptied: done %d, drafts %d", s.Done, s.Draft)
+	}
+}
+
+// A small zip of millions of empty lines must be refused before it takes gigabytes of memory.
+func TestImportTooManyLines(t *testing.T) {
+	h, _, _ := start(t)
+	pack := func(names ...string) []byte {
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		for _, n := range names {
+			f, _ := z.Create(n)
+			f.Write(bytes.Repeat([]byte("\n"), maxLines*2/3))
+		}
+		z.Close()
+		return b.Bytes()
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if c := call(t, h, "POST", "/api/import", "application/zip", pack("speakers.tsv", "story/93.tsv"), nil); c != 400 {
+		t.Errorf("too many lines: %d", c)
+	}
+	runtime.ReadMemStats(&after)
+	if mb := (after.TotalAlloc - before.TotalAlloc) >> 20; mb > 200 {
+		t.Errorf("took %d MB", mb)
+	}
+	// The same name again is ignored, so it can't be used to get around anything either.
+	if c := call(t, h, "POST", "/api/import", "application/zip", pack("speakers.tsv", "speakers.tsv", "speakers.tsv"), nil); c != 200 {
+		t.Errorf("one file three times: %d", c)
 	}
 }

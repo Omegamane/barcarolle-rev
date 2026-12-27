@@ -20,6 +20,8 @@ import (
 	"net/url"
 	"os"
 	"sync"
+
+	"barcarolle-rev/internal/store"
 )
 
 // Translation is a translation of the game that the player can switch on and off.
@@ -111,10 +113,7 @@ func (s *Server) chooseLanguage(translated bool) error {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(p+".tmp", b, 0o644); err != nil {
-			return err
-		}
-		if err := os.Rename(p+".tmp", p); err != nil {
+		if err := store.WriteFile(p, b); err != nil {
 			return err
 		}
 	}

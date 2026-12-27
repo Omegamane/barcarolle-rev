@@ -30,6 +30,7 @@ var page []byte
 const (
 	maxRequest = 1 << 20  // a text
 	maxImport  = 32 << 20 // a package, and also what it may unpack to
+	maxLines   = 200_000  // in a package; the whole game has under 40,000 texts
 	maxText    = 4000     // letters; the game's longest text has a few hundred
 	maxFound   = 200
 )
@@ -639,13 +640,14 @@ func (e *Editor) importZip(r *http.Request) (any, error) {
 		Unknown   int        `json:"unknown"` // for another version of a text, or for what the editor leaves out
 		Conflicts []conflict `json:"conflicts"`
 	}{Conflicts: []conflict{}}
-	left := int64(maxImport)
+	left, lines := int64(maxImport), 0
 	add := map[*section]map[*entry]string{}
 	for _, f := range z.File {
 		s := files[f.Name]
 		if s == nil {
 			continue
 		}
+		delete(files, f.Name) // once
 		rc, err := f.Open()
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f.Name, err)
@@ -657,6 +659,10 @@ func (e *Editor) importZip(r *http.Request) (any, error) {
 		}
 		if left -= int64(len(c)); left < 0 {
 			return nil, errors.New("the package is too large")
+		}
+		// Before they are parsed: a small zip can hold millions of empty lines, which take gigabytes.
+		if lines += bytes.Count(c, []byte("\n")); lines > maxLines {
+			return nil, errors.New("the package has too many lines")
 		}
 		theirs, err := translation.Parse(bytes.NewReader(c), f.Name)
 		if err != nil {

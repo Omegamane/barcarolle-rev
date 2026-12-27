@@ -3,13 +3,15 @@ package master
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
+	"log"
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
+	"barcarolle-rev/internal/store"
 	"barcarolle-rev/internal/translation"
 )
 
@@ -30,8 +32,11 @@ func (s *Set) Translate(texts translation.Master, state string, now time.Time) (
 	case err != nil:
 		return nil, 0, err
 	default:
-		if err := json.Unmarshal(b, &revs); err != nil {
-			return nil, 0, fmt.Errorf("%s: %w", state, err)
+		// A damaged file must not keep the server from starting: on a phone that is a game that never opens again.
+		// The versions then start again from the clock, above the lost ones.
+		if err := json.Unmarshal(b, &revs); err != nil || revs == nil { // "null" makes it nil
+			log.Printf("translation: %s is damaged (%v): starting a new one", state, err)
+			revs = map[string]textRevision{}
 		}
 	}
 	names := maps.Clone(revs)
@@ -69,11 +74,7 @@ func (s *Set) Translate(texts translation.Master, state string, now time.Time) (
 		if b, err = json.MarshalIndent(revs, "", " "); err != nil {
 			return nil, 0, err
 		}
-		tmp := state + ".tmp"
-		if err := os.WriteFile(tmp, b, 0o644); err != nil {
-			return nil, 0, err
-		}
-		if err := os.Rename(tmp, state); err != nil {
+		if err := store.WriteFile(state, b); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -113,12 +114,13 @@ type textRevision struct {
 	Revision int    `json:"revision"`
 }
 
-// replaceTexts leaves the version alone: Translate counts.
+// replaceTexts leaves the version alone: Translate counts. Web addresses stay as they are, whatever a translation
+// says: the game opens some of them (the help pages) in a browser view.
 func replaceTexts(t *Table, fields map[string]map[string]string) (n int, err error) {
 	version := t.VersionCode
 	err = t.override(func(r map[string]any) {
 		for f, texts := range fields {
-			if old, ok := r[f].(string); ok {
+			if old, ok := r[f].(string); ok && !strings.Contains(old, "://") {
 				if to, ok := texts[translation.Hash(old)]; ok {
 					r[f] = to
 					n++

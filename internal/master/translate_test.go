@@ -129,3 +129,53 @@ func TestTranslateSwitch(t *testing.T) {
 	check("restart", start(nil), "元", false)
 	check("restart, translated", start(texts), "One", true)
 }
+
+// A damaged state file (a power loss) must not stop the server, and the versions go on above the old ones.
+func TestTranslateDamagedState(t *testing.T) {
+	texts := translation.Master{"Unit": {"name": {translation.Hash("元"): "One"}}}
+	now := time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)
+	run := func(state string, x translation.Master, at time.Time) int {
+		t.Helper()
+		b, err := msgpack.Marshal([]any{[]any{"unitId", "name"}, []any{int64(1), "元"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := &Set{Tables: map[int]*Table{5: {Type: 5, Name: "Unit", VersionCode: 3, Records: b, Rows: 1}}}
+		if _, _, err := s.Translate(x, state, at); err != nil {
+			t.Fatal(err)
+		}
+		return s.Get("Unit").VersionCode
+	}
+	for _, damaged := range []string{"", "{\"Unit\": {", "[]", "null"} {
+		state := filepath.Join(t.TempDir(), "translation.json")
+		before := run(state, texts, now)
+		if err := os.WriteFile(state, []byte(damaged), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(state, nil, now) // starts without a translation, too
+		if after := run(state, texts, now.Add(time.Hour)); after <= before {
+			t.Errorf("%q: version %d after %d", damaged, after, before)
+		}
+	}
+}
+
+// A translation can't send the game to another web address.
+func TestTranslateKeepsAddresses(t *testing.T) {
+	const url = "http://127.0.0.1:8080/help/x.html"
+	b, err := msgpack.Marshal([]any{[]any{"helpId", "title", "bodyUrl"}, []any{int64(1), "元", url}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Set{Tables: map[int]*Table{5: {Type: 5, Name: "Help", VersionCode: 3, Records: b, Rows: 1}}}
+	texts := translation.Master{"Help": {"bodyUrl": {translation.Hash(url): "https://example.com/"}, "title": {translation.Hash("元"): "One"}}}
+	if _, _, err := s.Translate(texts, filepath.Join(t.TempDir(), "translation.json"), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Get("Help").RowMaps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r[0]["bodyUrl"] != url || r[0]["title"] != "One" {
+		t.Errorf("%v", r[0])
+	}
+}
