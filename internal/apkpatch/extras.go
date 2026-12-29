@@ -85,6 +85,10 @@ const (
 	dailyBorder        = 0xF44BC4  // DailyCheckUtility.calculateNextDailyUpdateBorderTime: bl makeLocalDateTime
 	weeklyBorder       = 0xF44CE0  // calculateNextWeeklyUpdateBorderTime: same
 	monthlyBorder      = 0xF44EE8  // calculateNextMonthlyUpdateBorderTime: same
+	insertNewLine      = 0xB49D7C  // CommonUIUtility.insertNewLine(text, columns): a line break every so many characters
+	moldingOverString  = 0xB49FB4  // CommonUIUtility.moldingOverString(text, columns, rows, last, omission, half, out over)
+	moldingString      = 0xB4AA34  // CommonUIUtility.moldingString(text, columns, rows, half): same, drops further rows
+	substringFn        = 0x18CCCD4 // System.String.Substring(int, int)
 )
 
 var (
@@ -171,6 +175,76 @@ func japanDateTime() []byte {
 		aRet)
 }
 
+const (
+	insertNewLineOld = 0xF81A0FFB // str x27, [sp, #-0x60]!
+	moldingOverOld   = 0xD10203FF // sub sp, sp, #0x80
+	moldingOld       = 0xD10143FF // sub sp, sp, #0x50
+)
+
+// wordWrap is run at the start of the three functions that break a text after so many characters, which suits Japanese
+// but cuts words of other languages apart and drops what is left. A text with a Japanese letter (from U+3000 on) goes
+// on as before; any other is returned as it is, and its box breaks it between words. The code only touches x9 to x11
+// before it knows. It returns the code and its three entry points.
+func wordWrap(base int) (code []byte, newLine, over, molding int) {
+	a := &asm{base: base}
+	entry := func(fn int, old uint32, comment bool, latin func()) int {
+		at := a.pc()
+		var toOrig []int
+		branch := func(w uint32) { // to orig, filled in below
+			toOrig = append(toOrig, len(a.words))
+			a.emit(w)
+		}
+		if comment { // the profile's comment (14 columns, 5 rows), which players write: its box doesn't break lines
+			a.emit(0x7100383F) // cmp w1, #14
+			a.emit(0x7A450840) // ccmp w2, #5, #0, eq
+			branch(0x54000000) // b.eq orig
+		}
+		branch(0xB4000000) // cbz x0, orig
+		a.emit(0xB9401009) // ldr w9, [x0, #0x10] (length)
+		branch(0x34000009) // cbz w9, orig
+		a.emit(0x9100500A) // add x10, x0, #0x14 (characters)
+		a.emit(0x7840254B) // loop: ldrh w11, [x10], #2
+		a.emit(0x71400D7F) // cmp w11, #0x3000
+		branch(0x54000002) // b.hs orig
+		a.emit(0x71000529) // subs w9, w9, #1
+		a.emit(0x54FFFF81) // b.ne loop
+		latin()            // the text in x0
+		for _, i := range toOrig {
+			a.words[i] |= uint32(len(a.words)-i) << 5
+		}
+		a.emit(old) // orig: the instruction the hook replaced
+		a.emit(aBranch(a.pc(), fn+4, false))
+		return at
+	}
+	newLine = entry(insertNewLine, insertNewLineOld, false, func() { a.emit(aRet) })
+	// The skills of a unit's page: one that is too long ends in "..." and gets the details button. Two letters take the
+	// room of a Japanese one.
+	over = entry(moldingOverString, moldingOverOld, false, func() {
+		a.emit(0x390000DF) // strb wzr, [x6] (over = false)
+		a.emit(0xB9401009) // ldr w9, [x0, #0x10]
+		a.emit(0x1B027C2A) // mul w10, w1, w2
+		a.emit(0x531F794A) // lsl w10, w10, #1
+		a.emit(0x6B0A013F) // cmp w9, w10
+		a.emit(0x54000048) // b.hi +8
+		a.emit(aRet)
+		a.emit(aMovzW(9, 1))
+		a.emit(0x390000C9) // strb w9, [x6] (over = true)
+		a.emit(0xA9BE7BFD) // stp x29, x30, [sp, #-0x20]!
+		a.emit(0x910003FD) // mov x29, sp
+		a.emit(aStrX(4, 31, 0x10))
+		a.emit(aMovWzr(1))
+		a.emit(0x51000D42) // sub w2, w10, #3
+		a.emit(aMovX(3, 31))
+		a.emit(aBranch(a.pc(), substringFn, true))
+		a.emit(aLdrX(1, 31, 0x10))
+		a.emit(aMovX(2, 31))
+		a.emit(0xA8C27BFD) // ldp x29, x30, [sp], #0x20
+		a.emit(aBranch(a.pc(), concatFn, false))
+	})
+	molding = entry(moldingString, moldingOld, true, func() { a.emit(aRet) })
+	return a.bytes(), newLine, over, molding
+}
+
 func w32(ws ...uint32) []byte {
 	b := make([]byte, 4*len(ws))
 	for i, w := range ws {
@@ -180,7 +254,7 @@ func w32(ws ...uint32) []byte {
 }
 
 // libExtras1230: the title transfer button, transfer codes over HTTP, two header menu entries, the
-// tutorial fixes, the day border in Japan time, and (only with skipBattles) the prologue without its two
+// tutorial fixes, the day border in Japan time, texts without Japanese letters broken between words, and (only with skipBattles) the prologue without its two
 // training battles.
 func libExtras1230(b []byte, skipBattles bool) (err error) {
 	defer func() {
@@ -246,6 +320,15 @@ func libExtras1230(b []byte, skipBattles bool) (err error) {
 	for _, off := range []int{dailyBorder, weeklyBorder, monthlyBorder} {
 		put(off, w32(aBranch(off, makeLocalDateTime, true)), w32(aBranch(off, jst, true)), "day border in Japan time")
 	}
+	wrapAt := jst + len(japanDateTime())
+	wrap, newLine, over, molding := wordWrap(wrapAt)
+	put(wrapAt, make([]byte, len(wrap)), wrap, "word wrap code")
+	for _, h := range []struct {
+		fn, to int
+		old    uint32
+	}{{insertNewLine, newLine, insertNewLineOld}, {moldingOverString, over, moldingOverOld}, {moldingString, molding, moldingOld}} {
+		put(h.fn, w32(h.old), w32(aBranch(h.fn, h.to, false)), "texts without Japanese letters broken between words")
+	}
 	// Grow the first PT_LOAD (R-X, file offset = vaddr) over the code.
 	phoff := int(binary.LittleEndian.Uint64(b[0x20:]))
 	ph := b[phoff:]
@@ -254,7 +337,7 @@ func libExtras1230(b []byte, skipBattles bool) (err error) {
 	pVaddr := binary.LittleEndian.Uint64(ph[16:])
 	pFilesz := binary.LittleEndian.Uint64(ph[32:])
 	pMemsz := binary.LittleEndian.Uint64(ph[40:])
-	end := uint64(jst + len(japanDateTime()))
+	end := uint64(wrapAt + len(wrap))
 	if pType != 1 || pOff != 0 || pVaddr != 0 || pFilesz != 0x28F2444 || pMemsz != 0x28F2444 {
 		return errf("%s: first PT_LOAD is not the expected one", LibName)
 	}

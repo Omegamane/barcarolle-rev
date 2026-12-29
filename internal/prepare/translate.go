@@ -324,7 +324,18 @@ func Translate(o TranslateOptions) (problems []string, err error) {
 			jobs = append(jobs, func() Bundle { return t.synopsis(id) })
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(o.Texts.UI)) {
+	screens := maps.Clone(o.Texts.UI)
+	if len(o.Texts.Master) > 0 {
+		for _, name := range append(slices.Collect(maps.Keys(wrapBoxes)), glowScreen) {
+			if _, ok := screens[name]; !ok && s.r.has(name) {
+				if screens == nil {
+					screens = map[string]map[int64]translation.Line{}
+				}
+				screens[name] = nil
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(screens)) {
 		jobs = append(jobs, func() Bundle { return t.screen(name) })
 	}
 	built, errs := make([]Bundle, len(jobs)), make([]error, len(jobs))
@@ -454,11 +465,70 @@ func (t *translator) synopsis(id int) Bundle {
 	return c.savePatched()
 }
 
+// wrapBoxes are the boxes, by screen, that show a text from a table without breaking its lines: the client breaks them
+// itself, after so many characters. It leaves a text without Japanese letters alone (apkpatch, wordWrap), so a
+// translation needs boxes that do it.
+var wrapBoxes = map[string][]string{
+	"ui/battle/common.assetbundle":           {"SkillInfoText"},
+	"ui/common.assetbundle":                  {"SkillDescriptionText"},
+	"ui/item/popup.assetbundle":              {"ItemGetHowToText"},
+	"ui/mypage/top.assetbundle":              {"MissionNameText"},
+	"ui/partyedit/party_change.assetbundle":  {"SkillDescriptionText"},
+	"ui/quest/boss/challenge.assetbundle":    {"ChallengeInfoText"},
+	"ui/unit/detail.assetbundle":             {"SkillInfoText"},
+	"ui/unit/popup/skill_detail.assetbundle": {"SkillInfoText"},
+}
+
+// wrapLines switches line breaking on in a screen's wrapBoxes.
+func (c *clone) wrapLines(names []string) {
+	if len(names) == 0 {
+		return
+	}
+	for _, o := range slices.Clone(c.order) {
+		if classNames[o.Type.ClassID] != "MonoBehaviour" {
+			continue
+		}
+		t := c.t(o.PathID)
+		if _, ok := t["m_Text"].(string); !ok {
+			continue
+		}
+		if name, _ := c.t(target(t["m_GameObject"]))["m_Name"].(string); slices.Contains(names, name) {
+			sub(c.edit(o.PathID), "m_FontData")["m_HorizontalOverflow"] = 0
+		}
+	}
+}
+
+// glowScreen has three descriptions (Area1InfoText to Area3InfoText) with a glow that draws every letter 9 x 19 times.
+// Unity draws nothing at all when a text needs more than 65,000 vertices, which here is one of over 63 letters: enough
+// for Japanese (45), not for a translation. Without the second of the glow's two layers, both faint, it is 109.
+const glowScreen = "ui/cooking/gathering_area_select.assetbundle"
+
+func (c *clone) thinGlow() {
+	for _, o := range slices.Clone(c.order) {
+		if classNames[o.Type.ClassID] != "MonoBehaviour" {
+			continue
+		}
+		t := c.t(o.PathID)
+		layers, _ := t["settingsTable"].([]any)
+		if len(layers) < 2 {
+			continue
+		}
+		name, _ := c.t(target(t["m_GameObject"]))["m_Name"].(string)
+		if strings.HasPrefix(name, "Area") && strings.HasSuffix(name, "InfoText") {
+			c.edit(o.PathID)["settingsTable"] = layers[:1]
+		}
+	}
+}
+
 // screen puts the texts of a screen in. The game doesn't break or shrink most of them, so one that is too wide gets
 // smaller letters.
 func (t *translator) screen(name string) Bundle {
 	check(t.loadUIFonts())
 	c := t.r.open(name)
+	c.wrapLines(wrapBoxes[name])
+	if name == glowScreen {
+		c.thinGlow()
+	}
 	for _, id := range slices.Sorted(maps.Keys(t.texts.UI[name])) {
 		l := t.texts.UI[name][id]
 		if c.obj[id] == nil {

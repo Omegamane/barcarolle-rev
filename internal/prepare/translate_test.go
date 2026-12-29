@@ -124,4 +124,49 @@ func TestTranslateGameFiles(t *testing.T) {
 	if got[2].Text != texts[2].Text {
 		t.Errorf("message 2 is %+v", got[2])
 	}
+
+	// With texts in the tables, the boxes that show them break their lines, also in screens without a translated text.
+	tr = &translation.Texts{Master: translation.Master{"Item": {"name": {"x": "y"}}}}
+	out = t.TempDir()
+	if problems, err := Translate(TranslateOptions{Deps: deps, Rebuilt: rebuilt, Cache: cache, Out: out, Texts: tr, Log: io.Discard}); err != nil || len(problems) != 0 {
+		t.Fatal(problems, err)
+	}
+	if s, err = OpenSource(deps, out, cache, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	glows, c := 0, s.r.open(glowScreen)
+	for _, o := range c.order {
+		if classNames[o.Type.ClassID] != "MonoBehaviour" {
+			continue
+		}
+		x := c.t(o.PathID)
+		layers, ok := x["settingsTable"].([]any)
+		if name, _ := c.t(target(x["m_GameObject"]))["m_Name"].(string); ok && strings.HasSuffix(name, "InfoText") {
+			if glows++; len(layers) != 1 {
+				t.Errorf("%s: a glow of %d layers", name, len(layers))
+			}
+		}
+	}
+	if glows != 6 { // two for each of three texts
+		t.Errorf("%d glows", glows)
+	}
+	for name, boxes := range wrapBoxes {
+		ui, err := s.UI(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, box := range boxes {
+			n := 0
+			for _, x := range ui {
+				if x.Object == box {
+					if n++; !x.Box.Wrap {
+						t.Errorf("%s: %s doesn't break lines", name, box)
+					}
+				}
+			}
+			if n == 0 {
+				t.Errorf("%s: no %s", name, box)
+			}
+		}
+	}
 }

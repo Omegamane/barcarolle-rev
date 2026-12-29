@@ -1015,7 +1015,13 @@ the game is Japanese, byte for byte as before.
 - **Rows counted in characters:** some screens break texts in code. `CommonUIUtility.moldingString` 0xB4AA34 (14 callers) can count
   Latin letters as half a character (`calcCharArrayByteNum` 0xB4A918); `insertNewLine` 0xB49D7C (8 callers, the skill popup among them) and
   `UnitDetailSkillPlateBaseView.setCustomSkillInfo` (`moldingOverString` 0xB49FB4) break or shorten skill texts after about 20 letters, though there is room for
-  twice as many. Not patched yet; needs a new APK.
+  twice as many. Client patch 16 leaves texts without Japanese letters alone; `build` switches line breaking on in the boxes that lack it (`wrapBoxes` in
+  `internal/prepare/translate.go`). An older APK still cuts them.
+- **Glowing texts have a length limit:** `UICircleOutline` and `UIMultipleCircleOutline` draw a text (drawNumber + 1) times per effect, multiplied, with 6 vertices a
+  letter; over 65,000 vertices Unity draws nothing (logcat: "Mesh can not have more than 65000 vertices"). The three area descriptions of the cooking map (171
+  copies) held 63 letters; `build` drops one faint layer (`thinGlow`): 109.
+- **Presents** (`internal/server/presenttext.go`): their descriptions are stored in Japanese and translated when they are sent (`PresentListFetch`), so old ones follow
+  the language too. The fixed sentences are English in the code; names of login bonuses and boss challenges come from the translation (`Translation.PresentNames`).
 - Seen on the emulator 2026-12-25 with 6 adventures, `Unit`, `UnitSpecialSkill` and two screens: message box, log, skip popup, unit list, unit
   detail, skill popup; then with the translation off: Japanese again without clearing any data.
 
@@ -1461,6 +1467,14 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     Six instructions at 0x13D2428 now use max(frame time, 1/1024 s) and store `Vector2.zero` directly to make room; no new code, normal
     frames unchanged. It is the base class of the game's scroll lists (`UIScrollRect`, `UIDrumRollScrollRect`), so any of them could be hit. Seen in 記録 on the
     emulator: random drags blanked the list after 4, 6 and 1 rounds before, not once in 39 rounds after (same seeds). Not yet tried on a phone.
+16. **Texts without Japanese letters broken between words** (v1.23.0, 2026-12-29, both patchers). `CommonUIUtility.insertNewLine` (0xB49D7C, 8 callers),
+    `moldingOverString` (0xB49FB4, 1) and `moldingString` (0xB4AA34, 14) break texts after a fixed number of characters and the last two drop what is left,
+    which cut English words and lost half of a description. Their first instruction now branches to 232 new bytes after the Japan time code (0x28F2558; the
+    first PT_LOAD ends at 0x28F2640): a text with any character from U+3000 on, an empty one or null goes on in the original function with all
+    arguments untouched; any other is returned whole and its box breaks it (the translation switches that on, `wrapBoxes` below). `moldingOverString` (skills on
+    a unit's page) still ends a text of more than 2 x columns x rows letters in "..." and shows the details button. The profile's comment
+    (14 columns, 5 rows) keeps the old breaks: players write it and its box doesn't wrap. `TestWordWrap` runs the code in a small interpreter. Seen on the
+    emulator in English and in Japanese (skills and items there unchanged). Not yet tried on a phone.
 
 ## Open items (carried into Phases 3–4)
 
