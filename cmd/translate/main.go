@@ -115,7 +115,8 @@ func (t *tool) rows(table string) ([]map[string]any, error) {
 	return tb.RowMaps()
 }
 
-// extract prints key, hash, speaker or object, original, translation, with tabs between them.
+// extract prints key, hash, speaker or object (with a screen's text box, width x height/font size), original,
+// translation, with tabs between them.
 func (t *tool) extract(kind string, names []string) error {
 	have, err := translation.Load(t.dir)
 	if os.IsNotExist(err) {
@@ -199,7 +200,8 @@ func (t *tool) extract(kind string, names []string) error {
 			}
 			fmt.Fprintf(t.w, "# ui %s\n", n)
 			for _, x := range texts {
-				line(strconv.FormatInt(x.ID, 10), x.Object, x.Text, have.UI[n][x.ID].Text)
+				b := x.Box
+				line(strconv.FormatInt(x.ID, 10), fmt.Sprintf("%s %dx%d/%d", x.Object, b.Width, b.Height, b.Size), x.Text, have.UI[n][x.ID].Text)
 			}
 		}
 	default:

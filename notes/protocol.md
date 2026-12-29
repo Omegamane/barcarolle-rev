@@ -1007,6 +1007,11 @@ the game is Japanese, byte for byte as before.
 | Speaker | 311 wide, 1 line | 22 | cut off |
 | Choice | 562 wide, 1 line | 28 | cut off |
 
+- **Screen texts** use another font than the story: `NudMotoyaCedarStd-W4` (in `global.assetbundle`; 661 of 674 texts), not
+  `FOT-UDKakugo_SmallPr6-DB`. Its character table is format 4 (`cmap12` in `font.go` converts it) and it has no no-break space, so a counter left out
+  in English becomes a plain space. `build` measures each text with its own font against its box (`uifit.go`; `translate extract ui` prints the box) and
+  lowers `m_FontSize`, to 70% at the least; what still doesn't fit, or has a letter the font lacks, is reported as a problem. Table texts are not
+  checked by `build`: their boxes depend on the screen.
 - **Rows counted in characters:** some screens break texts in code. `CommonUIUtility.moldingString` 0xB4AA34 (14 callers) can count
   Latin letters as half a character (`calcCharArrayByteNum` 0xB4A918); `insertNewLine` 0xB49D7C (8 callers, the skill popup among them) and
   `UnitDetailSkillPlateBaseView.setCustomSkillInfo` (`moldingOverString` 0xB49FB4) break or shorten skill texts after about 20 letters, though there is room for

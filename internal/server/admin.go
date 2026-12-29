@@ -515,7 +515,7 @@ func (s *Server) timelineEvents() ([]adminEvent, error) {
 	// Ranking events: all called ランキングイベント; the 1st-place title names the boss and volume.
 	alias := map[int]string{}
 	for _, r := range s.rows("Alias") {
-		alias[num(r["aliasId"])] = strings.TrimSuffix(fmt.Sprint(r["name"]), " 第1位")
+		alias[num(r["aliasId"])] = strings.TrimSuffix(strings.TrimSuffix(fmt.Sprint(r["name"]), " 第1位"), " #1") // in English "#1"
 	}
 	first := map[int]int{} // ranks group -> order reward group of 1st place
 	for _, r := range s.rows("RankingEventRanks") {

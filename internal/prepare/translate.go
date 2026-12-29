@@ -40,6 +40,10 @@ type Source struct {
 	font     *font
 	fontData []byte
 	fontErr  error
+
+	uiFontOnce sync.Once
+	uiFonts    map[int64]*font // the fonts of global.assetbundle, by object id
+	uiFontErr  error
 }
 
 // OpenSource takes the bundle list, the rebuilt bundles' folder and the bundle cache.
@@ -107,6 +111,7 @@ func (s *Source) Story(id int) (out []StoryText, err error) {
 type UIText struct {
 	ID           int64
 	Object, Text string
+	Box          UIBox
 }
 
 // UI lists a bundle's fixed texts.
@@ -120,7 +125,7 @@ func (s *Source) UI(bundle string) (out []UIText, err error) {
 			t := c.t(o.PathID)
 			if text, ok := t["m_Text"].(string); ok && text != "" {
 				name, _ := c.t(target(t["m_GameObject"]))["m_Name"].(string)
-				out = append(out, UIText{o.PathID, name, text})
+				out = append(out, UIText{o.PathID, name, text, c.uiBox(t)})
 			}
 		}
 	})
@@ -235,18 +240,24 @@ func (s *Source) Fit(box Box, text string, messageSize int) (Fitted, error) {
 func (f *font) missing(text string) string {
 	var out []string
 	for _, r := range text {
-		if q := strconv.Quote(string(r)); r != '\n' && f.glyph(r) == 0 && !slices.Contains(out, q) {
-			out = append(out, q)
+		if _, ok := f.lookup(r); !ok && r != '\n' {
+			if q := strconv.Quote(string(r)); !slices.Contains(out, q) {
+				out = append(out, q)
+			}
 		}
 	}
 	return strings.Join(out, " ")
 }
 
-// width is a line's width in pixels at a font size.
+// width is a line's width in pixels at a font size. A letter the font lacks counts as a square one.
 func (f *font) width(s string, size int) float64 {
 	w := 0.0
 	for _, r := range s {
-		w += f.advance(f.glyph(r))
+		if g, ok := f.lookup(r); ok {
+			w += f.advance(g)
+		} else {
+			w += f.em
+		}
 	}
 	return w * float64(size) / f.em
 }
@@ -443,7 +454,10 @@ func (t *translator) synopsis(id int) Bundle {
 	return c.savePatched()
 }
 
+// screen puts the texts of a screen in. The game doesn't break or shrink most of them, so one that is too wide gets
+// smaller letters.
 func (t *translator) screen(name string) Bundle {
+	check(t.loadUIFonts())
 	c := t.r.open(name)
 	for _, id := range slices.Sorted(maps.Keys(t.texts.UI[name])) {
 		l := t.texts.UI[name][id]
@@ -451,11 +465,24 @@ func (t *translator) screen(name string) Bundle {
 			t.problem("%s %d: no such text", name, id)
 			continue
 		}
-		if s, _ := c.t(id)["m_Text"].(string); translation.Hash(s) != l.Hash {
+		s, _ := c.t(id)["m_Text"].(string)
+		if translation.Hash(s) != l.Hash {
 			t.problem("%s %d: written for another original, left out", name, id)
 			continue
 		}
-		c.edit(id)["m_Text"] = l.Text
+		x := c.edit(id)
+		box := c.uiBox(x)
+		f := t.uiFont(x)
+		size, problem := f.fitUI(box, s, l.Text)
+		if problem != "" {
+			t.problem("%s %d: %s: %q", name, id, problem, l.Text)
+		}
+		if m := f.missing(l.Text); m != "" {
+			t.problem("%s %d: the game's font has no %s", name, id, m)
+		}
+		if x["m_Text"] = l.Text; size < box.Size && !box.Best {
+			sub(x, "m_FontData")["m_FontSize"] = size
+		}
 	}
 	return c.savePatched()
 }
