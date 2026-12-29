@@ -1,0 +1,30 @@
+name	27e4fe6075	Fire Booster
+name	b9f4b3c52e	Super Fire Booster
+name	155c7611ae	Wind Booster
+name	705f17e8c5	Super Wind Booster
+name	4c29d6f49b	Ice Booster
+name	1cafdcbbe9	Super Ice Booster
+name	6001b7f17b	Light Booster
+name	7082ea7099	Super Light Booster
+name	e2877c31bb	Dark Booster
+name	8cb4b6adf7	Super Dark Booster
+name	638181ef60	All-Purpose Booster
+name	9e2b2068d5	Super All-Purpose Booster
+description	584cec2ffe	A normal drug with energy that\nenhances Fire units.
+description	c7b8be733a	A strong drug with energy that\nenhances Fire units.
+description	634d6365fd	A normal drug with energy that\nenhances Wind units.
+description	23a5f4eab8	A strong drug with energy that\nenhances Wind units.
+description	81e7b7acb4	A normal drug with energy that\nenhances Ice units.
+description	343ef93f3d	A strong drug with energy that\nenhances Ice units.
+description	c047a147e6	A normal drug with energy that\nenhances Light units.
+description	07730cdeae	A strong drug with energy that\nenhances Light units.
+description	95d9cbcc4d	A normal drug with energy that\nenhances Dark units.
+description	38a8ef6b66	A strong drug with energy that\nenhances Dark units.
+description	a25a92512f	A normal drug with energy that\nenhances units of any element.
+description	f7e55039b5	A strong drug with energy that\nenhances units of any element.
+guide	53fef8ac74	Mostly from SP Quests (Fire).
+guide	67bc57689d	Mostly from SP Quests (Wind).
+guide	f3560114af	Mostly from SP Quests (Ice).
+guide	f7c9651d73	Mostly from SP Quests (Light).
+guide	f210da5ccf	Mostly from SP Quests (Dark).
+guide	75c9cebcd9	Mostly from events and missions.

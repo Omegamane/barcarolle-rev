@@ -191,7 +191,7 @@ description	07596fc986	1 enemy: Fire DMG (600%) [effect +700% if target is Wind]
 description	3dd9a0e87b	1 enemy: DEF Down (25%/60s). Ice allies in the middle row: ATK Speed Up (35%/30s). Ice allies: DMG (25% of current HP) (drawback)
 description	41e362c3d6	1 enemy: Dark DMG (1200%) [effect +500% if target is Raging]. Self: Skill Crit DMG Up (25%/1x)
 description	6ac6f0d756	1 enemy: Light DMG (1200%), DEF Down (25%/50s) [Skill DMG RES Down (20%/10s) if target is Dark]
-description	e6b02a3c3a	All allies: Fire DMG Cut (40%/10s). Ice allies: Last Stand Up (0%～25%/15s)
+description	e6b02a3c3a	All allies: Fire DMG Cut (40%/10s). Ice allies: Last Stand Up (0%-25%/15s)
 description	cca2b307d6	1 ally with the lowest HP%: Heal (720). Dark allies: ATK Up (10%/20s) [effect +15% within the first 50s of battle]
 description	088bd5fa99	Self: Taunt (10s), DMG Cut (50%/10s). All allies: ATK Up (10%/8s) or ATK Down (10%/8s), ATK Speed Up (10%/8s) or ATK Speed Down (10%/8s)
 description	cfda031a36	Self: Crit Rate Up (20%/15s). 1 enemy: Light DMG (1000%), ATK Speed Down (10%/10s) [Dispel (1x) if target is Dark]
