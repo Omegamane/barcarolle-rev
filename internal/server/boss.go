@@ -386,7 +386,7 @@ func handleBossQuestChallengeRewardReceive(s *Server, c *call) (any, int) {
 				continue
 			}
 			done = append(done, id)
-			sendPresent(u, num(ch["rewardKind"]), num(ch["rewardId"]), num(ch["rewardAmount"]), fmt.Sprint(ch["name"]), now)
+			sendPresent(u, num(ch["rewardKind"]), num(ch["rewardId"]), num(ch["rewardAmount"]), s.originalName(fmt.Sprint(ch["name"])), now)
 			granted = append(granted, int64(id))
 			got = append(got, fmt.Sprintf("%d (%d %d×%d)", id, num(ch["rewardKind"]), num(ch["rewardId"]), num(ch["rewardAmount"])))
 		}

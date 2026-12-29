@@ -274,7 +274,7 @@ func handleLoginBonusCheck(s *Server, c *call) (any, int) {
 			for _, r := range s.where("LoginBonusReward", "loginBonusRewardGroupId", num(lb["loginBonusRewardGroupId"])) {
 				if num(r["days"]) == days {
 					sendPresent(u, num(r["rewardKind"]), num(r["rewardId"]), num(r["rewardAmount"]),
-						fmt.Sprintf("%s %d日目の報酬です。", lb["name"], days), now)
+						fmt.Sprintf("%s %d日目の報酬です。", s.originalName(fmt.Sprint(lb["name"])), days), now)
 				}
 			}
 			ids = append(ids, id)

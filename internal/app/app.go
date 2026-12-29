@@ -312,6 +312,7 @@ func translate(ms *master.Set, o Options, now func() time.Time) (*server.Transla
 		Bundles:      map[string]server.Bundle{},
 		On:           server.LoadLanguage(choice),
 		ChoicePath:   choice,
+		PresentNames: map[string]string{},
 		Master: func(on bool) ([]string, error) {
 			t := texts
 			if !on {
@@ -326,6 +327,17 @@ func translate(ms *master.Set, o Options, now func() time.Time) (*server.Transla
 	}
 	if !tr.On {
 		log.Printf("translation: off, Japanese was chosen in the game (help screen, %q)", "言語 / Language")
+	}
+	for _, table := range []string{"LoginBonus", "BossQuestChallenge"} {
+		names, err := ms.OriginalTexts(table, "name")
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if en, ok := texts[table]["name"][translation.Hash(n)]; ok {
+				tr.PresentNames[n] = en
+			}
+		}
 	}
 	_, err = tr.Master(tr.On)
 	return tr, err

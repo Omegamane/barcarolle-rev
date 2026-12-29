@@ -125,6 +125,11 @@ func TestTranslateSwitch(t *testing.T) {
 			t.Errorf("switch %d changed %v", i, changed)
 		}
 		check("switch", s, want, i != 2)
+		for _, n := range []string{"Unit", "RaidEvent"} {
+			if got, err := s.OriginalTexts(n, "name"); err != nil || len(got) != 1 || got[0] != "元" {
+				t.Errorf("switch %d: original names of %s: %v, %v", i, n, got, err)
+			}
+		}
 	}
 	check("restart", start(nil), "元", false)
 	check("restart, translated", start(texts), "One", true)

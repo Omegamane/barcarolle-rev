@@ -109,6 +109,26 @@ func (s *Set) original(name string) *Table {
 	return nil
 }
 
+// OriginalTexts returns the texts a field has in a table before any translation (none: no such table).
+func (s *Set) OriginalTexts(table, field string) (texts []string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t := s.original(table)
+	if t == nil {
+		return nil, nil
+	}
+	rows, err := t.RowMaps()
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if text, ok := r[field].(string); ok && text != "" {
+			texts = append(texts, text)
+		}
+	}
+	return texts, nil
+}
+
 type textRevision struct {
 	Hash     string `json:"hash"` // of the translated table, "" with the original texts
 	Revision int    `json:"revision"`

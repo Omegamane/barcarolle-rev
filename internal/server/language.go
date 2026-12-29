@@ -29,9 +29,11 @@ type Translation struct {
 	ManifestPath string            // its manifest, in place of Config.ManifestPath
 	Bundles      map[string]Bundle // CDN path -> translated bundle, in place of Config.Bundles
 	// Master puts the translation's texts into the master tables, or takes them out, and returns the changed tables.
-	Master     func(on bool) ([]string, error)
-	On         bool   // the language the master tables are in at start-up (LoadLanguage)
-	ChoicePath string // keeps the choice ("" = until the server stops)
+	Master func(on bool) ([]string, error)
+	// PresentNames are the names from the tables that presents are described with, original -> translated.
+	PresentNames map[string]string
+	On           bool   // the language the master tables are in at start-up (LoadLanguage)
+	ChoicePath   string // keeps the choice ("" = until the server stops)
 }
 
 type language struct {
