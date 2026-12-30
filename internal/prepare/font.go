@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"sort"
 )
 
 // font reads glyph outlines from an OpenType font with CFF outlines, as the game's are: just enough to write a
@@ -37,12 +38,17 @@ func openFont(b []byte) *font {
 	f := &font{hmtx: t["hmtx"], metrics: be16(t["hhea"], 34), em: float64(be16(t["head"], 18)),
 		ascent: float64(int16(be16(t["hhea"], 4))), descent: float64(int16(be16(t["hhea"], 6)))}
 	for i := range be16(t["cmap"], 2) { // the table with 32-bit characters
-		if s := t["cmap"][be32(t["cmap"], 8+8*i):]; be16(s, 0) == 12 {
+		switch s := t["cmap"][be32(t["cmap"], 8+8*i):]; be16(s, 0) {
+		case 12:
 			f.cmap = s
+		case 4:
+			if f.cmap == nil {
+				f.cmap = cmap12(s)
+			}
 		}
 	}
 	if f.cmap == nil {
-		failf("the game's font has no character table of format 12")
+		failf("the game's font has no character table of format 4 or 12")
 	}
 
 	cff := t["CFF "]
@@ -150,14 +156,47 @@ func cffSmall(v, w int) float64 {
 }
 
 func (f *font) glyph(r rune) int {
-	for i := range be32(f.cmap, 12) {
-		e := f.cmap[16+12*i:]
-		if from := be32(e, 0); int(r) >= from && int(r) <= be32(e, 4) {
-			return be32(e, 8) + int(r) - from
+	g, ok := f.lookup(r)
+	if !ok {
+		failf("the game's font has no %q", r)
+	}
+	return g
+}
+
+// cmap12 rewrites a character table of format 4 (16-bit characters) as one of format 12, a group per character.
+func cmap12(s []byte) []byte {
+	n := be16(s, 6) // segments, twice: the size of each of the four lists
+	var groups []byte
+	for i := 0; i < n; i += 2 {
+		end, start, delta := be16(s, 14+i), be16(s, 16+n+i), be16(s, 16+2*n+i)
+		at := 16 + 3*n + i
+		for r := start; r <= end && r < 0xffff; r++ {
+			g := r
+			if off := be16(s, at); off != 0 {
+				if g = be16(s, at+off+2*(r-start)); g == 0 {
+					continue
+				}
+			}
+			if g = (g + delta) & 0xffff; g != 0 {
+				for _, v := range []int{r, r, g} {
+					groups = binary.BigEndian.AppendUint32(groups, uint32(v))
+				}
+			}
 		}
 	}
-	failf("the game's font has no %q", r)
-	return 0
+	return append(binary.BigEndian.AppendUint32(make([]byte, 12), uint32(len(groups)/12)), groups...)
+}
+
+// lookup is a letter's glyph, if the font knows the letter.
+func (f *font) lookup(r rune) (glyph int, ok bool) {
+	i := sort.Search(be32(f.cmap, 12), func(i int) bool { return be32(f.cmap, 20+12*i) >= int(r) })
+	if i == be32(f.cmap, 12) {
+		return 0, false
+	}
+	if from := be32(f.cmap, 16+12*i); int(r) >= from {
+		glyph = be32(f.cmap, 24+12*i) + int(r) - from
+	}
+	return glyph, glyph != 0
 }
 
 func (f *font) advance(glyph int) float64 { return float64(be16(f.hmtx, 4*min(glyph, f.metrics-1))) }

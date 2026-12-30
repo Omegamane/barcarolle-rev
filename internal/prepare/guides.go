@@ -80,12 +80,16 @@ func (s *script) op(no int, args ...any) {
 		case int:
 			s.word(1, uint32(x))
 		case string:
-			s.word(3, uint32(len(s.strings)))
-			s.strings = append(append(s.strings, x...), 0)
-			for len(s.strings)%4 != 0 {
-				s.strings = append(s.strings, 0)
-			}
+			s.text(x)
 		}
+	}
+}
+
+func (s *script) text(x string) {
+	s.word(3, uint32(len(s.strings)))
+	s.strings = append(append(s.strings, x...), 0)
+	for len(s.strings)%4 != 0 {
+		s.strings = append(s.strings, 0)
 	}
 }
 
@@ -142,15 +146,9 @@ func guideAdventure(n int) func(*clone) Bundle {
 	}
 }
 
-// guideSynopsis is the string table the client loads with every script: STRL1.00, the count, an (id, offset
-// of the text) per entry, the texts.
+// guideSynopsis is the string table the client loads with every script.
 func guideSynopsis(n int) func(*clone) Bundle {
 	return func(c *clone) Bundle {
-		b := []byte("STRL1.00")
-		for _, v := range []uint32{1, 0, 20} {
-			b = binary.LittleEndian.AppendUint32(b, v)
-		}
-		b = append(append(b, guides[n-1].synopsis...), 0)
-		return c.textBundle("adventure/adv_str_data/", fmt.Sprintf("adv_str_%07d.strd", n), b)
+		return c.textBundle("adventure/adv_str_data/", fmt.Sprintf("adv_str_%07d.strd", n), stringTable(guides[n-1].synopsis))
 	}
 }

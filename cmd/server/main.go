@@ -11,6 +11,7 @@ package main
 import (
 	"flag"
 	"log"
+	"path/filepath"
 	"time"
 
 	"barcarolle-rev/internal/app"
@@ -36,8 +37,10 @@ func main() {
 	flag.StringVar(&o.PublicURL, "public-url", o.PublicURL, "address the device reaches this server at (the APK's patched root); the help screen's pages are linked under it")
 	flag.StringVar(&o.HelpDir, "help-dir", o.HelpDir, "help pages that replace the official site's (missing ones get a placeholder)")
 	flag.BoolVar(&o.SkipTutorial, "skip-tutorial", false, "create new guests with the tutorial done (no prologue); the default needs the current patched APK")
+	flag.StringVar(&o.Translation, "translation", "", "folder with a translation made by cmd/translate (default: the original Japanese)")
 	clock := flag.String("clock", "", `dev only: run at another time, for time-based checks: "+50w", "+1d12h" or a time in Japan, "2027-01-04 04:58" (needs its own -db, -calendar and -log-dir)`)
 	flag.Parse()
+	o.TranslationState = filepath.Join(filepath.Dir(o.DB), "translation.json")
 	if *clock != "" {
 		off, err := setClock(&o, *clock)
 		if err != nil {

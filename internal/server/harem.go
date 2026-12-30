@@ -18,7 +18,10 @@ import (
 	"barcarolle-rev/internal/store"
 )
 
-const ErrHaremBrowseConditionNg = 43000
+const (
+	ErrHaremBrowseConditionNg = 43000
+	haremPresentDesc          = "ハーレムエピソード閲覧報酬"
+)
 
 func init() {
 	handlers["HaremBrowse"] = handleHaremBrowse
@@ -77,7 +80,7 @@ func handleHaremBrowse(s *Server, c *call) (any, int) {
 			id, num(h["unitId"]), num(h["haremEpisodeId"]), num(r["browseCount"]), n)
 		if first {
 			if rw := s.byID("HaremBrowseReward", num(h["haremBrowseRewardId"])); rw != nil {
-				sendPresent(u, num(rw["rewardKind"]), num(rw["rewardId"]), num(rw["rewardAmount"]), "ハーレムエピソード閲覧報酬", now)
+				sendPresent(u, num(rw["rewardKind"]), num(rw["rewardId"]), num(rw["rewardAmount"]), haremPresentDesc, now)
 				c.note += fmt.Sprintf(", reward %d:%d×%d to presents", num(rw["rewardKind"]), num(rw["rewardId"]), num(rw["rewardAmount"]))
 			}
 		}

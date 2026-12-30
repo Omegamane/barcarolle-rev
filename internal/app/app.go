@@ -21,6 +21,7 @@ import (
 	"barcarolle-rev/internal/master"
 	"barcarolle-rev/internal/server"
 	"barcarolle-rev/internal/store"
+	"barcarolle-rev/internal/translation"
 )
 
 // Options are the server's paths and switches (cmd/server's flags).
@@ -49,6 +50,11 @@ type Options struct {
 	PublicURL    string // address the device reaches this server at (help pages are linked under it)
 	HelpDir      string // help pages that replace the official site's
 	SkipTutorial bool   // new guests start with the tutorial done
+
+	// Translation is a folder made by cmd/translate: translated bundles, their manifest, master.json ("" = the original
+	// only). The player can switch it off and on in the help screen; language.json beside TranslationState keeps that.
+	Translation      string
+	TranslationState string // versions of the translated master tables ("" = no translation, ever)
 
 	// For replays (internal/replay): a nil Now/Rand means the real clock and crypto/rand; an empty DB
 	// keeps players in memory only; an empty LogDir or CalendarPath writes no log or calendar file.
@@ -140,6 +146,10 @@ func Build(o Options) (*server.Server, error) {
 	} else {
 		log.Printf("master override: Help: %d topic pages linked to %s/help/", n, strings.TrimRight(o.PublicURL, "/"))
 	}
+	tr, err := translate(ms, o, now)
+	if err != nil {
+		return nil, fmt.Errorf("translation: %w", err)
+	}
 	var cal master.Calendar
 	if o.CalendarPath != "" {
 		if err := os.MkdirAll(filepath.Dir(o.CalendarPath), 0o755); err != nil {
@@ -186,15 +196,17 @@ func Build(o Options) (*server.Server, error) {
 			}
 		}
 	}
-	if b, err := os.ReadFile(filepath.Join(o.RebuiltDir, "bundles.json")); err == nil {
-		var list map[string]server.Bundle
-		if err := json.Unmarshal(b, &list); err != nil {
-			return nil, fmt.Errorf("%s: %w", o.RebuiltDir, err)
+	if _, err := addBundles(bundles, o.RebuiltDir, "rebuilt"); err != nil {
+		return nil, err
+	}
+	if tr != nil {
+		n, err := addBundles(tr.Bundles, o.Translation, "translated")
+		if err != nil {
+			return nil, err
 		}
-		for name, v := range list {
-			bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128, Dir: o.RebuiltDir}
+		if n == 0 {
+			return nil, fmt.Errorf("translation: no bundles in %s (make them with translate build)", o.Translation)
 		}
-		log.Printf("bundles: %d rebuilt from %s", len(list), o.RebuiltDir)
 	}
 	if _, err := os.Stat(o.Manifest); err != nil {
 		log.Printf("manifest: %v (run barcarolle prepare)", err)
@@ -231,6 +243,7 @@ func Build(o Options) (*server.Server, error) {
 		Strict:           o.Strict,
 		CalendarPath:     o.CalendarPath,
 		HelpDir:          o.HelpDir,
+		Translation:      tr,
 		SkipTutorial:     o.SkipTutorial,
 		Now:              o.Now,
 		Rand:             o.Rand,
@@ -249,6 +262,85 @@ func Build(o Options) (*server.Server, error) {
 		log.Printf("dev-grant: %s", msg)
 	}
 	return srv, nil
+}
+
+// addBundles puts a folder's own bundles (its bundles.json, if there is one) in place of the cached ones.
+func addBundles(bundles map[string]server.Bundle, dir, what string) (int, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "bundles.json"))
+	if err != nil {
+		return 0, nil
+	}
+	var list map[string]server.Bundle
+	if err := json.Unmarshal(b, &list); err != nil {
+		return 0, fmt.Errorf("%s: %w", dir, err)
+	}
+	for name, v := range list {
+		bundles[apicodec.AssetBundleFilePath(name)] = server.Bundle{Name: name, Hash128: v.Hash128, Dir: dir}
+	}
+	log.Printf("bundles: %d %s from %s", len(list), what, dir)
+	return len(list), nil
+}
+
+// translate puts the translation's texts into the master tables if the player chose it (or never chose), or takes them
+// out again, and returns what the server needs to switch between the two. Without a translation it returns nil.
+func translate(ms *master.Set, o Options, now func() time.Time) (*server.Translation, error) {
+	if o.TranslationState == "" {
+		return nil, nil
+	}
+	if o.Translation == "" {
+		_, _, err := ms.Translate(nil, o.TranslationState, now())
+		return nil, err
+	}
+	b, err := os.ReadFile(filepath.Join(o.Translation, "master.json"))
+	if err != nil {
+		return nil, err
+	}
+	var texts translation.Master
+	if err := json.Unmarshal(b, &texts); err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(o.TranslationState)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	if err := ms.AddLanguageTopic(o.PublicURL); err != nil {
+		return nil, err
+	}
+	choice := filepath.Join(dir, "language.json")
+	tr := &server.Translation{
+		ManifestPath: filepath.Join(o.Translation, "DmmAndroid"),
+		Bundles:      map[string]server.Bundle{},
+		On:           server.LoadLanguage(choice),
+		ChoicePath:   choice,
+		PresentNames: map[string]string{},
+		Master: func(on bool) ([]string, error) {
+			t := texts
+			if !on {
+				t = nil
+			}
+			changed, n, err := ms.Translate(t, o.TranslationState, now())
+			if err == nil && on {
+				log.Printf("translation: %d texts in the master tables from %s", n, o.Translation)
+			}
+			return changed, err
+		},
+	}
+	if !tr.On {
+		log.Printf("translation: off, Japanese was chosen in the game (help screen, %q)", "言語 / Language")
+	}
+	for _, table := range []string{"LoginBonus", "BossQuestChallenge"} {
+		names, err := ms.OriginalTexts(table, "name")
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range names {
+			if en, ok := texts[table]["name"][translation.Hash(n)]; ok {
+				tr.PresentNames[n] = en
+			}
+		}
+	}
+	_, err = tr.Master(tr.On)
+	return tr, err
 }
 
 // serveHTTP serves h with timeouts on reading requests, so connections that send nothing (or a byte a minute) are

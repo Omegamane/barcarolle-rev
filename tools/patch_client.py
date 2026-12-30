@@ -203,6 +203,61 @@ MAKE_LOCAL_DATE_TIME = 0x1D4F9AC      # UnixTime.makeLocalDateTime(UnixTime): th
 DAY_BORDERS = (0xF44BC4, 0xF44CE0, 0xF44EE8)  # DailyCheckUtility.calculateNext{Daily,Weekly,Monthly}UpdateBorderTime: bl it
 
 
+INSERT_NEW_LINE = 0xB49D7C            # CommonUIUtility.insertNewLine(text, columns): a break every so many characters
+MOLDING_OVER_STRING = 0xB49FB4        # CommonUIUtility.moldingOverString(text, columns, rows, last, omission, half, out over)
+MOLDING_STRING = 0xB4AA34             # CommonUIUtility.moldingString(text, columns, rows, half): same, drops further rows
+SUBSTRING = 0x18CCCD4                 # System.String.Substring(int, int)
+INSERT_NEW_LINE_OLD = 0xF81A0FFB      # str x27, [sp, #-0x60]!
+MOLDING_OVER_OLD = 0xD10203FF         # sub sp, sp, #0x80
+MOLDING_OLD = 0xD10143FF              # sub sp, sp, #0x50
+
+
+def word_wrap(base):
+    """Run at the start of the three functions that break a text after so many characters: a text with a Japanese letter
+    (from U+3000 on) goes on as before, any other is returned as it is and its box breaks it between words (details in
+    internal/apkpatch/extras.go). Returns the code and its three entry points."""
+    words = []
+    pc = lambda: base + 4 * len(words)  # noqa: E731
+
+    def entry(fn, old, comment, latin):
+        at, to_orig = pc(), []
+
+        def branch(w):
+            to_orig.append(len(words))
+            words.append(w)
+        if comment:  # the profile's comment (14 columns, 5 rows), which players write: its box doesn't break lines
+            words.extend((0x7100383F, 0x7A450840))  # cmp w1, #14; ccmp w2, #5, #0, eq
+            branch(0x54000000)                      # b.eq orig
+        branch(0xB4000000)                          # cbz x0, orig
+        words.append(0xB9401009)                    # ldr w9, [x0, #0x10] (length)
+        branch(0x34000009)                          # cbz w9, orig
+        words.extend((0x9100500A, 0x7840254B, 0x71400D7F))  # add x10, x0, #0x14; loop: ldrh w11, [x10], #2; cmp w11, #0x3000
+        branch(0x54000002)                          # b.hs orig
+        words.extend((0x71000529, 0x54FFFF81))      # subs w9, w9, #1; b.ne loop
+        latin()
+        for i in to_orig:
+            words[i] |= (len(words) - i) << 5
+        words.append(old)                           # orig: the instruction the hook replaced
+        words.append(a_branch(pc(), fn + 4, False))
+        return at
+
+    def over():
+        words.extend((
+            0x390000DF, 0xB9401009,              # strb wzr, [x6] (over = false); ldr w9, [x0, #0x10]
+            0x1B027C2A, 0x531F794A, 0x6B0A013F,  # mul w10, w1, w2; lsl w10, w10, #1; cmp w9, w10
+            0x54000048, A_RET,                   # b.hi +8; ret
+            a_movz_w(9, 1), 0x390000C9,          # strb w9, [x6] (over = true)
+            0xA9BE7BFD, 0x910003FD,              # stp x29, x30, [sp, #-0x20]!; mov x29, sp
+            a_str_x(4, 31, 0x10), a_mov_wzr(1), 0x51000D42, a_mov_x(3, 31)))  # sub w2, w10, #3
+        words.append(a_branch(pc(), SUBSTRING, True))
+        words.extend((a_ldr_x(1, 31, 0x10), a_mov_x(2, 31), 0xA8C27BFD))  # ldp x29, x30, [sp], #0x20
+        words.append(a_branch(pc(), CONCAT, False))
+    new_line = entry(INSERT_NEW_LINE, INSERT_NEW_LINE_OLD, False, lambda: words.append(A_RET))
+    over_at = entry(MOLDING_OVER_STRING, MOLDING_OVER_OLD, False, over)
+    molding = entry(MOLDING_STRING, MOLDING_OLD, True, lambda: words.append(A_RET))
+    return b"".join(struct.pack("<I", x) for x in words), new_line, over_at, molding
+
+
 def japan_date_time() -> bytes:
     """The DateTime of Unix time x0 in Japan (UTC+9, no daylight saving): ticks = (x0 + seconds from year 1 to 1970 +
     9 h) * 10^7. Only touches x0 and x8."""
@@ -345,11 +400,17 @@ def lib_extras_1230(b: bytearray, skip_battles: bool = False):
     put(jst, bytes(len(jst_code)), jst_code, "Japan time code")
     for site in DAY_BORDERS:
         put(site, w(a_branch(site, MAKE_LOCAL_DATE_TIME, True)), w(a_branch(site, jst, True)), "day border in Japan time")
+    wrap_at = jst + len(jst_code)
+    wrap, new_line, over, molding = word_wrap(wrap_at)
+    put(wrap_at, bytes(len(wrap)), wrap, "word wrap code")
+    for fn, to, old in ((INSERT_NEW_LINE, new_line, INSERT_NEW_LINE_OLD), (MOLDING_OVER_STRING, over, MOLDING_OVER_OLD),
+                        (MOLDING_STRING, molding, MOLDING_OLD)):
+        put(fn, w(old), w(a_branch(fn, to, False)), "texts without Japanese letters broken between words")
     # Grow the first PT_LOAD (R-X, file offset = vaddr) over the code; the next segment starts at
     # file 0x28F2C60 / vaddr 0x28F3C60, so nothing overlaps.
     phoff, = struct.unpack_from("<Q", b, 0x20)
     p_type, _, p_off, p_vaddr, _, p_filesz, p_memsz = struct.unpack_from("<IIQQQQQ", b, phoff)
-    end = jst + len(jst_code)
+    end = wrap_at + len(wrap)
     if (p_type, p_off, p_vaddr, p_filesz, p_memsz) != (1, 0, 0, 0x28F2444, 0x28F2444):
         raise PatchError(f"{LIB}: first PT_LOAD is not the expected one")
     nxt_off, = struct.unpack_from("<Q", b, phoff + 56 + 8)

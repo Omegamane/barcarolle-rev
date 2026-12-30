@@ -29,7 +29,8 @@ type rebuilder struct {
 	deps       map[string]Bundle
 	cache, out string
 	log        io.Writer
-	cores      func() *coreMix // learnCores, once
+	cores      func() *coreMix   // learnCores, once
+	dirs       map[string]string // bundles that aren't in cache but in this folder (translate.go)
 }
 
 // recipeError is what a recipe panics with when a template isn't as expected; Rebuild returns it.
@@ -77,7 +78,11 @@ func (r *rebuilder) open(src string) *clone {
 	if !ok {
 		failf("the game files lack the bundle %s", src)
 	}
-	b, err := unity.OpenFile(dataPath(r.cache, src, d.Hash))
+	dir := r.cache
+	if o, ok := r.dirs[src]; ok {
+		dir = o
+	}
+	b, err := unity.OpenFile(dataPath(dir, src, d.Hash))
 	check(err)
 	c := &clone{r: r, src: src, bundle: b, obj: map[int64]*unity.Object{}, trees: map[int64]M{}, dirty: map[int64]bool{},
 		rng: newPyRandom(src), builtin: map[string]scriptType{}}
@@ -858,7 +863,11 @@ func (c *clone) savePatched(assets ...asset) Bundle {
 	raw, err := c.file.Bytes()
 	check(err)
 	c.bundle.Nodes[slices.Index(c.bundle.Nodes, c.node)] = unity.NewNode(c.node.Name, c.node.Flags, raw)
-	return c.write(c.src, c.node.Name, fmt.Sprintf("%d assets added", len(assets)))
+	what := "changed in place"
+	if len(assets) > 0 {
+		what = fmt.Sprintf("%d assets added", len(assets))
+	}
+	return c.write(c.src, c.node.Name, what)
 }
 
 func (c *clone) write(name, cab, what string) Bundle {

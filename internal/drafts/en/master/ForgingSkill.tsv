@@ -1,0 +1,1400 @@
+name	0926eb87d4	Fire: HP Up 1%
+name	b4bde364e7	Wind: HP Up 1%
+name	439772304c	Ice: HP Up 1%
+name	d6f0db4649	Light: HP Up 1%
+name	771b4589fc	Dark: HP Up 1%
+name	3480b523f0	All: HP Up 1%
+name	739994ebec	Attack: HP Up 1%
+name	a76a1ab93d	Defense: HP Up 1%
+name	313ffd5be6	Technical: HP Up 1%
+name	f96b53adec	Healer: HP Up 1%
+name	7461771b2c	Fire: HP Up 2%
+name	8ce4fb917a	Wind: HP Up 2%
+name	0e82898073	Ice: HP Up 2%
+name	0312c3a8e6	Light: HP Up 2%
+name	c7a105c9c6	Dark: HP Up 2%
+name	dfadbf7391	All: HP Up 2%
+name	6dc51831c0	Attack: HP Up 2%
+name	75fd16c91b	Defense: HP Up 2%
+name	af047657d9	Technical: HP Up 2%
+name	e55931268f	Healer: HP Up 2%
+name	366e5f1a4f	Fire: HP Up 3%
+name	a636f12b52	Wind: HP Up 3%
+name	a9695af789	Ice: HP Up 3%
+name	6a00fbc42a	Light: HP Up 3%
+name	eeaa9e0580	Dark: HP Up 3%
+name	30b09955c1	All: HP Up 3%
+name	51da2446e5	Attack: HP Up 3%
+name	e14206d071	Defense: HP Up 3%
+name	cac6c2419b	Technical: HP Up 3%
+name	477e6b047a	Healer: HP Up 3%
+name	9ccbbd94e0	Fire: HP Up 4%
+name	acd96b1375	Wind: HP Up 4%
+name	6597b0af6e	Ice: HP Up 4%
+name	3a2a4f1579	Light: HP Up 4%
+name	56df0d3c61	Dark: HP Up 4%
+name	dba9ed2702	All: HP Up 4%
+name	e232c11032	Attack: HP Up 4%
+name	7c5e9e0d1b	Defense: HP Up 4%
+name	8d92a7fc79	Technical: HP Up 4%
+name	53064effac	Healer: HP Up 4%
+name	60e7a0b6a3	Fire: HP Up 5%
+name	e3f6233c19	Wind: HP Up 5%
+name	f2d7f5112e	Ice: HP Up 5%
+name	0e6b97406e	Light: HP Up 5%
+name	2559322f01	Dark: HP Up 5%
+name	6d14ffb775	All: HP Up 5%
+name	974b3fb095	Attack: HP Up 5%
+name	fd65c584f2	Defense: HP Up 5%
+name	00a8ce5389	Technical: HP Up 5%
+name	7c151b40d7	Healer: HP Up 5%
+name	2f15c0836e	Fire: ATK Up 4%
+name	3002aa29f5	Wind: ATK Up 4%
+name	16f3993af2	Ice: ATK Up 4%
+name	85aac36abb	Light: ATK Up 4%
+name	24660a91cc	Dark: ATK Up 4%
+name	b937976800	All: ATK Up 4%
+name	c2c9250a85	Attack: ATK Up 4%
+name	e09588f543	Defense: ATK Up 4%
+name	c77b011ef9	Technical: ATK Up 4%
+name	3876151b33	Healer: ATK Up 4%
+name	9815000484	Fire: ATK Up 6%
+name	a32e2a31a7	Wind: ATK Up 6%
+name	e5457d4846	Ice: ATK Up 6%
+name	2bad677a6e	Light: ATK Up 6%
+name	da9ea6835e	Dark: ATK Up 6%
+name	43c119c580	All: ATK Up 6%
+name	29f42315ff	Attack: ATK Up 6%
+name	537922199b	Defense: ATK Up 6%
+name	97e3aff4eb	Technical: ATK Up 6%
+name	5c03d05bfd	Healer: ATK Up 6%
+name	9efdbe062c	Fire: ATK Up 8%
+name	e785ff4ae8	Wind: ATK Up 8%
+name	1f04e23a56	Ice: ATK Up 8%
+name	06442400bb	Light: ATK Up 8%
+name	d2672701a4	Dark: ATK Up 8%
+name	a15ef08341	All: ATK Up 8%
+name	007cb77b16	Attack: ATK Up 8%
+name	66fc90eb9f	Defense: ATK Up 8%
+name	34fd811f46	Technical: ATK Up 8%
+name	860f8a0eec	Healer: ATK Up 8%
+name	183dbfdf58	Fire: ATK Up 10%
+name	54a9d818c6	Wind: ATK Up 10%
+name	9ec713dd4b	Ice: ATK Up 10%
+name	db147aa4c7	Light: ATK Up 10%
+name	6f6eb11069	Dark: ATK Up 10%
+name	96d0c0076b	All: ATK Up 10%
+name	102b549e2e	Attack: ATK Up 10%
+name	af37e2fff3	Defense: ATK Up 10%
+name	7cf19a056e	Technical: ATK Up 10%
+name	76f5bb6742	Healer: ATK Up 10%
+name	2d588aab9d	Fire: ATK Up 12%
+name	307259f4b7	Wind: ATK Up 12%
+name	ba60d0eed2	Ice: ATK Up 12%
+name	bb3b78de98	Light: ATK Up 12%
+name	8a92d114b3	Dark: ATK Up 12%
+name	a67d6de066	All: ATK Up 12%
+name	00e05b3197	Attack: ATK Up 12%
+name	9ab2b81fec	Defense: ATK Up 12%
+name	fbe58d350b	Technical: ATK Up 12%
+name	62c1b0d390	Healer: ATK Up 12%
+name	fd7ec2d5c8	Fire: DEF Up 1%
+name	e2c4ae90da	Wind: DEF Up 1%
+name	f7e6528473	Ice: DEF Up 1%
+name	4b215eb1b9	Light: DEF Up 1%
+name	1a5ac4b548	Dark: DEF Up 1%
+name	9d0181b649	All: DEF Up 1%
+name	3b0bdf3951	Attack: DEF Up 1%
+name	70cc14edca	Defense: DEF Up 1%
+name	8a0234219b	Technical: DEF Up 1%
+name	5d0ad97098	Healer: DEF Up 1%
+name	984a5edf6d	Fire: DEF Up 2%
+name	5c67110053	Wind: DEF Up 2%
+name	35e887663d	Ice: DEF Up 2%
+name	5cc5a65f69	Light: DEF Up 2%
+name	9da764333b	Dark: DEF Up 2%
+name	eb5f10c274	All: DEF Up 2%
+name	98afa8937a	Attack: DEF Up 2%
+name	42209bfa09	Defense: DEF Up 2%
+name	aace1d5563	Technical: DEF Up 2%
+name	0c4adfe19b	Healer: DEF Up 2%
+name	e76104813e	Fire: DEF Up 3%
+name	1de347f735	Wind: DEF Up 3%
+name	defe43550d	Ice: DEF Up 3%
+name	a7ca8e2752	Light: DEF Up 3%
+name	18507ea60a	Dark: DEF Up 3%
+name	629b6b6ec3	All: DEF Up 3%
+name	5700dcfc11	Attack: DEF Up 3%
+name	e3fd3f2b07	Defense: DEF Up 3%
+name	b07b05f3e6	Technical: DEF Up 3%
+name	fa38938872	Healer: DEF Up 3%
+name	2f8d57a844	Fire: DEF Up 4%
+name	c9f6ab14a5	Wind: DEF Up 4%
+name	a453815e7f	Ice: DEF Up 4%
+name	cd24480c84	Light: DEF Up 4%
+name	7560597525	Dark: DEF Up 4%
+name	3fddea83f2	All: DEF Up 4%
+name	8424765713	Attack: DEF Up 4%
+name	f6678d81e3	Defense: DEF Up 4%
+name	325f55729e	Technical: DEF Up 4%
+name	bdbeedc65a	Healer: DEF Up 4%
+name	b2bcf69d31	Fire: DEF Up 5%
+name	168b4ec7b5	Wind: DEF Up 5%
+name	92bd4e4437	Ice: DEF Up 5%
+name	89d599e091	Light: DEF Up 5%
+name	875f724ae8	Dark: DEF Up 5%
+name	e0b20ffc59	All: DEF Up 5%
+name	bccdaf533e	Attack: DEF Up 5%
+name	b10781e9b1	Defense: DEF Up 5%
+name	6b41495695	Technical: DEF Up 5%
+name	1e4332a301	Healer: DEF Up 5%
+name	6a095d4d49	Fire: Crit Rate Up 1%
+name	58854bffee	Wind: Crit Rate Up 1%
+name	ea9da4e9c6	Ice: Crit Rate Up 1%
+name	fb23f16f61	Light: Crit Rate Up 1%
+name	cc03cb4165	Dark: Crit Rate Up 1%
+name	8034db6678	All: Crit Rate Up 1%
+name	08bef0ea18	Attack: Crit Rate Up 1%
+name	b3ea31a9f1	Defense: Crit Rate Up 1%
+name	978c5bb7c6	Technical: Crit Rate Up 1%
+name	e0c8a4f6a3	Healer: Crit Rate Up 1%
+name	67cdb5d548	Fire: Crit Rate Up 2%
+name	fe37e0bdc9	Wind: Crit Rate Up 2%
+name	3724137765	Ice: Crit Rate Up 2%
+name	3c70179005	Light: Crit Rate Up 2%
+name	d9ec2bd6b5	Dark: Crit Rate Up 2%
+name	c5784e075b	All: Crit Rate Up 2%
+name	73213b4269	Attack: Crit Rate Up 2%
+name	e7ffe97b0e	Defense: Crit Rate Up 2%
+name	4f0f8334a1	Technical: Crit Rate Up 2%
+name	4da9f101b4	Healer: Crit Rate Up 2%
+name	fd24e0f5d9	Fire: Crit Rate Up 3%
+name	7473f8126c	Wind: Crit Rate Up 3%
+name	dad878bbdd	Ice: Crit Rate Up 3%
+name	28ddab399a	Light: Crit Rate Up 3%
+name	c9fb1fa01d	Dark: Crit Rate Up 3%
+name	43d5714111	All: Crit Rate Up 3%
+name	1e73a27d6b	Attack: Crit Rate Up 3%
+name	f5adad4b1b	Defense: Crit Rate Up 3%
+name	f78050c46c	Technical: Crit Rate Up 3%
+name	aedf7177d3	Healer: Crit Rate Up 3%
+name	ae79083ea1	Fire: Crit Rate Up 4%
+name	98203ae326	Wind: Crit Rate Up 4%
+name	f52ebd62d0	Ice: Crit Rate Up 4%
+name	2919d5a36e	Light: Crit Rate Up 4%
+name	5300b006f8	Dark: Crit Rate Up 4%
+name	ef483c6200	All: Crit Rate Up 4%
+name	647d3fe07f	Attack: Crit Rate Up 4%
+name	348ce5afd2	Defense: Crit Rate Up 4%
+name	a4a242cb40	Technical: Crit Rate Up 4%
+name	5b8538b07b	Healer: Crit Rate Up 4%
+name	d5ead696c4	Fire: Crit Rate Up 5%
+name	fe582c40ae	Wind: Crit Rate Up 5%
+name	9451423cba	Ice: Crit Rate Up 5%
+name	3d32249720	Light: Crit Rate Up 5%
+name	d16eb0e91a	Dark: Crit Rate Up 5%
+name	52cbd9ad2b	All: Crit Rate Up 5%
+name	4ddc4006ff	Attack: Crit Rate Up 5%
+name	e4b71b80fc	Defense: Crit Rate Up 5%
+name	bb92a8ba48	Technical: Crit Rate Up 5%
+name	64dfc92d1d	Healer: Crit Rate Up 5%
+name	bff024e8bb	Fire: Crit DMG Up 7%
+name	b7d8deea7a	Wind: Crit DMG Up 7%
+name	0a332ca787	Ice: Crit DMG Up 7%
+name	36dfb23730	Light: Crit DMG Up 7%
+name	7b38459368	Dark: Crit DMG Up 7%
+name	fdb3cdf53f	All: Crit DMG Up 7%
+name	aa97210ce9	Attack: Crit DMG Up 7%
+name	e8ac748478	Defense: Crit DMG Up 7%
+name	7a7e5377d2	Technical: Crit DMG Up 7%
+name	490c126e14	Healer: Crit DMG Up 7%
+name	2dcafa4e08	Fire: Crit DMG Up 9%
+name	4f454fb0b3	Wind: Crit DMG Up 9%
+name	4a770cacde	Ice: Crit DMG Up 9%
+name	833263f560	Light: Crit DMG Up 9%
+name	bf0ec61cb3	Dark: Crit DMG Up 9%
+name	f243038f77	All: Crit DMG Up 9%
+name	b58c348762	Attack: Crit DMG Up 9%
+name	348364a73b	Defense: Crit DMG Up 9%
+name	cde9d8bf6e	Technical: Crit DMG Up 9%
+name	f692cc9869	Healer: Crit DMG Up 9%
+name	540fac27bf	Fire: Crit DMG Up 11%
+name	5b13301b8e	Wind: Crit DMG Up 11%
+name	a569ace66e	Ice: Crit DMG Up 11%
+name	d574f52b76	Light: Crit DMG Up 11%
+name	a9d856c511	Dark: Crit DMG Up 11%
+name	8f6edf3075	All: Crit DMG Up 11%
+name	c67c3e2d8b	Attack: Crit DMG Up 11%
+name	978d3ddfdd	Defense: Crit DMG Up 11%
+name	66fe4cae38	Technical: Crit DMG Up 11%
+name	06897b5c4d	Healer: Crit DMG Up 11%
+name	2c3c28890b	Fire: Crit DMG Up 13%
+name	d135403ab9	Wind: Crit DMG Up 13%
+name	3c36061ee6	Ice: Crit DMG Up 13%
+name	764203c50a	Light: Crit DMG Up 13%
+name	fe91acdb75	Dark: Crit DMG Up 13%
+name	5f5a373b2a	All: Crit DMG Up 13%
+name	a0b7fda917	Attack: Crit DMG Up 13%
+name	cdc30168ee	Defense: Crit DMG Up 13%
+name	ec3e1e5263	Technical: Crit DMG Up 13%
+name	1230bf7686	Healer: Crit DMG Up 13%
+name	9f175babab	Fire: Crit DMG Up 16%
+name	431cd87fc4	Wind: Crit DMG Up 16%
+name	f475be9b27	Ice: Crit DMG Up 16%
+name	ca8afdfa7f	Light: Crit DMG Up 16%
+name	3eba54157c	Dark: Crit DMG Up 16%
+name	aac199232f	All: Crit DMG Up 16%
+name	60902766f8	Attack: Crit DMG Up 16%
+name	174eb8f74b	Defense: Crit DMG Up 16%
+name	1ceb34c980	Technical: Crit DMG Up 16%
+name	8f3ad86cbc	Healer: Crit DMG Up 16%
+name	b44b4f43b6	Fire: Auto Skill DMG Up 6%
+name	8ab6e85b97	Wind: Auto Skill DMG Up 6%
+name	c379cd5136	Ice: Auto Skill DMG Up 6%
+name	f5753631db	Light: Auto Skill DMG Up 6%
+name	f44046ad49	Dark: Auto Skill DMG Up 6%
+name	de80c38812	All: Auto Skill DMG Up 6%
+name	cdbb7ec44f	Attack: Auto Skill DMG Up 6%
+name	e1ec474ead	Defense: Auto Skill DMG Up 6%
+name	8ea16a93bd	Technical: Auto Skill DMG Up 6%
+name	c5a797c898	Healer: Auto Skill DMG Up 6%
+name	8e1c9e870d	Fire: Auto Skill DMG Up 12%
+name	467b0c9fee	Wind: Auto Skill DMG Up 12%
+name	37a5c818a4	Ice: Auto Skill DMG Up 12%
+name	4ca30e8b9b	Light: Auto Skill DMG Up 12%
+name	4cb761f605	Dark: Auto Skill DMG Up 12%
+name	a8e8f09d49	All: Auto Skill DMG Up 12%
+name	4b1df5932d	Attack: Auto Skill DMG Up 12%
+name	3435413b5b	Defense: Auto Skill DMG Up 12%
+name	c8585d68be	Technical: Auto Skill DMG Up 12%
+name	4f167fea3d	Healer: Auto Skill DMG Up 12%
+name	5b925796a0	Fire: Auto Skill DMG Up 18%
+name	dd63285e0f	Wind: Auto Skill DMG Up 18%
+name	a00b4350f9	Ice: Auto Skill DMG Up 18%
+name	2c707639f0	Light: Auto Skill DMG Up 18%
+name	99a9b36321	Dark: Auto Skill DMG Up 18%
+name	75843d901f	All: Auto Skill DMG Up 18%
+name	b6eaeb70a3	Attack: Auto Skill DMG Up 18%
+name	7efe586fac	Defense: Auto Skill DMG Up 18%
+name	27e13dcc0b	Technical: Auto Skill DMG Up 18%
+name	a2309ad8a8	Healer: Auto Skill DMG Up 18%
+name	1af73b0c5b	Fire: Auto Skill DMG Up 24%
+name	c666b156ba	Wind: Auto Skill DMG Up 24%
+name	1c29213f25	Ice: Auto Skill DMG Up 24%
+name	591959f649	Light: Auto Skill DMG Up 24%
+name	ed684f0a2e	Dark: Auto Skill DMG Up 24%
+name	f2c9c42ea8	All: Auto Skill DMG Up 24%
+name	57217232d5	Attack: Auto Skill DMG Up 24%
+name	4310aa5fa4	Defense: Auto Skill DMG Up 24%
+name	80aa763d9a	Technical: Auto Skill DMG Up 24%
+name	37946ddda6	Healer: Auto Skill DMG Up 24%
+name	6525465928	Fire: Auto Skill DMG Up 30%
+name	f90b700b52	Wind: Auto Skill DMG Up 30%
+name	cb4816ee27	Ice: Auto Skill DMG Up 30%
+name	596c3b75d7	Light: Auto Skill DMG Up 30%
+name	b16c3bce12	Dark: Auto Skill DMG Up 30%
+name	4d8de5738d	All: Auto Skill DMG Up 30%
+name	79853eb7e5	Attack: Auto Skill DMG Up 30%
+name	1cd685e351	Defense: Auto Skill DMG Up 30%
+name	8f283c96ce	Technical: Auto Skill DMG Up 30%
+name	e3650587ee	Healer: Auto Skill DMG Up 30%
+name	603feaea4a	Fire: Special Skill DMG Up 30%
+name	e3c5a709c7	Wind: Special Skill DMG Up 30%
+name	2187936bf9	Ice: Special Skill DMG Up 30%
+name	3a3d074ee3	Light: Special Skill DMG Up 30%
+name	8ee500de59	Dark: Special Skill DMG Up 30%
+name	e0d1cca580	All: Special Skill DMG Up 30%
+name	2b3edc272c	Attack: Special Skill DMG Up 30%
+name	cb43a05413	Defense: Special Skill DMG Up 30%
+name	c42d696a9f	Technical: Special Skill DMG Up 30%
+name	6235b0be6e	Healer: Special Skill DMG Up 30%
+name	3adc5621ee	Fire: Special Skill DMG Up 35%
+name	7af30ecc8c	Wind: Special Skill DMG Up 35%
+name	84a4eb0c3e	Ice: Special Skill DMG Up 35%
+name	b89850a4e5	Light: Special Skill DMG Up 35%
+name	7ee0ca2fd6	Dark: Special Skill DMG Up 35%
+name	1cabcf33ca	All: Special Skill DMG Up 35%
+name	2be8ffa253	Attack: Special Skill DMG Up 35%
+name	b13ea0602d	Defense: Special Skill DMG Up 35%
+name	491ccec1fe	Technical: Special Skill DMG Up 35%
+name	a21e4bae5d	Healer: Special Skill DMG Up 35%
+name	f153870f3c	Fire: Special Skill DMG Up 40%
+name	9b63494669	Wind: Special Skill DMG Up 40%
+name	76069a4fa2	Ice: Special Skill DMG Up 40%
+name	accb63391b	Light: Special Skill DMG Up 40%
+name	2108edf2aa	Dark: Special Skill DMG Up 40%
+name	a61d2dc4e0	All: Special Skill DMG Up 40%
+name	1ca5b71b93	Attack: Special Skill DMG Up 40%
+name	015e12b267	Defense: Special Skill DMG Up 40%
+name	2fbed7d6e5	Technical: Special Skill DMG Up 40%
+name	6c2d6dcdea	Healer: Special Skill DMG Up 40%
+name	c05367fb57	Fire: Special Skill DMG Up 45%
+name	81a1b2978a	Wind: Special Skill DMG Up 45%
+name	085bb21809	Ice: Special Skill DMG Up 45%
+name	1f9091a768	Light: Special Skill DMG Up 45%
+name	593c0fea3a	Dark: Special Skill DMG Up 45%
+name	096e5d5725	All: Special Skill DMG Up 45%
+name	994a660246	Attack: Special Skill DMG Up 45%
+name	c401869f62	Defense: Special Skill DMG Up 45%
+name	2c4dc68feb	Technical: Special Skill DMG Up 45%
+name	0da77b47c7	Healer: Special Skill DMG Up 45%
+name	440c92b5e7	Fire: Special Skill DMG Up 50%
+name	4d2be5d3c6	Wind: Special Skill DMG Up 50%
+name	aeee9cffa6	Ice: Special Skill DMG Up 50%
+name	687994ad9d	Light: Special Skill DMG Up 50%
+name	e4759e51c9	Dark: Special Skill DMG Up 50%
+name	cb9bf283fa	All: Special Skill DMG Up 50%
+name	b8361f6e93	Attack: Special Skill DMG Up 50%
+name	93a7eaa1e8	Defense: Special Skill DMG Up 50%
+name	5fecabf94a	Technical: Special Skill DMG Up 50%
+name	b80e433e50	Healer: Special Skill DMG Up 50%
+name	4d4bdb0469	Fire: ATK Speed Up 4%
+name	6884040881	Wind: ATK Speed Up 4%
+name	2a93cc1c9a	Ice: ATK Speed Up 4%
+name	6949d0fbf4	Light: ATK Speed Up 4%
+name	4b32d4d097	Dark: ATK Speed Up 4%
+name	dd8377a7bc	All: ATK Speed Up 4%
+name	16651d4663	Attack: ATK Speed Up 4%
+name	7987a94758	Defense: ATK Speed Up 4%
+name	9d6c2988a5	Technical: ATK Speed Up 4%
+name	037fdf328c	Healer: ATK Speed Up 4%
+name	9f41aa72f4	Fire: ATK Speed Up 6%
+name	1a98c1aec0	Wind: ATK Speed Up 6%
+name	82b27e7615	Ice: ATK Speed Up 6%
+name	d4a659bfdd	Light: ATK Speed Up 6%
+name	c7e963f1b9	Dark: ATK Speed Up 6%
+name	64116cfb0c	All: ATK Speed Up 6%
+name	2e8a11fa15	Attack: ATK Speed Up 6%
+name	97b9c08391	Defense: ATK Speed Up 6%
+name	7598339163	Technical: ATK Speed Up 6%
+name	87f845fc45	Healer: ATK Speed Up 6%
+name	f4bfa0adeb	Fire: ATK Speed Up 8%
+name	ee2d9ad424	Wind: ATK Speed Up 8%
+name	1e03c9481b	Ice: ATK Speed Up 8%
+name	4fde144845	Light: ATK Speed Up 8%
+name	9dd7484477	Dark: ATK Speed Up 8%
+name	977123df32	All: ATK Speed Up 8%
+name	1660d7aa08	Attack: ATK Speed Up 8%
+name	68bf33c8a1	Defense: ATK Speed Up 8%
+name	059e80cd16	Technical: ATK Speed Up 8%
+name	717199ef24	Healer: ATK Speed Up 8%
+name	8e3b605755	Fire: ATK Speed Up 10%
+name	e7a0b6a197	Wind: ATK Speed Up 10%
+name	e882280228	Ice: ATK Speed Up 10%
+name	c851534d1d	Light: ATK Speed Up 10%
+name	cf5ef047ec	Dark: ATK Speed Up 10%
+name	10ecf1121f	All: ATK Speed Up 10%
+name	bb5c1a611d	Attack: ATK Speed Up 10%
+name	c970b4e8cb	Defense: ATK Speed Up 10%
+name	0ecce8cfbf	Technical: ATK Speed Up 10%
+name	4cbe624b43	Healer: ATK Speed Up 10%
+name	6a05203554	Fire: ATK Speed Up 12%
+name	5fb488c857	Wind: ATK Speed Up 12%
+name	4645b6e44e	Ice: ATK Speed Up 12%
+name	ef0599bffe	Light: ATK Speed Up 12%
+name	407cf1b859	Dark: ATK Speed Up 12%
+name	e674699911	All: ATK Speed Up 12%
+name	4520201e62	Attack: ATK Speed Up 12%
+name	e98fb1f84b	Defense: ATK Speed Up 12%
+name	4c600019fc	Technical: ATK Speed Up 12%
+name	39810ced78	Healer: ATK Speed Up 12%
+name	c82263af7e	Fire: Skill DMG RES Up 1%
+name	91342e6eba	Wind: Skill DMG RES Up 1%
+name	202a64d842	Ice: Skill DMG RES Up 1%
+name	0bb5fe68b8	Light: Skill DMG RES Up 1%
+name	59fed2262b	Dark: Skill DMG RES Up 1%
+name	06a92f1073	All: Skill DMG RES Up 1%
+name	01391b0ad1	Attack: Skill DMG RES Up 1%
+name	6b20984210	Defense: Skill DMG RES Up 1%
+name	3353f189ae	Technical: Skill DMG RES Up 1%
+name	ad9b799cb7	Healer: Skill DMG RES Up 1%
+name	747d76e60f	Fire: Skill DMG RES Up 2%
+name	5076685845	Wind: Skill DMG RES Up 2%
+name	7047ec24fc	Ice: Skill DMG RES Up 2%
+name	1fd400f076	Light: Skill DMG RES Up 2%
+name	aad6911e83	Dark: Skill DMG RES Up 2%
+name	ab94d8cb48	All: Skill DMG RES Up 2%
+name	97d72a25e2	Attack: Skill DMG RES Up 2%
+name	892998f8ec	Defense: Skill DMG RES Up 2%
+name	862a9c40fb	Technical: Skill DMG RES Up 2%
+name	6a92464a70	Healer: Skill DMG RES Up 2%
+name	7e7e8f16d9	Fire: Skill DMG RES Up 3%
+name	43723d3611	Wind: Skill DMG RES Up 3%
+name	fa17adb844	Ice: Skill DMG RES Up 3%
+name	2e1ec0f399	Light: Skill DMG RES Up 3%
+name	6e720a2ca8	Dark: Skill DMG RES Up 3%
+name	5a2aeb4c9f	All: Skill DMG RES Up 3%
+name	b30f38fe3d	Attack: Skill DMG RES Up 3%
+name	2ae869d818	Defense: Skill DMG RES Up 3%
+name	3c60d3eca4	Technical: Skill DMG RES Up 3%
+name	51135c5007	Healer: Skill DMG RES Up 3%
+name	96e2d59d49	Fire: Skill DMG RES Up 4%
+name	fe4e1a6048	Wind: Skill DMG RES Up 4%
+name	35e01c935a	Ice: Skill DMG RES Up 4%
+name	73284e82bd	Light: Skill DMG RES Up 4%
+name	58fe5cc5ea	Dark: Skill DMG RES Up 4%
+name	dac5a15642	All: Skill DMG RES Up 4%
+name	0b2068d972	Attack: Skill DMG RES Up 4%
+name	ab67dddba3	Defense: Skill DMG RES Up 4%
+name	4aaf95075c	Technical: Skill DMG RES Up 4%
+name	9307a6131d	Healer: Skill DMG RES Up 4%
+name	57e8348c80	Fire: Skill DMG RES Up 5%
+name	ac9f35346d	Wind: Skill DMG RES Up 5%
+name	0b33f8bbaa	Ice: Skill DMG RES Up 5%
+name	bc293e45ff	Light: Skill DMG RES Up 5%
+name	9470b9668d	Dark: Skill DMG RES Up 5%
+name	3449f4c538	All: Skill DMG RES Up 5%
+name	2deb45d7a6	Attack: Skill DMG RES Up 5%
+name	91bad24a8f	Defense: Skill DMG RES Up 5%
+name	3f0777e103	Technical: Skill DMG RES Up 5%
+name	d00f2c39fa	Healer: Skill DMG RES Up 5%
+name	40f78bd82c	Fire: Normal Attack DMG Up 13%
+name	6b6d83fc39	Wind: Normal Attack DMG Up 13%
+name	ac12a4c8c8	Ice: Normal Attack DMG Up 13%
+name	b65f3fce80	Light: Normal Attack DMG Up 13%
+name	b34bf64b0d	Dark: Normal Attack DMG Up 13%
+name	27c0988ae7	All: Normal Attack DMG Up 13%
+name	45d0b19e37	Attack: Normal Attack DMG Up 13%
+name	699277ed66	Defense: Normal Attack DMG Up 13%
+name	a191f7f6d3	Technical: Normal Attack DMG Up 13%
+name	666e53047c	Healer: Normal Attack DMG Up 13%
+name	12e16e2d70	Fire: Normal Attack DMG Up 16%
+name	1bc63fb417	Wind: Normal Attack DMG Up 16%
+name	600bb693a7	Ice: Normal Attack DMG Up 16%
+name	baedbb8ddb	Light: Normal Attack DMG Up 16%
+name	088e451323	Dark: Normal Attack DMG Up 16%
+name	dbbf99f40c	All: Normal Attack DMG Up 16%
+name	c965870352	Attack: Normal Attack DMG Up 16%
+name	f71c4ebbee	Defense: Normal Attack DMG Up 16%
+name	bd0fed9c72	Technical: Normal Attack DMG Up 16%
+name	54b5ae5443	Healer: Normal Attack DMG Up 16%
+name	f97e2ece36	Fire: Normal Attack DMG Up 19%
+name	fe02005127	Wind: Normal Attack DMG Up 19%
+name	3eb9a38196	Ice: Normal Attack DMG Up 19%
+name	8d3593cd54	Light: Normal Attack DMG Up 19%
+name	9fcfd7cd37	Dark: Normal Attack DMG Up 19%
+name	539534028b	All: Normal Attack DMG Up 19%
+name	23518a5259	Attack: Normal Attack DMG Up 19%
+name	f4207ff816	Defense: Normal Attack DMG Up 19%
+name	d9ec226de9	Technical: Normal Attack DMG Up 19%
+name	47ecc107e8	Healer: Normal Attack DMG Up 19%
+name	11c430590c	Fire: Normal Attack DMG Up 22%
+name	9705e89c00	Wind: Normal Attack DMG Up 22%
+name	69f26881bc	Ice: Normal Attack DMG Up 22%
+name	dd888572ca	Light: Normal Attack DMG Up 22%
+name	e4ebd8b2e3	Dark: Normal Attack DMG Up 22%
+name	348c975173	All: Normal Attack DMG Up 22%
+name	a51de63c15	Attack: Normal Attack DMG Up 22%
+name	4ed8f42dab	Defense: Normal Attack DMG Up 22%
+name	5c34d85f62	Technical: Normal Attack DMG Up 22%
+name	78496c4d03	Healer: Normal Attack DMG Up 22%
+name	3928e28cef	Fire: Normal Attack DMG Up 25%
+name	5ac6e7873b	Wind: Normal Attack DMG Up 25%
+name	09c03b1c65	Ice: Normal Attack DMG Up 25%
+name	901b5ba1f6	Light: Normal Attack DMG Up 25%
+name	e34689512f	Dark: Normal Attack DMG Up 25%
+name	fe90f974d9	All: Normal Attack DMG Up 25%
+name	375970f05d	Attack: Normal Attack DMG Up 25%
+name	41cc87151e	Defense: Normal Attack DMG Up 25%
+name	e9350578cf	Technical: Normal Attack DMG Up 25%
+name	9c1a5d0983	Healer: Normal Attack DMG Up 25%
+name	3f18fed120	Fire: Normal Crit DMG Up 20%
+name	ef070e2cd1	Wind: Normal Crit DMG Up 20%
+name	c8aa339046	Ice: Normal Crit DMG Up 20%
+name	03f5955483	Light: Normal Crit DMG Up 20%
+name	7df13f9f1d	Dark: Normal Crit DMG Up 20%
+name	386dbebe6f	All: Normal Crit DMG Up 20%
+name	193f622e66	Attack: Normal Crit DMG Up 20%
+name	ffbef249b9	Defense: Normal Crit DMG Up 20%
+name	28428f0680	Technical: Normal Crit DMG Up 20%
+name	70e6b78066	Healer: Normal Crit DMG Up 20%
+name	e0e538ede5	Fire: Normal Crit DMG Up 23%
+name	5687391619	Wind: Normal Crit DMG Up 23%
+name	bb0d7fdd9e	Ice: Normal Crit DMG Up 23%
+name	4b26d4fda8	Light: Normal Crit DMG Up 23%
+name	d12982d19a	Dark: Normal Crit DMG Up 23%
+name	fd2fd80996	All: Normal Crit DMG Up 23%
+name	f5af29f722	Attack: Normal Crit DMG Up 23%
+name	531819a45f	Defense: Normal Crit DMG Up 23%
+name	1084a6e191	Technical: Normal Crit DMG Up 23%
+name	8bb16e58b3	Healer: Normal Crit DMG Up 23%
+name	570d1e597b	Fire: Normal Crit DMG Up 26%
+name	76acc7bcef	Wind: Normal Crit DMG Up 26%
+name	55e3d952b8	Ice: Normal Crit DMG Up 26%
+name	5c9e76a60f	Light: Normal Crit DMG Up 26%
+name	d760d3081b	Dark: Normal Crit DMG Up 26%
+name	9ddde88343	All: Normal Crit DMG Up 26%
+name	175b7a6163	Attack: Normal Crit DMG Up 26%
+name	7386dfc5d2	Defense: Normal Crit DMG Up 26%
+name	f808f687cc	Technical: Normal Crit DMG Up 26%
+name	7281635f18	Healer: Normal Crit DMG Up 26%
+name	c0b05c2441	Fire: Normal Crit DMG Up 29%
+name	54760675ed	Wind: Normal Crit DMG Up 29%
+name	5dab1de77b	Ice: Normal Crit DMG Up 29%
+name	abbfd56d49	Light: Normal Crit DMG Up 29%
+name	2d19ee9356	Dark: Normal Crit DMG Up 29%
+name	b0359ba561	All: Normal Crit DMG Up 29%
+name	f0b325feb3	Attack: Normal Crit DMG Up 29%
+name	26d2f2a7fb	Defense: Normal Crit DMG Up 29%
+name	f7e4b10b98	Technical: Normal Crit DMG Up 29%
+name	a99f037ab9	Healer: Normal Crit DMG Up 29%
+name	5330e604e1	Fire: Normal Crit DMG Up 32%
+name	05c78e4a07	Wind: Normal Crit DMG Up 32%
+name	91c2ddf391	Ice: Normal Crit DMG Up 32%
+name	20e62c46b6	Light: Normal Crit DMG Up 32%
+name	ae374bba7b	Dark: Normal Crit DMG Up 32%
+name	a5ad210de1	All: Normal Crit DMG Up 32%
+name	391b5b6064	Attack: Normal Crit DMG Up 32%
+name	eb1e089674	Defense: Normal Crit DMG Up 32%
+name	3b8400ae8b	Technical: Normal Crit DMG Up 32%
+name	3868c0ec68	Healer: Normal Crit DMG Up 32%
+name	c533528ec0	Fire: Normal Crit Rate Up 1%
+name	ad4103252c	Wind: Normal Crit Rate Up 1%
+name	3d87cdbe42	Ice: Normal Crit Rate Up 1%
+name	2dbfe18e77	Light: Normal Crit Rate Up 1%
+name	54c52fb736	Dark: Normal Crit Rate Up 1%
+name	3c120399b0	All: Normal Crit Rate Up 1%
+name	9315c1a6b5	Attack: Normal Crit Rate Up 1%
+name	dd00db7cde	Defense: Normal Crit Rate Up 1%
+name	bc8caa7ed5	Technical: Normal Crit Rate Up 1%
+name	bfa4a08e00	Healer: Normal Crit Rate Up 1%
+name	d63f3f0e50	Fire: Normal Crit Rate Up 2%
+name	88c877b3cf	Wind: Normal Crit Rate Up 2%
+name	e18b098189	Ice: Normal Crit Rate Up 2%
+name	a4bf28c6a2	Light: Normal Crit Rate Up 2%
+name	94feb6b3e4	Dark: Normal Crit Rate Up 2%
+name	9376c67b93	All: Normal Crit Rate Up 2%
+name	f9e01ab94e	Attack: Normal Crit Rate Up 2%
+name	11387da992	Defense: Normal Crit Rate Up 2%
+name	24aaed0859	Technical: Normal Crit Rate Up 2%
+name	542a550600	Healer: Normal Crit Rate Up 2%
+name	89c13b490c	Fire: Normal Crit Rate Up 3%
+name	bd0a2468d5	Wind: Normal Crit Rate Up 3%
+name	b2c8d0e650	Ice: Normal Crit Rate Up 3%
+name	2316e64ed6	Light: Normal Crit Rate Up 3%
+name	bb88a85f35	Dark: Normal Crit Rate Up 3%
+name	a95f377f64	All: Normal Crit Rate Up 3%
+name	524eb9129b	Attack: Normal Crit Rate Up 3%
+name	7b1e8c7587	Defense: Normal Crit Rate Up 3%
+name	de9db6a09a	Technical: Normal Crit Rate Up 3%
+name	a1ca40bbfc	Healer: Normal Crit Rate Up 3%
+name	3aaf3deefb	Fire: Normal Crit Rate Up 4%
+name	b5f55cbd2d	Wind: Normal Crit Rate Up 4%
+name	7448743712	Ice: Normal Crit Rate Up 4%
+name	367cecf303	Light: Normal Crit Rate Up 4%
+name	3b7a7d1f6e	Dark: Normal Crit Rate Up 4%
+name	5756f41c6d	All: Normal Crit Rate Up 4%
+name	4d5b76f828	Attack: Normal Crit Rate Up 4%
+name	a8943d11f7	Defense: Normal Crit Rate Up 4%
+name	fd36ddc4aa	Technical: Normal Crit Rate Up 4%
+name	80a9de419d	Healer: Normal Crit Rate Up 4%
+name	19fa917e01	Fire: Normal Crit Rate Up 5%
+name	413df11a55	Wind: Normal Crit Rate Up 5%
+name	d84e755eec	Ice: Normal Crit Rate Up 5%
+name	ca2abef7d6	Light: Normal Crit Rate Up 5%
+name	cb2cfb8574	Dark: Normal Crit Rate Up 5%
+name	ff7b06d8b9	All: Normal Crit Rate Up 5%
+name	0b1f150951	Attack: Normal Crit Rate Up 5%
+name	1c6d6288d0	Defense: Normal Crit Rate Up 5%
+name	92fbd48f1b	Technical: Normal Crit Rate Up 5%
+name	756e2268d1	Healer: Normal Crit Rate Up 5%
+name	c68ac1cdae	Fire: Healing Up 1%
+name	922a0e437b	Wind: Healing Up 1%
+name	42aaebffb7	Ice: Healing Up 1%
+name	277b32b6b1	Light: Healing Up 1%
+name	759f29b8b3	Dark: Healing Up 1%
+name	d613139333	All: Healing Up 1%
+name	230f59930a	Attack: Healing Up 1%
+name	f53b47a60f	Defense: Healing Up 1%
+name	c1dcd86622	Technical: Healing Up 1%
+name	33111af346	Healer: Healing Up 1%
+name	da65b69865	Fire: Healing Up 2%
+name	205c4eb6b6	Wind: Healing Up 2%
+name	eed1036ff8	Ice: Healing Up 2%
+name	2e03454c70	Light: Healing Up 2%
+name	e5875e31c3	Dark: Healing Up 2%
+name	21a37e1d3b	All: Healing Up 2%
+name	f789b174f1	Attack: Healing Up 2%
+name	c90a480971	Defense: Healing Up 2%
+name	824f01207a	Technical: Healing Up 2%
+name	d7af1e04ab	Healer: Healing Up 2%
+name	7cf352357d	Fire: Healing Up 3%
+name	4ce1f087c7	Wind: Healing Up 3%
+name	22477512af	Ice: Healing Up 3%
+name	53f30c2000	Light: Healing Up 3%
+name	8feb2c0ca3	Dark: Healing Up 3%
+name	f683a30a60	All: Healing Up 3%
+name	19e740e9bc	Attack: Healing Up 3%
+name	5b2a03b327	Defense: Healing Up 3%
+name	123b1de4a1	Technical: Healing Up 3%
+name	63744985b0	Healer: Healing Up 3%
+name	b90e5c381d	Fire: Healing Up 4%
+name	02999b0bb1	Wind: Healing Up 4%
+name	5d94c929b4	Ice: Healing Up 4%
+name	b3c63626a8	Light: Healing Up 4%
+name	8eba3996ab	Dark: Healing Up 4%
+name	cd284f5b68	All: Healing Up 4%
+name	57c3733d8c	Attack: Healing Up 4%
+name	5e7afbbab0	Defense: Healing Up 4%
+name	44eb42d4cb	Technical: Healing Up 4%
+name	7351fdc74f	Healer: Healing Up 4%
+name	bda1066278	Fire: Healing Up 5%
+name	195e31a14a	Wind: Healing Up 5%
+name	f5698af804	Ice: Healing Up 5%
+name	28a6bf05aa	Light: Healing Up 5%
+name	6785e2c4c0	Dark: Healing Up 5%
+name	0212c3811a	All: Healing Up 5%
+name	594610450a	Attack: Healing Up 5%
+name	486565616b	Defense: Healing Up 5%
+name	39f2bc5db8	Technical: Healing Up 5%
+name	c24f6635a4	Healer: Healing Up 5%
+name	a2776d7949	Fire: Advantage ATK Up 4%
+name	dd9b9da5e3	Wind: Advantage ATK Up 4%
+name	2e95571973	Ice: Advantage ATK Up 4%
+name	b7e34aa211	Light: Advantage ATK Up 4%
+name	822a762b5c	Dark: Advantage ATK Up 4%
+name	bf73fd374c	All: Advantage ATK Up 4%
+name	c6bc59048f	Attack: Advantage ATK Up 4%
+name	51fb30ae65	Defense: Advantage ATK Up 4%
+name	04ae551e9f	Technical: Advantage ATK Up 4%
+name	d15f67bf23	Healer: Advantage ATK Up 4%
+name	0cd84f7b46	Fire: Advantage ATK Up 6%
+name	f49e32470d	Wind: Advantage ATK Up 6%
+name	7659e74663	Ice: Advantage ATK Up 6%
+name	45474073a9	Light: Advantage ATK Up 6%
+name	98ef8d08c8	Dark: Advantage ATK Up 6%
+name	7ccf22fd26	All: Advantage ATK Up 6%
+name	2c0bb74984	Attack: Advantage ATK Up 6%
+name	5c51f694a2	Defense: Advantage ATK Up 6%
+name	09e511867e	Technical: Advantage ATK Up 6%
+name	cd10225648	Healer: Advantage ATK Up 6%
+name	f0e4c335af	Fire: Advantage ATK Up 8%
+name	0a87c508f0	Wind: Advantage ATK Up 8%
+name	c3781fae69	Ice: Advantage ATK Up 8%
+name	8683fe95e2	Light: Advantage ATK Up 8%
+name	fdbf4aaa08	Dark: Advantage ATK Up 8%
+name	7f319310bd	All: Advantage ATK Up 8%
+name	c7efd53017	Attack: Advantage ATK Up 8%
+name	d4bad6836e	Defense: Advantage ATK Up 8%
+name	4c685b93b5	Technical: Advantage ATK Up 8%
+name	de3d8aec3c	Healer: Advantage ATK Up 8%
+name	8766bdec4f	Fire: Advantage ATK Up 10%
+name	9e82b1ad16	Wind: Advantage ATK Up 10%
+name	a15719cd2e	Ice: Advantage ATK Up 10%
+name	0d353918a9	Light: Advantage ATK Up 10%
+name	94966aac19	Dark: Advantage ATK Up 10%
+name	a422eaf2cc	All: Advantage ATK Up 10%
+name	1ba7b81d8c	Attack: Advantage ATK Up 10%
+name	06e98e3cf1	Defense: Advantage ATK Up 10%
+name	f1e963966d	Technical: Advantage ATK Up 10%
+name	5464899fe4	Healer: Advantage ATK Up 10%
+name	b27a8065a5	Fire: Advantage ATK Up 12%
+name	e3e8bbf4bd	Wind: Advantage ATK Up 12%
+name	c7427585e2	Ice: Advantage ATK Up 12%
+name	e85c1b3b53	Light: Advantage ATK Up 12%
+name	05d70c30a2	Dark: Advantage ATK Up 12%
+name	7a97f82818	All: Advantage ATK Up 12%
+name	ef5ba7b9b3	Attack: Advantage ATK Up 12%
+name	7c8224f3d9	Defense: Advantage ATK Up 12%
+name	d685114a05	Technical: Advantage ATK Up 12%
+name	a452d87b3b	Healer: Advantage ATK Up 12%
+description	0926eb87d4	Fire: HP Up 1%
+description	b4bde364e7	Wind: HP Up 1%
+description	439772304c	Ice: HP Up 1%
+description	d6f0db4649	Light: HP Up 1%
+description	771b4589fc	Dark: HP Up 1%
+description	3480b523f0	All: HP Up 1%
+description	739994ebec	Attack: HP Up 1%
+description	a76a1ab93d	Defense: HP Up 1%
+description	313ffd5be6	Technical: HP Up 1%
+description	f96b53adec	Healer: HP Up 1%
+description	7461771b2c	Fire: HP Up 2%
+description	8ce4fb917a	Wind: HP Up 2%
+description	0e82898073	Ice: HP Up 2%
+description	0312c3a8e6	Light: HP Up 2%
+description	c7a105c9c6	Dark: HP Up 2%
+description	dfadbf7391	All: HP Up 2%
+description	6dc51831c0	Attack: HP Up 2%
+description	75fd16c91b	Defense: HP Up 2%
+description	af047657d9	Technical: HP Up 2%
+description	e55931268f	Healer: HP Up 2%
+description	366e5f1a4f	Fire: HP Up 3%
+description	a636f12b52	Wind: HP Up 3%
+description	a9695af789	Ice: HP Up 3%
+description	6a00fbc42a	Light: HP Up 3%
+description	eeaa9e0580	Dark: HP Up 3%
+description	30b09955c1	All: HP Up 3%
+description	51da2446e5	Attack: HP Up 3%
+description	e14206d071	Defense: HP Up 3%
+description	cac6c2419b	Technical: HP Up 3%
+description	477e6b047a	Healer: HP Up 3%
+description	9ccbbd94e0	Fire: HP Up 4%
+description	acd96b1375	Wind: HP Up 4%
+description	6597b0af6e	Ice: HP Up 4%
+description	3a2a4f1579	Light: HP Up 4%
+description	56df0d3c61	Dark: HP Up 4%
+description	dba9ed2702	All: HP Up 4%
+description	e232c11032	Attack: HP Up 4%
+description	7c5e9e0d1b	Defense: HP Up 4%
+description	8d92a7fc79	Technical: HP Up 4%
+description	53064effac	Healer: HP Up 4%
+description	60e7a0b6a3	Fire: HP Up 5%
+description	e3f6233c19	Wind: HP Up 5%
+description	f2d7f5112e	Ice: HP Up 5%
+description	0e6b97406e	Light: HP Up 5%
+description	2559322f01	Dark: HP Up 5%
+description	6d14ffb775	All: HP Up 5%
+description	974b3fb095	Attack: HP Up 5%
+description	fd65c584f2	Defense: HP Up 5%
+description	00a8ce5389	Technical: HP Up 5%
+description	7c151b40d7	Healer: HP Up 5%
+description	2f15c0836e	Fire: ATK Up 4%
+description	3002aa29f5	Wind: ATK Up 4%
+description	16f3993af2	Ice: ATK Up 4%
+description	85aac36abb	Light: ATK Up 4%
+description	24660a91cc	Dark: ATK Up 4%
+description	b937976800	All: ATK Up 4%
+description	c2c9250a85	Attack: ATK Up 4%
+description	e09588f543	Defense: ATK Up 4%
+description	c77b011ef9	Technical: ATK Up 4%
+description	3876151b33	Healer: ATK Up 4%
+description	9815000484	Fire: ATK Up 6%
+description	a32e2a31a7	Wind: ATK Up 6%
+description	e5457d4846	Ice: ATK Up 6%
+description	2bad677a6e	Light: ATK Up 6%
+description	da9ea6835e	Dark: ATK Up 6%
+description	43c119c580	All: ATK Up 6%
+description	29f42315ff	Attack: ATK Up 6%
+description	537922199b	Defense: ATK Up 6%
+description	97e3aff4eb	Technical: ATK Up 6%
+description	5c03d05bfd	Healer: ATK Up 6%
+description	9efdbe062c	Fire: ATK Up 8%
+description	e785ff4ae8	Wind: ATK Up 8%
+description	1f04e23a56	Ice: ATK Up 8%
+description	06442400bb	Light: ATK Up 8%
+description	d2672701a4	Dark: ATK Up 8%
+description	a15ef08341	All: ATK Up 8%
+description	007cb77b16	Attack: ATK Up 8%
+description	66fc90eb9f	Defense: ATK Up 8%
+description	34fd811f46	Technical: ATK Up 8%
+description	860f8a0eec	Healer: ATK Up 8%
+description	183dbfdf58	Fire: ATK Up 10%
+description	54a9d818c6	Wind: ATK Up 10%
+description	9ec713dd4b	Ice: ATK Up 10%
+description	db147aa4c7	Light: ATK Up 10%
+description	6f6eb11069	Dark: ATK Up 10%
+description	96d0c0076b	All: ATK Up 10%
+description	102b549e2e	Attack: ATK Up 10%
+description	af37e2fff3	Defense: ATK Up 10%
+description	7cf19a056e	Technical: ATK Up 10%
+description	76f5bb6742	Healer: ATK Up 10%
+description	2d588aab9d	Fire: ATK Up 12%
+description	307259f4b7	Wind: ATK Up 12%
+description	ba60d0eed2	Ice: ATK Up 12%
+description	bb3b78de98	Light: ATK Up 12%
+description	8a92d114b3	Dark: ATK Up 12%
+description	a67d6de066	All: ATK Up 12%
+description	00e05b3197	Attack: ATK Up 12%
+description	9ab2b81fec	Defense: ATK Up 12%
+description	fbe58d350b	Technical: ATK Up 12%
+description	62c1b0d390	Healer: ATK Up 12%
+description	fd7ec2d5c8	Fire: DEF Up 1%
+description	e2c4ae90da	Wind: DEF Up 1%
+description	f7e6528473	Ice: DEF Up 1%
+description	4b215eb1b9	Light: DEF Up 1%
+description	1a5ac4b548	Dark: DEF Up 1%
+description	9d0181b649	All: DEF Up 1%
+description	3b0bdf3951	Attack: DEF Up 1%
+description	70cc14edca	Defense: DEF Up 1%
+description	8a0234219b	Technical: DEF Up 1%
+description	5d0ad97098	Healer: DEF Up 1%
+description	984a5edf6d	Fire: DEF Up 2%
+description	5c67110053	Wind: DEF Up 2%
+description	35e887663d	Ice: DEF Up 2%
+description	5cc5a65f69	Light: DEF Up 2%
+description	9da764333b	Dark: DEF Up 2%
+description	eb5f10c274	All: DEF Up 2%
+description	98afa8937a	Attack: DEF Up 2%
+description	42209bfa09	Defense: DEF Up 2%
+description	aace1d5563	Technical: DEF Up 2%
+description	0c4adfe19b	Healer: DEF Up 2%
+description	e76104813e	Fire: DEF Up 3%
+description	1de347f735	Wind: DEF Up 3%
+description	defe43550d	Ice: DEF Up 3%
+description	a7ca8e2752	Light: DEF Up 3%
+description	18507ea60a	Dark: DEF Up 3%
+description	629b6b6ec3	All: DEF Up 3%
+description	5700dcfc11	Attack: DEF Up 3%
+description	e3fd3f2b07	Defense: DEF Up 3%
+description	b07b05f3e6	Technical: DEF Up 3%
+description	fa38938872	Healer: DEF Up 3%
+description	2f8d57a844	Fire: DEF Up 4%
+description	c9f6ab14a5	Wind: DEF Up 4%
+description	a453815e7f	Ice: DEF Up 4%
+description	cd24480c84	Light: DEF Up 4%
+description	7560597525	Dark: DEF Up 4%
+description	3fddea83f2	All: DEF Up 4%
+description	8424765713	Attack: DEF Up 4%
+description	f6678d81e3	Defense: DEF Up 4%
+description	325f55729e	Technical: DEF Up 4%
+description	bdbeedc65a	Healer: DEF Up 4%
+description	b2bcf69d31	Fire: DEF Up 5%
+description	168b4ec7b5	Wind: DEF Up 5%
+description	92bd4e4437	Ice: DEF Up 5%
+description	89d599e091	Light: DEF Up 5%
+description	875f724ae8	Dark: DEF Up 5%
+description	e0b20ffc59	All: DEF Up 5%
+description	bccdaf533e	Attack: DEF Up 5%
+description	b10781e9b1	Defense: DEF Up 5%
+description	6b41495695	Technical: DEF Up 5%
+description	1e4332a301	Healer: DEF Up 5%
+description	6a095d4d49	Fire: Crit Rate Up 1%
+description	58854bffee	Wind: Crit Rate Up 1%
+description	ea9da4e9c6	Ice: Crit Rate Up 1%
+description	fb23f16f61	Light: Crit Rate Up 1%
+description	cc03cb4165	Dark: Crit Rate Up 1%
+description	8034db6678	All: Crit Rate Up 1%
+description	08bef0ea18	Attack: Crit Rate Up 1%
+description	b3ea31a9f1	Defense: Crit Rate Up 1%
+description	978c5bb7c6	Technical: Crit Rate Up 1%
+description	e0c8a4f6a3	Healer: Crit Rate Up 1%
+description	67cdb5d548	Fire: Crit Rate Up 2%
+description	fe37e0bdc9	Wind: Crit Rate Up 2%
+description	3724137765	Ice: Crit Rate Up 2%
+description	3c70179005	Light: Crit Rate Up 2%
+description	d9ec2bd6b5	Dark: Crit Rate Up 2%
+description	c5784e075b	All: Crit Rate Up 2%
+description	73213b4269	Attack: Crit Rate Up 2%
+description	e7ffe97b0e	Defense: Crit Rate Up 2%
+description	4f0f8334a1	Technical: Crit Rate Up 2%
+description	4da9f101b4	Healer: Crit Rate Up 2%
+description	fd24e0f5d9	Fire: Crit Rate Up 3%
+description	7473f8126c	Wind: Crit Rate Up 3%
+description	dad878bbdd	Ice: Crit Rate Up 3%
+description	28ddab399a	Light: Crit Rate Up 3%
+description	c9fb1fa01d	Dark: Crit Rate Up 3%
+description	43d5714111	All: Crit Rate Up 3%
+description	1e73a27d6b	Attack: Crit Rate Up 3%
+description	f5adad4b1b	Defense: Crit Rate Up 3%
+description	f78050c46c	Technical: Crit Rate Up 3%
+description	aedf7177d3	Healer: Crit Rate Up 3%
+description	ae79083ea1	Fire: Crit Rate Up 4%
+description	98203ae326	Wind: Crit Rate Up 4%
+description	f52ebd62d0	Ice: Crit Rate Up 4%
+description	2919d5a36e	Light: Crit Rate Up 4%
+description	5300b006f8	Dark: Crit Rate Up 4%
+description	ef483c6200	All: Crit Rate Up 4%
+description	647d3fe07f	Attack: Crit Rate Up 4%
+description	348ce5afd2	Defense: Crit Rate Up 4%
+description	a4a242cb40	Technical: Crit Rate Up 4%
+description	5b8538b07b	Healer: Crit Rate Up 4%
+description	d5ead696c4	Fire: Crit Rate Up 5%
+description	fe582c40ae	Wind: Crit Rate Up 5%
+description	9451423cba	Ice: Crit Rate Up 5%
+description	3d32249720	Light: Crit Rate Up 5%
+description	d16eb0e91a	Dark: Crit Rate Up 5%
+description	52cbd9ad2b	All: Crit Rate Up 5%
+description	4ddc4006ff	Attack: Crit Rate Up 5%
+description	e4b71b80fc	Defense: Crit Rate Up 5%
+description	bb92a8ba48	Technical: Crit Rate Up 5%
+description	64dfc92d1d	Healer: Crit Rate Up 5%
+description	bff024e8bb	Fire: Crit DMG Up 7%
+description	b7d8deea7a	Wind: Crit DMG Up 7%
+description	0a332ca787	Ice: Crit DMG Up 7%
+description	36dfb23730	Light: Crit DMG Up 7%
+description	7b38459368	Dark: Crit DMG Up 7%
+description	fdb3cdf53f	All: Crit DMG Up 7%
+description	aa97210ce9	Attack: Crit DMG Up 7%
+description	e8ac748478	Defense: Crit DMG Up 7%
+description	7a7e5377d2	Technical: Crit DMG Up 7%
+description	490c126e14	Healer: Crit DMG Up 7%
+description	2dcafa4e08	Fire: Crit DMG Up 9%
+description	4f454fb0b3	Wind: Crit DMG Up 9%
+description	4a770cacde	Ice: Crit DMG Up 9%
+description	833263f560	Light: Crit DMG Up 9%
+description	bf0ec61cb3	Dark: Crit DMG Up 9%
+description	f243038f77	All: Crit DMG Up 9%
+description	b58c348762	Attack: Crit DMG Up 9%
+description	348364a73b	Defense: Crit DMG Up 9%
+description	cde9d8bf6e	Technical: Crit DMG Up 9%
+description	f692cc9869	Healer: Crit DMG Up 9%
+description	540fac27bf	Fire: Crit DMG Up 11%
+description	5b13301b8e	Wind: Crit DMG Up 11%
+description	a569ace66e	Ice: Crit DMG Up 11%
+description	d574f52b76	Light: Crit DMG Up 11%
+description	a9d856c511	Dark: Crit DMG Up 11%
+description	8f6edf3075	All: Crit DMG Up 11%
+description	c67c3e2d8b	Attack: Crit DMG Up 11%
+description	978d3ddfdd	Defense: Crit DMG Up 11%
+description	66fe4cae38	Technical: Crit DMG Up 11%
+description	06897b5c4d	Healer: Crit DMG Up 11%
+description	2c3c28890b	Fire: Crit DMG Up 13%
+description	d135403ab9	Wind: Crit DMG Up 13%
+description	3c36061ee6	Ice: Crit DMG Up 13%
+description	764203c50a	Light: Crit DMG Up 13%
+description	fe91acdb75	Dark: Crit DMG Up 13%
+description	5f5a373b2a	All: Crit DMG Up 13%
+description	a0b7fda917	Attack: Crit DMG Up 13%
+description	cdc30168ee	Defense: Crit DMG Up 13%
+description	ec3e1e5263	Technical: Crit DMG Up 13%
+description	1230bf7686	Healer: Crit DMG Up 13%
+description	9f175babab	Fire: Crit DMG Up 16%
+description	431cd87fc4	Wind: Crit DMG Up 16%
+description	f475be9b27	Ice: Crit DMG Up 16%
+description	ca8afdfa7f	Light: Crit DMG Up 16%
+description	3eba54157c	Dark: Crit DMG Up 16%
+description	aac199232f	All: Crit DMG Up 16%
+description	60902766f8	Attack: Crit DMG Up 16%
+description	174eb8f74b	Defense: Crit DMG Up 16%
+description	1ceb34c980	Technical: Crit DMG Up 16%
+description	8f3ad86cbc	Healer: Crit DMG Up 16%
+description	b44b4f43b6	Fire: Auto Skill DMG Up 6%
+description	8ab6e85b97	Wind: Auto Skill DMG Up 6%
+description	c379cd5136	Ice: Auto Skill DMG Up 6%
+description	f5753631db	Light: Auto Skill DMG Up 6%
+description	f44046ad49	Dark: Auto Skill DMG Up 6%
+description	de80c38812	All: Auto Skill DMG Up 6%
+description	cdbb7ec44f	Attack: Auto Skill DMG Up 6%
+description	e1ec474ead	Defense: Auto Skill DMG Up 6%
+description	8ea16a93bd	Technical: Auto Skill DMG Up 6%
+description	c5a797c898	Healer: Auto Skill DMG Up 6%
+description	8e1c9e870d	Fire: Auto Skill DMG Up 12%
+description	467b0c9fee	Wind: Auto Skill DMG Up 12%
+description	37a5c818a4	Ice: Auto Skill DMG Up 12%
+description	4ca30e8b9b	Light: Auto Skill DMG Up 12%
+description	4cb761f605	Dark: Auto Skill DMG Up 12%
+description	a8e8f09d49	All: Auto Skill DMG Up 12%
+description	4b1df5932d	Attack: Auto Skill DMG Up 12%
+description	3435413b5b	Defense: Auto Skill DMG Up 12%
+description	c8585d68be	Technical: Auto Skill DMG Up 12%
+description	4f167fea3d	Healer: Auto Skill DMG Up 12%
+description	5b925796a0	Fire: Auto Skill DMG Up 18%
+description	dd63285e0f	Wind: Auto Skill DMG Up 18%
+description	a00b4350f9	Ice: Auto Skill DMG Up 18%
+description	2c707639f0	Light: Auto Skill DMG Up 18%
+description	99a9b36321	Dark: Auto Skill DMG Up 18%
+description	75843d901f	All: Auto Skill DMG Up 18%
+description	b6eaeb70a3	Attack: Auto Skill DMG Up 18%
+description	7efe586fac	Defense: Auto Skill DMG Up 18%
+description	27e13dcc0b	Technical: Auto Skill DMG Up 18%
+description	a2309ad8a8	Healer: Auto Skill DMG Up 18%
+description	1af73b0c5b	Fire: Auto Skill DMG Up 24%
+description	c666b156ba	Wind: Auto Skill DMG Up 24%
+description	1c29213f25	Ice: Auto Skill DMG Up 24%
+description	591959f649	Light: Auto Skill DMG Up 24%
+description	ed684f0a2e	Dark: Auto Skill DMG Up 24%
+description	f2c9c42ea8	All: Auto Skill DMG Up 24%
+description	57217232d5	Attack: Auto Skill DMG Up 24%
+description	4310aa5fa4	Defense: Auto Skill DMG Up 24%
+description	80aa763d9a	Technical: Auto Skill DMG Up 24%
+description	37946ddda6	Healer: Auto Skill DMG Up 24%
+description	6525465928	Fire: Auto Skill DMG Up 30%
+description	f90b700b52	Wind: Auto Skill DMG Up 30%
+description	cb4816ee27	Ice: Auto Skill DMG Up 30%
+description	596c3b75d7	Light: Auto Skill DMG Up 30%
+description	b16c3bce12	Dark: Auto Skill DMG Up 30%
+description	4d8de5738d	All: Auto Skill DMG Up 30%
+description	79853eb7e5	Attack: Auto Skill DMG Up 30%
+description	1cd685e351	Defense: Auto Skill DMG Up 30%
+description	8f283c96ce	Technical: Auto Skill DMG Up 30%
+description	e3650587ee	Healer: Auto Skill DMG Up 30%
+description	603feaea4a	Fire: Special Skill DMG Up 30%
+description	e3c5a709c7	Wind: Special Skill DMG Up 30%
+description	2187936bf9	Ice: Special Skill DMG Up 30%
+description	3a3d074ee3	Light: Special Skill DMG Up 30%
+description	8ee500de59	Dark: Special Skill DMG Up 30%
+description	e0d1cca580	All: Special Skill DMG Up 30%
+description	2b3edc272c	Attack: Special Skill DMG Up 30%
+description	cb43a05413	Defense: Special Skill DMG Up 30%
+description	c42d696a9f	Technical: Special Skill DMG Up 30%
+description	6235b0be6e	Healer: Special Skill DMG Up 30%
+description	3adc5621ee	Fire: Special Skill DMG Up 35%
+description	7af30ecc8c	Wind: Special Skill DMG Up 35%
+description	84a4eb0c3e	Ice: Special Skill DMG Up 35%
+description	b89850a4e5	Light: Special Skill DMG Up 35%
+description	7ee0ca2fd6	Dark: Special Skill DMG Up 35%
+description	1cabcf33ca	All: Special Skill DMG Up 35%
+description	2be8ffa253	Attack: Special Skill DMG Up 35%
+description	b13ea0602d	Defense: Special Skill DMG Up 35%
+description	491ccec1fe	Technical: Special Skill DMG Up 35%
+description	a21e4bae5d	Healer: Special Skill DMG Up 35%
+description	f153870f3c	Fire: Special Skill DMG Up 40%
+description	9b63494669	Wind: Special Skill DMG Up 40%
+description	76069a4fa2	Ice: Special Skill DMG Up 40%
+description	accb63391b	Light: Special Skill DMG Up 40%
+description	2108edf2aa	Dark: Special Skill DMG Up 40%
+description	a61d2dc4e0	All: Special Skill DMG Up 40%
+description	1ca5b71b93	Attack: Special Skill DMG Up 40%
+description	015e12b267	Defense: Special Skill DMG Up 40%
+description	2fbed7d6e5	Technical: Special Skill DMG Up 40%
+description	6c2d6dcdea	Healer: Special Skill DMG Up 40%
+description	c05367fb57	Fire: Special Skill DMG Up 45%
+description	81a1b2978a	Wind: Special Skill DMG Up 45%
+description	085bb21809	Ice: Special Skill DMG Up 45%
+description	1f9091a768	Light: Special Skill DMG Up 45%
+description	593c0fea3a	Dark: Special Skill DMG Up 45%
+description	096e5d5725	All: Special Skill DMG Up 45%
+description	994a660246	Attack: Special Skill DMG Up 45%
+description	c401869f62	Defense: Special Skill DMG Up 45%
+description	2c4dc68feb	Technical: Special Skill DMG Up 45%
+description	0da77b47c7	Healer: Special Skill DMG Up 45%
+description	440c92b5e7	Fire: Special Skill DMG Up 50%
+description	4d2be5d3c6	Wind: Special Skill DMG Up 50%
+description	aeee9cffa6	Ice: Special Skill DMG Up 50%
+description	687994ad9d	Light: Special Skill DMG Up 50%
+description	e4759e51c9	Dark: Special Skill DMG Up 50%
+description	cb9bf283fa	All: Special Skill DMG Up 50%
+description	b8361f6e93	Attack: Special Skill DMG Up 50%
+description	93a7eaa1e8	Defense: Special Skill DMG Up 50%
+description	5fecabf94a	Technical: Special Skill DMG Up 50%
+description	b80e433e50	Healer: Special Skill DMG Up 50%
+description	4d4bdb0469	Fire: ATK Speed Up 4%
+description	6884040881	Wind: ATK Speed Up 4%
+description	2a93cc1c9a	Ice: ATK Speed Up 4%
+description	6949d0fbf4	Light: ATK Speed Up 4%
+description	4b32d4d097	Dark: ATK Speed Up 4%
+description	dd8377a7bc	All: ATK Speed Up 4%
+description	16651d4663	Attack: ATK Speed Up 4%
+description	7987a94758	Defense: ATK Speed Up 4%
+description	9d6c2988a5	Technical: ATK Speed Up 4%
+description	037fdf328c	Healer: ATK Speed Up 4%
+description	9f41aa72f4	Fire: ATK Speed Up 6%
+description	1a98c1aec0	Wind: ATK Speed Up 6%
+description	82b27e7615	Ice: ATK Speed Up 6%
+description	d4a659bfdd	Light: ATK Speed Up 6%
+description	c7e963f1b9	Dark: ATK Speed Up 6%
+description	64116cfb0c	All: ATK Speed Up 6%
+description	2e8a11fa15	Attack: ATK Speed Up 6%
+description	97b9c08391	Defense: ATK Speed Up 6%
+description	7598339163	Technical: ATK Speed Up 6%
+description	87f845fc45	Healer: ATK Speed Up 6%
+description	f4bfa0adeb	Fire: ATK Speed Up 8%
+description	ee2d9ad424	Wind: ATK Speed Up 8%
+description	1e03c9481b	Ice: ATK Speed Up 8%
+description	4fde144845	Light: ATK Speed Up 8%
+description	9dd7484477	Dark: ATK Speed Up 8%
+description	977123df32	All: ATK Speed Up 8%
+description	1660d7aa08	Attack: ATK Speed Up 8%
+description	68bf33c8a1	Defense: ATK Speed Up 8%
+description	059e80cd16	Technical: ATK Speed Up 8%
+description	717199ef24	Healer: ATK Speed Up 8%
+description	8e3b605755	Fire: ATK Speed Up 10%
+description	e7a0b6a197	Wind: ATK Speed Up 10%
+description	e882280228	Ice: ATK Speed Up 10%
+description	c851534d1d	Light: ATK Speed Up 10%
+description	cf5ef047ec	Dark: ATK Speed Up 10%
+description	10ecf1121f	All: ATK Speed Up 10%
+description	bb5c1a611d	Attack: ATK Speed Up 10%
+description	c970b4e8cb	Defense: ATK Speed Up 10%
+description	0ecce8cfbf	Technical: ATK Speed Up 10%
+description	4cbe624b43	Healer: ATK Speed Up 10%
+description	6a05203554	Fire: ATK Speed Up 12%
+description	5fb488c857	Wind: ATK Speed Up 12%
+description	4645b6e44e	Ice: ATK Speed Up 12%
+description	ef0599bffe	Light: ATK Speed Up 12%
+description	407cf1b859	Dark: ATK Speed Up 12%
+description	e674699911	All: ATK Speed Up 12%
+description	4520201e62	Attack: ATK Speed Up 12%
+description	e98fb1f84b	Defense: ATK Speed Up 12%
+description	4c600019fc	Technical: ATK Speed Up 12%
+description	39810ced78	Healer: ATK Speed Up 12%
+description	c82263af7e	Fire: Skill DMG RES Up 1%
+description	91342e6eba	Wind: Skill DMG RES Up 1%
+description	202a64d842	Ice: Skill DMG RES Up 1%
+description	0bb5fe68b8	Light: Skill DMG RES Up 1%
+description	59fed2262b	Dark: Skill DMG RES Up 1%
+description	06a92f1073	All: Skill DMG RES Up 1%
+description	01391b0ad1	Attack: Skill DMG RES Up 1%
+description	6b20984210	Defense: Skill DMG RES Up 1%
+description	3353f189ae	Technical: Skill DMG RES Up 1%
+description	ad9b799cb7	Healer: Skill DMG RES Up 1%
+description	747d76e60f	Fire: Skill DMG RES Up 2%
+description	5076685845	Wind: Skill DMG RES Up 2%
+description	7047ec24fc	Ice: Skill DMG RES Up 2%
+description	1fd400f076	Light: Skill DMG RES Up 2%
+description	aad6911e83	Dark: Skill DMG RES Up 2%
+description	ab94d8cb48	All: Skill DMG RES Up 2%
+description	97d72a25e2	Attack: Skill DMG RES Up 2%
+description	892998f8ec	Defense: Skill DMG RES Up 2%
+description	862a9c40fb	Technical: Skill DMG RES Up 2%
+description	6a92464a70	Healer: Skill DMG RES Up 2%
+description	7e7e8f16d9	Fire: Skill DMG RES Up 3%
+description	43723d3611	Wind: Skill DMG RES Up 3%
+description	fa17adb844	Ice: Skill DMG RES Up 3%
+description	2e1ec0f399	Light: Skill DMG RES Up 3%
+description	6e720a2ca8	Dark: Skill DMG RES Up 3%
+description	5a2aeb4c9f	All: Skill DMG RES Up 3%
+description	b30f38fe3d	Attack: Skill DMG RES Up 3%
+description	2ae869d818	Defense: Skill DMG RES Up 3%
+description	3c60d3eca4	Technical: Skill DMG RES Up 3%
+description	51135c5007	Healer: Skill DMG RES Up 3%
+description	96e2d59d49	Fire: Skill DMG RES Up 4%
+description	fe4e1a6048	Wind: Skill DMG RES Up 4%
+description	35e01c935a	Ice: Skill DMG RES Up 4%
+description	73284e82bd	Light: Skill DMG RES Up 4%
+description	58fe5cc5ea	Dark: Skill DMG RES Up 4%
+description	dac5a15642	All: Skill DMG RES Up 4%
+description	0b2068d972	Attack: Skill DMG RES Up 4%
+description	ab67dddba3	Defense: Skill DMG RES Up 4%
+description	4aaf95075c	Technical: Skill DMG RES Up 4%
+description	9307a6131d	Healer: Skill DMG RES Up 4%
+description	57e8348c80	Fire: Skill DMG RES Up 5%
+description	ac9f35346d	Wind: Skill DMG RES Up 5%
+description	0b33f8bbaa	Ice: Skill DMG RES Up 5%
+description	bc293e45ff	Light: Skill DMG RES Up 5%
+description	9470b9668d	Dark: Skill DMG RES Up 5%
+description	3449f4c538	All: Skill DMG RES Up 5%
+description	2deb45d7a6	Attack: Skill DMG RES Up 5%
+description	91bad24a8f	Defense: Skill DMG RES Up 5%
+description	3f0777e103	Technical: Skill DMG RES Up 5%
+description	d00f2c39fa	Healer: Skill DMG RES Up 5%
+description	40f78bd82c	Fire: Normal Attack DMG Up 13%
+description	6b6d83fc39	Wind: Normal Attack DMG Up 13%
+description	ac12a4c8c8	Ice: Normal Attack DMG Up 13%
+description	b65f3fce80	Light: Normal Attack DMG Up 13%
+description	b34bf64b0d	Dark: Normal Attack DMG Up 13%
+description	27c0988ae7	All: Normal Attack DMG Up 13%
+description	45d0b19e37	Attack: Normal Attack DMG Up 13%
+description	699277ed66	Defense: Normal Attack DMG Up 13%
+description	a191f7f6d3	Technical: Normal Attack DMG Up 13%
+description	666e53047c	Healer: Normal Attack DMG Up 13%
+description	12e16e2d70	Fire: Normal Attack DMG Up 16%
+description	1bc63fb417	Wind: Normal Attack DMG Up 16%
+description	600bb693a7	Ice: Normal Attack DMG Up 16%
+description	baedbb8ddb	Light: Normal Attack DMG Up 16%
+description	088e451323	Dark: Normal Attack DMG Up 16%
+description	dbbf99f40c	All: Normal Attack DMG Up 16%
+description	c965870352	Attack: Normal Attack DMG Up 16%
+description	f71c4ebbee	Defense: Normal Attack DMG Up 16%
+description	bd0fed9c72	Technical: Normal Attack DMG Up 16%
+description	54b5ae5443	Healer: Normal Attack DMG Up 16%
+description	f97e2ece36	Fire: Normal Attack DMG Up 19%
+description	fe02005127	Wind: Normal Attack DMG Up 19%
+description	3eb9a38196	Ice: Normal Attack DMG Up 19%
+description	8d3593cd54	Light: Normal Attack DMG Up 19%
+description	9fcfd7cd37	Dark: Normal Attack DMG Up 19%
+description	539534028b	All: Normal Attack DMG Up 19%
+description	23518a5259	Attack: Normal Attack DMG Up 19%
+description	f4207ff816	Defense: Normal Attack DMG Up 19%
+description	d9ec226de9	Technical: Normal Attack DMG Up 19%
+description	47ecc107e8	Healer: Normal Attack DMG Up 19%
+description	11c430590c	Fire: Normal Attack DMG Up 22%
+description	9705e89c00	Wind: Normal Attack DMG Up 22%
+description	69f26881bc	Ice: Normal Attack DMG Up 22%
+description	dd888572ca	Light: Normal Attack DMG Up 22%
+description	e4ebd8b2e3	Dark: Normal Attack DMG Up 22%
+description	348c975173	All: Normal Attack DMG Up 22%
+description	a51de63c15	Attack: Normal Attack DMG Up 22%
+description	4ed8f42dab	Defense: Normal Attack DMG Up 22%
+description	5c34d85f62	Technical: Normal Attack DMG Up 22%
+description	78496c4d03	Healer: Normal Attack DMG Up 22%
+description	3928e28cef	Fire: Normal Attack DMG Up 25%
+description	5ac6e7873b	Wind: Normal Attack DMG Up 25%
+description	09c03b1c65	Ice: Normal Attack DMG Up 25%
+description	901b5ba1f6	Light: Normal Attack DMG Up 25%
+description	e34689512f	Dark: Normal Attack DMG Up 25%
+description	fe90f974d9	All: Normal Attack DMG Up 25%
+description	375970f05d	Attack: Normal Attack DMG Up 25%
+description	41cc87151e	Defense: Normal Attack DMG Up 25%
+description	e9350578cf	Technical: Normal Attack DMG Up 25%
+description	9c1a5d0983	Healer: Normal Attack DMG Up 25%
+description	196fe65b33	Fire: Normal Crit DMG Up 20%
+description	d8da089b3e	Wind: Normal Crit DMG Up 20%
+description	34a8f8b757	Ice: Normal Crit DMG Up 20%
+description	aa5744805f	Light: Normal Crit DMG Up 20%
+description	69f4a37bfe	Dark: Normal Crit DMG Up 20%
+description	a5c9266693	All: Normal Crit DMG Up 20%
+description	165f263f88	Attack: Normal Crit DMG Up 20%
+description	d91d403a32	Defense: Normal Crit DMG Up 20%
+description	1d8ec19505	Technical: Normal Crit DMG Up 20%
+description	76322a6003	Healer: Normal Crit DMG Up 20%
+description	b364da3677	Fire: Normal Crit DMG Up 23%
+description	a85c21f93d	Wind: Normal Crit DMG Up 23%
+description	6d4c3a81c8	Ice: Normal Crit DMG Up 23%
+description	7c4cf2ebee	Light: Normal Crit DMG Up 23%
+description	1f152a4f09	Dark: Normal Crit DMG Up 23%
+description	97d0ac77b6	All: Normal Crit DMG Up 23%
+description	3443261dae	Attack: Normal Crit DMG Up 23%
+description	04c939bc02	Defense: Normal Crit DMG Up 23%
+description	bda5b76f64	Technical: Normal Crit DMG Up 23%
+description	792b856a64	Healer: Normal Crit DMG Up 23%
+description	0570e1aa3e	Fire: Normal Crit DMG Up 26%
+description	1a95e92b16	Wind: Normal Crit DMG Up 26%
+description	a2c7254735	Ice: Normal Crit DMG Up 26%
+description	81de084fc2	Light: Normal Crit DMG Up 26%
+description	a6d6e0ef1a	Dark: Normal Crit DMG Up 26%
+description	ffb1375b84	All: Normal Crit DMG Up 26%
+description	23010cc231	Attack: Normal Crit DMG Up 26%
+description	8c0b8b1438	Defense: Normal Crit DMG Up 26%
+description	808f0f022f	Technical: Normal Crit DMG Up 26%
+description	d4e51b32f4	Healer: Normal Crit DMG Up 26%
+description	0014f72a9c	Fire: Normal Crit DMG Up 29%
+description	b56bcc98fa	Wind: Normal Crit DMG Up 29%
+description	e195b15f34	Ice: Normal Crit DMG Up 29%
+description	b206ec2475	Light: Normal Crit DMG Up 29%
+description	5aebe84fef	Dark: Normal Crit DMG Up 29%
+description	02b754d09c	All: Normal Crit DMG Up 29%
+description	8fe6920d66	Attack: Normal Crit DMG Up 29%
+description	48a5f21d82	Defense: Normal Crit DMG Up 29%
+description	2a882119f0	Technical: Normal Crit DMG Up 29%
+description	c07d8dd70d	Healer: Normal Crit DMG Up 29%
+description	232ed01e2d	Fire: Normal Crit DMG Up 32%
+description	245077f362	Wind: Normal Crit DMG Up 32%
+description	fb49ab7296	Ice: Normal Crit DMG Up 32%
+description	4b88848ac9	Light: Normal Crit DMG Up 32%
+description	d2b556d521	Dark: Normal Crit DMG Up 32%
+description	0d3cffc944	All: Normal Crit DMG Up 32%
+description	cbee90efec	Attack: Normal Crit DMG Up 32%
+description	f4f6aa09de	Defense: Normal Crit DMG Up 32%
+description	c79d34caf9	Technical: Normal Crit DMG Up 32%
+description	0ed36fded9	Healer: Normal Crit DMG Up 32%
+description	d742f96725	Fire: Normal Crit Rate Up 1%
+description	88060dd6be	Wind: Normal Crit Rate Up 1%
+description	498da3d0d0	Ice: Normal Crit Rate Up 1%
+description	9ccb4be280	Light: Normal Crit Rate Up 1%
+description	ecd68cb1ed	Dark: Normal Crit Rate Up 1%
+description	a6707ff3e2	All: Normal Crit Rate Up 1%
+description	ba01af6470	Attack: Normal Crit Rate Up 1%
+description	e58bbcecdc	Defense: Normal Crit Rate Up 1%
+description	b4f5192a74	Technical: Normal Crit Rate Up 1%
+description	59a0a01377	Healer: Normal Crit Rate Up 1%
+description	b17c79721a	Fire: Normal Crit Rate Up 2%
+description	3cf4cd8555	Wind: Normal Crit Rate Up 2%
+description	e630af4971	Ice: Normal Crit Rate Up 2%
+description	a65e8d46c6	Light: Normal Crit Rate Up 2%
+description	2bd3deec0b	Dark: Normal Crit Rate Up 2%
+description	3e52827cf2	All: Normal Crit Rate Up 2%
+description	971967cbdd	Attack: Normal Crit Rate Up 2%
+description	249cc07fce	Defense: Normal Crit Rate Up 2%
+description	48c17c6549	Technical: Normal Crit Rate Up 2%
+description	fa069886e2	Healer: Normal Crit Rate Up 2%
+description	b19f1bd74a	Fire: Normal Crit Rate Up 3%
+description	3e7675481d	Wind: Normal Crit Rate Up 3%
+description	56e3ad741e	Ice: Normal Crit Rate Up 3%
+description	ec88407602	Light: Normal Crit Rate Up 3%
+description	2300004728	Dark: Normal Crit Rate Up 3%
+description	5b19bb2045	All: Normal Crit Rate Up 3%
+description	e686cedbf3	Attack: Normal Crit Rate Up 3%
+description	f419d91670	Defense: Normal Crit Rate Up 3%
+description	4c49df41e6	Technical: Normal Crit Rate Up 3%
+description	1cf8891a62	Healer: Normal Crit Rate Up 3%
+description	e9f1fcd07b	Fire: Normal Crit Rate Up 4%
+description	929657b94b	Wind: Normal Crit Rate Up 4%
+description	09df001079	Ice: Normal Crit Rate Up 4%
+description	4a3e2cb9b0	Light: Normal Crit Rate Up 4%
+description	73c4d441a3	Dark: Normal Crit Rate Up 4%
+description	1a6a25e44e	All: Normal Crit Rate Up 4%
+description	b535e2a0b3	Attack: Normal Crit Rate Up 4%
+description	d235473538	Defense: Normal Crit Rate Up 4%
+description	8f5fbb1bc5	Technical: Normal Crit Rate Up 4%
+description	c4c5424ca1	Healer: Normal Crit Rate Up 4%
+description	000bfd9e5a	Fire: Normal Crit Rate Up 5%
+description	3ad3a26442	Wind: Normal Crit Rate Up 5%
+description	dad191fd43	Ice: Normal Crit Rate Up 5%
+description	41d108e8c0	Light: Normal Crit Rate Up 5%
+description	ce9eaf114f	Dark: Normal Crit Rate Up 5%
+description	08fd48f01e	All: Normal Crit Rate Up 5%
+description	5d342335eb	Attack: Normal Crit Rate Up 5%
+description	9f57c6f488	Defense: Normal Crit Rate Up 5%
+description	4712e7fd7d	Technical: Normal Crit Rate Up 5%
+description	5135d235cb	Healer: Normal Crit Rate Up 5%
+description	c68ac1cdae	Fire: Healing Up 1%
+description	922a0e437b	Wind: Healing Up 1%
+description	42aaebffb7	Ice: Healing Up 1%
+description	277b32b6b1	Light: Healing Up 1%
+description	759f29b8b3	Dark: Healing Up 1%
+description	d613139333	All: Healing Up 1%
+description	230f59930a	Attack: Healing Up 1%
+description	f53b47a60f	Defense: Healing Up 1%
+description	c1dcd86622	Technical: Healing Up 1%
+description	33111af346	Healer: Healing Up 1%
+description	da65b69865	Fire: Healing Up 2%
+description	205c4eb6b6	Wind: Healing Up 2%
+description	eed1036ff8	Ice: Healing Up 2%
+description	2e03454c70	Light: Healing Up 2%
+description	e5875e31c3	Dark: Healing Up 2%
+description	21a37e1d3b	All: Healing Up 2%
+description	f789b174f1	Attack: Healing Up 2%
+description	c90a480971	Defense: Healing Up 2%
+description	824f01207a	Technical: Healing Up 2%
+description	d7af1e04ab	Healer: Healing Up 2%
+description	7cf352357d	Fire: Healing Up 3%
+description	4ce1f087c7	Wind: Healing Up 3%
+description	22477512af	Ice: Healing Up 3%
+description	53f30c2000	Light: Healing Up 3%
+description	8feb2c0ca3	Dark: Healing Up 3%
+description	f683a30a60	All: Healing Up 3%
+description	19e740e9bc	Attack: Healing Up 3%
+description	5b2a03b327	Defense: Healing Up 3%
+description	123b1de4a1	Technical: Healing Up 3%
+description	63744985b0	Healer: Healing Up 3%
+description	b90e5c381d	Fire: Healing Up 4%
+description	02999b0bb1	Wind: Healing Up 4%
+description	5d94c929b4	Ice: Healing Up 4%
+description	b3c63626a8	Light: Healing Up 4%
+description	8eba3996ab	Dark: Healing Up 4%
+description	cd284f5b68	All: Healing Up 4%
+description	57c3733d8c	Attack: Healing Up 4%
+description	5e7afbbab0	Defense: Healing Up 4%
+description	44eb42d4cb	Technical: Healing Up 4%
+description	7351fdc74f	Healer: Healing Up 4%
+description	bda1066278	Fire: Healing Up 5%
+description	195e31a14a	Wind: Healing Up 5%
+description	f5698af804	Ice: Healing Up 5%
+description	28a6bf05aa	Light: Healing Up 5%
+description	6785e2c4c0	Dark: Healing Up 5%
+description	0212c3811a	All: Healing Up 5%
+description	594610450a	Attack: Healing Up 5%
+description	486565616b	Defense: Healing Up 5%
+description	39f2bc5db8	Technical: Healing Up 5%
+description	c24f6635a4	Healer: Healing Up 5%
+description	a2776d7949	Fire: Advantage ATK Up 4%
+description	dd9b9da5e3	Wind: Advantage ATK Up 4%
+description	2e95571973	Ice: Advantage ATK Up 4%
+description	b7e34aa211	Light: Advantage ATK Up 4%
+description	822a762b5c	Dark: Advantage ATK Up 4%
+description	bf73fd374c	All: Advantage ATK Up 4%
+description	c6bc59048f	Attack: Advantage ATK Up 4%
+description	51fb30ae65	Defense: Advantage ATK Up 4%
+description	04ae551e9f	Technical: Advantage ATK Up 4%
+description	d15f67bf23	Healer: Advantage ATK Up 4%
+description	0cd84f7b46	Fire: Advantage ATK Up 6%
+description	f49e32470d	Wind: Advantage ATK Up 6%
+description	7659e74663	Ice: Advantage ATK Up 6%
+description	45474073a9	Light: Advantage ATK Up 6%
+description	98ef8d08c8	Dark: Advantage ATK Up 6%
+description	7ccf22fd26	All: Advantage ATK Up 6%
+description	2c0bb74984	Attack: Advantage ATK Up 6%
+description	5c51f694a2	Defense: Advantage ATK Up 6%
+description	09e511867e	Technical: Advantage ATK Up 6%
+description	cd10225648	Healer: Advantage ATK Up 6%
+description	f0e4c335af	Fire: Advantage ATK Up 8%
+description	0a87c508f0	Wind: Advantage ATK Up 8%
+description	c3781fae69	Ice: Advantage ATK Up 8%
+description	8683fe95e2	Light: Advantage ATK Up 8%
+description	fdbf4aaa08	Dark: Advantage ATK Up 8%
+description	7f319310bd	All: Advantage ATK Up 8%
+description	c7efd53017	Attack: Advantage ATK Up 8%
+description	d4bad6836e	Defense: Advantage ATK Up 8%
+description	4c685b93b5	Technical: Advantage ATK Up 8%
+description	de3d8aec3c	Healer: Advantage ATK Up 8%
+description	8766bdec4f	Fire: Advantage ATK Up 10%
+description	9e82b1ad16	Wind: Advantage ATK Up 10%
+description	a15719cd2e	Ice: Advantage ATK Up 10%
+description	0d353918a9	Light: Advantage ATK Up 10%
+description	94966aac19	Dark: Advantage ATK Up 10%
+description	a422eaf2cc	All: Advantage ATK Up 10%
+description	1ba7b81d8c	Attack: Advantage ATK Up 10%
+description	06e98e3cf1	Defense: Advantage ATK Up 10%
+description	f1e963966d	Technical: Advantage ATK Up 10%
+description	5464899fe4	Healer: Advantage ATK Up 10%
+description	b27a8065a5	Fire: Advantage ATK Up 12%
+description	e3e8bbf4bd	Wind: Advantage ATK Up 12%
+description	c7427585e2	Ice: Advantage ATK Up 12%
+description	e85c1b3b53	Light: Advantage ATK Up 12%
+description	05d70c30a2	Dark: Advantage ATK Up 12%
+description	7a97f82818	All: Advantage ATK Up 12%
+description	ef5ba7b9b3	Attack: Advantage ATK Up 12%
+description	7c8224f3d9	Defense: Advantage ATK Up 12%
+description	d685114a05	Technical: Advantage ATK Up 12%
+description	a452d87b3b	Healer: Advantage ATK Up 12%

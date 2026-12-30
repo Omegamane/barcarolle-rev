@@ -966,6 +966,65 @@ A core card is the unit's portrait in a gem, in a basket whose colour shows the 
 - Check: the known cards made the same way differ from the originals by 4.5 to 8.8 of 255 on average (`TestCoreCardsLikeOriginals` checks some of
   them). Seen in the game: item list → ユニットコア, no blank card left. Prepare takes about 3 s for all 57 bundles.
 
+## Translation (Phase 9, `cmd/translate`, `internal/translation`, `internal/prepare/translate.go`)
+
+A translation is a folder of text files without any original text: each line names its place and a hash of the original
+(the first 10 hex digits of its SHA-256). A line whose original differs is left out and reported. `translate build` makes a folder with changed copies
+of the bundles, their `bundles.json`, a manifest and `master.json`; `server -translation DIR` serves it. Without the flag
+the game is Japanese, byte for byte as before.
+
+- **Story:** every string of a script (EVSC) gets its own copy in the string table, so texts of any length can be put in. All 523
+  scripts come back byte-identical when nothing is changed. Every message is `READ_MESSAGE(speaker, text, size, 0, voice)`;
+  the whole game has one choice (`BRANCH_DISP`). `$` is a control character (`$n` = line break).
+- **Bundles** keep their name and CAB and get a new Hash128, so the client downloads them once more. Screens start from the rebuilt version if there is one.
+- **Master tables:** replaced by hash, per field. The client downloads a table only when its versionCode rises, so
+  `translation.json` (next to the player data) counts each table up when its texts change, also when the translation is
+  switched off. A copy of the player data needs a copy of this file, else a device can stay on the other language.
+- **Switch in the game** (2026-12-27, `internal/server/language.go`): with `-translation`, `AddLanguageTopic` puts 言語 / Language (help ids 10, 11)
+  at the top of the help screen; its page `/help/language.html` has a button per language. The choice is per server (the manifest is fetched
+  before login) and saved in `language.json` beside `translation.json`; English until somebody chooses.
+  - It takes effect at the next **manifest** request, because the client fetches the manifest once per app start (not on return to the title),
+    but checks the master tables all the time: bundles and tables change together. `Set.Translate` can run again on a live server: from the
+    original tables, versions counted up in `translation.json` (written before the tables are published), rotating tables through `Rotate`.
+  - A bundle has the same path in both languages. The server picks the file by `?param` (Hash128), so a device still running with the other
+    manifest never stores the wrong language under a hash. The device keeps both versions (seen in its UnityCache 2026-12-27), so switching
+    back downloads only the tables.
+  - **Server inside the APK** (2026-12-27): `patch -standalone -translation DIR` (`embedTranslation`) puts the built files into
+    `assets/barcarolle/translated/en` (only those in bundles.json) and the originals of its bundles, unless rebuilt, into `keep/`: on the phone they
+    exist only in the game's own cache, where `ClearOtherCachedVersions` might delete them (see NestedBundles). The server uses them when they are
+    there; `translation.json` and `language.json` lie beside the accounts. Seen on the emulator: chapter 2 story 1, never cached there, in English
+    from `translated/`, in Japanese from `keep/`. An app older than this, installed over it, leaves the translated tables on the device.
+  - Seen on the emulator 2026-12-27 (guest 100010, `state/lang-check/`): topic, page, English → Japanese → English; chapter title and story 1 changed
+    together, only after the restart. A device that once saw a server with its clock ahead (`-clock`) has a higher Help version and doesn't get
+    the topic: the test emulator had v2018297 from a +50w test; the check used a throwaway build with Help raised by 500,000.
+  - The page takes POST only from itself (Origin / Sec-Fetch-Site). The buttons say 日本語 and English whatever the translation's language is.
+- **Line breaks** are set by `build`, measured with the player's own font. `adventure/common`, in the game's units:
+
+| Text | Box | Font size | Behaviour |
+|---|---|---|---|
+| Message | 730 wide, 3 lines | 23 | never wraps by itself; the limit used is 694, because the log wraps at 664 with size 22 |
+| Synopsis (skip popup) | 520 wide, 5 lines | 24 | never wraps by itself; the limit used is 504 |
+| Speaker | 311 wide, 1 line | 22 | cut off |
+| Choice | 562 wide, 1 line | 28 | cut off |
+
+- **Screen texts** use another font than the story: `NudMotoyaCedarStd-W4` (in `global.assetbundle`; 661 of 674 texts), not
+  `FOT-UDKakugo_SmallPr6-DB`. Its character table is format 4 (`cmap12` in `font.go` converts it) and it has no no-break space, so a counter left out
+  in English becomes a plain space. `build` measures each text with its own font against its box (`uifit.go`; `translate extract ui` prints the box) and
+  lowers `m_FontSize`, to 70% at the least; what still doesn't fit, or has a letter the font lacks, is reported as a problem. Table texts are not
+  checked by `build`: their boxes depend on the screen.
+- **Rows counted in characters:** some screens break texts in code. `CommonUIUtility.moldingString` 0xB4AA34 (14 callers) can count
+  Latin letters as half a character (`calcCharArrayByteNum` 0xB4A918); `insertNewLine` 0xB49D7C (8 callers, the skill popup among them) and
+  `UnitDetailSkillPlateBaseView.setCustomSkillInfo` (`moldingOverString` 0xB49FB4) break or shorten skill texts after about 20 letters, though there is room for
+  twice as many. Client patch 16 leaves texts without Japanese letters alone; `build` switches line breaking on in the boxes that lack it (`wrapBoxes` in
+  `internal/prepare/translate.go`). An older APK still cuts them.
+- **Glowing texts have a length limit:** `UICircleOutline` and `UIMultipleCircleOutline` draw a text (drawNumber + 1) times per effect, multiplied, with 6 vertices a
+  letter; over 65,000 vertices Unity draws nothing (logcat: "Mesh can not have more than 65000 vertices"). The three area descriptions of the cooking map (171
+  copies) held 63 letters; `build` drops one faint layer (`thinGlow`): 109.
+- **Presents** (`internal/server/presenttext.go`): their descriptions are stored in Japanese and translated when they are sent (`PresentListFetch`), so old ones follow
+  the language too. The fixed sentences are English in the code; names of login bonuses and boss challenges come from the translation (`Translation.PresentNames`).
+- Seen on the emulator 2026-12-25 with 6 adventures, `Unit`, `UnitSpecialSkill` and two screens: message box, log, skip popup, unit list, unit
+  detail, skill popup; then with the translation off: Japanese again without clearing any data.
+
 ## Admin tools (Phase 7, `internal/server/admin.go`)
 
 A second listener (`-admin`, default `127.0.0.1:8081`, loopback only) serves `/admin/` (the embedded `admin.html`) and a
@@ -1408,6 +1467,14 @@ v1.23.0 only (2026-12-07, `lib_extras_1230` in `tools/patch_client.py`; not yet 
     Six instructions at 0x13D2428 now use max(frame time, 1/1024 s) and store `Vector2.zero` directly to make room; no new code, normal
     frames unchanged. It is the base class of the game's scroll lists (`UIScrollRect`, `UIDrumRollScrollRect`), so any of them could be hit. Seen in 記録 on the
     emulator: random drags blanked the list after 4, 6 and 1 rounds before, not once in 39 rounds after (same seeds). Not yet tried on a phone.
+16. **Texts without Japanese letters broken between words** (v1.23.0, 2026-12-29, both patchers). `CommonUIUtility.insertNewLine` (0xB49D7C, 8 callers),
+    `moldingOverString` (0xB49FB4, 1) and `moldingString` (0xB4AA34, 14) break texts after a fixed number of characters and the last two drop what is left,
+    which cut English words and lost half of a description. Their first instruction now branches to 232 new bytes after the Japan time code (0x28F2558; the
+    first PT_LOAD ends at 0x28F2640): a text with any character from U+3000 on, an empty one or null goes on in the original function with all
+    arguments untouched; any other is returned whole and its box breaks it (the translation switches that on, `wrapBoxes` below). `moldingOverString` (skills on
+    a unit's page) still ends a text of more than 2 x columns x rows letters in "..." and shows the details button. The profile's comment
+    (14 columns, 5 rows) keeps the old breaks: players write it and its box doesn't wrap. `TestWordWrap` runs the code in a small interpreter. Seen on the
+    emulator in English and in Japanese (skills and items there unchanged). Not yet tried on a phone.
 
 ## Open items (carried into Phases 3–4)
 

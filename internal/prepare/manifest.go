@@ -58,6 +58,11 @@ func manifestTree() *unity.TypeNode {
 
 // Manifest writes the asset manifest for the bundles in the files deps and rebuilt (which may be missing).
 func Manifest(deps, rebuilt, cache, out string, log io.Writer) error {
+	return manifestOf(deps, []string{rebuilt}, cache, out, log)
+}
+
+// manifestOf takes several lists of rebuilt bundles; a later one's bundles replace an earlier one's.
+func manifestOf(deps string, lists []string, cache, out string, log io.Writer) error {
 	all := map[string]Bundle{}
 	if err := readJSON(deps, &all); err != nil {
 		return err
@@ -66,12 +71,14 @@ func Manifest(deps, rebuilt, cache, out string, log io.Writer) error {
 	if !ok {
 		return fmt.Errorf("the game files lack the bundle %s", templateName)
 	}
-	extra := map[string]Bundle{}
-	if err := readJSON(rebuilt, &extra); err == nil {
-		maps.Copy(all, extra)
-		fmt.Fprintf(log, "%d rebuilt bundles from %s\n", len(extra), rebuilt)
-	} else if !os.IsNotExist(err) {
-		return err
+	for _, list := range lists {
+		extra := map[string]Bundle{}
+		if err := readJSON(list, &extra); err == nil {
+			maps.Copy(all, extra)
+			fmt.Fprintf(log, "%d rebuilt bundles from %s\n", len(extra), list)
+		} else if !os.IsNotExist(err) {
+			return err
+		}
 	}
 	value, names, err := manifestValue(all)
 	if err != nil {

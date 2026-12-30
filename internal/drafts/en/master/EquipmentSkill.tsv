@@ -1,0 +1,106 @@
+name	a4e62c6697	Battlefield Barcarolle
+name	f1f49ac802	Makina the Executioner
+name	e38df28eb7	Leave It to Your Onee-chan!
+name	a8c780b272	Good Evening, I'm Thanatos
+name	ecbe9eeac6	Clunk! Bzzzt!
+name	947b0c9907	Let Us Be Cool
+name	d6fb01dec6	Brace for the Blaaast!
+name	cb507b24f1	No Boom, No Fireworks!
+name	b3fe431dbf	Please Lend Me Strength
+name	b1ed676c6f	The Promised Apple Sapling
+name	b6a8bdbbb5	Geez, Hold Still Already!
+name	04fafacf4e	A Suspicious Person?
+name	c62214b660	Anything but Thunder
+name	61c1482f21	The Girls' Orchard
+name	e2d111ee5b	To World's End Paradise
+name	775ff9ab43	Even If It Doesn't Snow
+name	d92f3d834b	A Biker Gang Attack?
+name	46224f4be2	Call Me Michiru-sama
+name	01a277e514	Can I Blush Full Force?
+name	23d7742261	Hungry Blossom Picnic
+name	66acb4d2b8	Pandora Academy Days
+name	4d848fb29a	Beginner Guard Front Line
+name	1eda47c3af	What Nobody Doubts
+name	f3f6e9ee86	Our Life from Here On
+name	8f5b351bb1	Careful, Michiru-sama
+name	1c952f2744	Stormy Battleground
+name	0d38e61a6b	Top Secret Briefing
+name	e4cf3b66ed	Our Stolen Summer
+name	ecc7ef88c7	On the Cobbles That Day
+name	8597257ec1	The Smell of Adrenaline
+name	f8dee70caf	A Game Master's Privilege
+name	a510a6df83	A World for the Strong
+name	7660c48206	Welcome Home. I'm Home.
+name	d2e72919af	Hold Me
+name	1161089cdc	I'm Alive, Aren't I?
+name	ef190c102e	Leave Me Be
+name	8ed93f66af	You Can Sleep Like This
+name	cbeb5c0082	Cat Pillow, Poison Apple...?
+name	52c6fc31c1	I'll Be Your Onee-chan
+name	e0963307aa	Dig In: The Creeping Horror
+name	fd6fe76347	I'll Slice You into Nothing
+name	4f6a94a9f2	Anonymous Chase
+name	356f5704f3	Do Something, JB
+name	fd621bd136	What Santa Brings
+name	e7d862f85c	Mihama Shrine New Year's
+name	c97007e972	Fine, I'll Go, Okaaay!?
+name	9c21438ab5	This Is So Embarrassing...!
+name	71744a2f31	Hear My Cannon Roar!
+name	1b42bd7693	Yuujel and Amanel
+name	d574ac5e61	Golden Tunafish Man (ATK)
+name	9f11d96525	Golden Tunafish Man (DEF)
+name	496fb53554	Silver Tunafish Man (ATK)
+name	a8f0259277	Silver Tunafish Man (DEF)
+name	c770be36aa	Bronze Tunafish Man (ATK)
+name	973627d945	Bronze Tunafish Man (DEF)
+name	7bbc1f8671	★5 Weapon Limit Break Material
+name	cf0e996e2e	★5 Armor Limit Break Material
+name	b474f58d39	★5 Equipment Limit Break Material
+description	111096bac9	ATK Up (10%)
+description	0dca9507b1	ATK Speed Up (10%)
+description	0f2be6a20a	Crit Rate Up (10%)
+description	79a99e0601	Healing Up (20%)
+description	4ed405567e	ATK Up (8%)
+description	28f08de887	ATK Speed Up (8%)
+description	c4725eaf76	Crit Rate Up (8%)
+description	a75840c6ba	Healing Up (15%)
+description	4dd37dd276	DEF Up (10%)
+description	168e415c64	ATK Up (4%), Crit Rate Up (4%)
+description	8ec78520ce	ATK Up (4%), ATK Speed Up (4%)
+description	66a908253e	ATK Speed Up (4%), Crit Rate Up (4%)
+description	769b63ee6b	ATK Up (4%), DEF Up (5%)
+description	029a2f5388	ATK Up (4%) [effect +10% if the unit is Wind]
+description	f173f7009f	Healing Up (10%) [ATK Speed Up (10%) if the unit is Dark]
+description	7420297f31	ATK Speed Up (4%) [effect +10% if the unit is Ice]
+description	4c401fcefe	ATK Speed Up (10%) [effect +10% if the unit is Light]
+description	b2ab3ecfbc	ATK Up (8%) [effect +10% if the unit is Fire]
+description	11a644399e	Crit Rate Up (8%) [effect +10% if the unit is Ice]
+description	9df8d33f15	ATK Speed Up (4%) [effect +20% if the unit is Fire]
+description	75e5b969a3	Crit Rate Up (8%) [effect +10% if the unit is Wind]
+description	55b4d92043	Crit Rate Up (8%) [effect +10% if the unit is Fire]
+description	c543d83660	ATK Up (8%) [effect +10% if the unit is Light]
+description	b56572c2d2	ATK Up (8%) [Ice allies: ATK Speed Up (5%)]
+description	d581f6697c	ATK Speed Up (4%) [effect +10% if the unit is Light]
+description	f1417d5ea4	ATK Up (8%) [DEF Up (5%) if the unit is Ice]
+description	c07ad32243	Crit Rate Up (8%) [effect +10% if the unit is Dark]
+description	e5224a3ea4	ATK Speed Up (10%) [effect +10% if the unit is Wind]
+description	5778d99c9d	ATK Up (15%) if the unit is Fire
+description	7d16aa4005	ATK Up (15%) if the unit is Wind
+description	53b490fe71	ATK Up (15%) if the unit is Ice
+description	2ff84f5e2f	ATK Up (15%) if the unit is Light
+description	22712c5e10	ATK Up (15%) if the unit is Dark
+description	b9a0f8903a	ATK Up (20%)
+description	22caad6dcc	ATK Up (8%) [DEF Up (15%) if the unit is Dark]
+description	d01b2556e5	DEF Up (10%) [effect +10% if the unit is Light]
+description	2dd19f3858	DEF Up (10%) [Fire allies: ATK Speed Up (5%)]
+description	d60e102133	DEF Up (10%) [effect +10% if the unit is Wind]
+description	b581d33ad8	ATK Speed Up (15%) [Healing Up (15%) if the unit is Ice]
+description	fe710ed4b2	Healing Up (10%) [effect +20% if the unit is Dark]
+description	877a31e466	Healing Up (25%), ATK Speed Up (20%) if the unit is Light
+description	47662fa06c	ATK Up (15%), DEF Up (5%) [each effect +5% if the unit is Fire]
+description	f7bf9ceebc	Crit Rate Up (15%) [ATK Up (15%) if the unit is Wind]
+description	1d02c4668f	ATK Speed Up (17%) [Normal Attack DMG Up (100%) if the unit is Light]
+description	e37e1b3002	Gives a huge amount of EXP when used to enhance!
+description	bd90d69f66	Gives a lot of EXP when used to enhance!
+description	7b69b40a46	Gives EXP when used to enhance!
+description	868310e193	None

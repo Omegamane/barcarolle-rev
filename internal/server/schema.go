@@ -204,6 +204,9 @@ func (s *Server) shapeResponse(ep string, u *store.User) (msgpack.Map, string) {
 			rows := []any{}
 			if ok && u != nil && classCount[o.class] == 1 {
 				for _, r := range u.Records[o.class] {
+					if o.class == "PresentUserData" || o.class == "PresentHistoryUserData" {
+						r = s.presentRecord(r)
+					}
 					rows = append(rows, s.schemas.Row(o.class, r))
 				}
 			}

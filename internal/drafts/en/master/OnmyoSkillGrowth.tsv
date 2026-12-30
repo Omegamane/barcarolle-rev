@@ -1,0 +1,123 @@
+name	af491addd2	ATK Up
+name	97eecc0b21	ATK Up Lv1
+name	661f95edd7	ATK Up Lv2
+name	52991d09e8	ATK Up Lv3
+name	b47a3b6ecf	ATK Up Lv4
+name	17d8033313	ATK Up Lv5
+name	eea9944b8f	ATK Up Lv6
+name	b08d77f35b	ATK Up Lv7
+name	23fd66cbdf	ATK Up Lv8
+name	9a7c7d88c4	ATK Up Lv9
+name	52c443f408	ATK Up Lv10
+name	74a91a4f97	Crit Rate Up
+name	60a81d485c	Crit Rate Up Lv1
+name	cfcec0385b	Crit Rate Up Lv2
+name	2bcc2306ac	Crit Rate Up Lv3
+name	58eb743bc9	Crit Rate Up Lv4
+name	f37118c15e	Crit Rate Up Lv5
+name	0ef0fa714d	Crit Rate Up Lv6
+name	e1e7186e2e	Crit Rate Up Lv7
+name	570dbf81f2	Crit Rate Up Lv8
+name	7606a4eae1	Crit Rate Up Lv9
+name	4c84380178	Crit Rate Up Lv10
+name	687f954e9c	Crit Rate Up Lv11
+name	32111a0bce	Crit Rate Up Lv12
+name	55abd352a9	Crit Rate Up Lv13
+name	e1b6457b83	Crit Rate Up Lv14
+name	e140db4165	Crit Rate Up Lv15
+name	310db50c06	Crit Rate Up Lv16
+name	1e16d840d0	Crit Rate Up Lv17
+name	9fb8bf9d51	Crit Rate Up Lv18
+name	ee555aa44b	Crit Rate Up Lv19
+name	a1a6c98e3d	Crit Rate Up Lv20
+name	5510f31c88	Crit Rate Up Lv21
+name	230418fa58	Crit Rate Up Lv22
+name	876fe80164	Crit Rate Up Lv23
+name	1f926f7313	Crit Rate Up Lv24
+name	06bd07a81d	Crit Rate Up Lv25
+name	bc558063fd	ATK Speed Up
+name	a218a3048f	ATK Speed Up Lv1
+name	6ac76a64f6	ATK Speed Up Lv2
+name	1e2f0224a3	ATK Speed Up Lv3
+name	01cab86581	ATK Speed Up Lv4
+name	47a36c4a5f	ATK Speed Up Lv5
+name	dd88d69fb2	ATK Speed Up Lv6
+name	b4f94393aa	ATK Speed Up Lv7
+name	8d90f583ab	ATK Speed Up Lv8
+name	5a26022919	ATK Speed Up Lv9
+name	e68559865a	ATK Speed Up Lv10
+name	1f2618115d	ATK Speed Up Lv11
+name	6e4817e0e1	ATK Speed Up Lv12
+name	acc434b9bc	ATK Speed Up Lv13
+name	be11efa1f6	ATK Speed Up Lv14
+name	d62175f395	ATK Speed Up Lv15
+name	75c88f2a55	ATK Speed Up Lv16
+name	ca2b6a3e28	ATK Speed Up Lv17
+name	dc32cd0cde	ATK Speed Up Lv18
+name	e3528e5f74	ATK Speed Up Lv19
+name	77404e7b7b	ATK Speed Up Lv20
+name	7eca79b122	ATK Speed Up Lv21
+name	c05ff2535f	ATK Speed Up Lv22
+name	a93daa391d	ATK Speed Up Lv23
+name	32f4994204	ATK Speed Up Lv24
+name	c6f574c518	ATK Speed Up Lv25
+description	204bfb59b8	ATK Up 10%
+description	41bf96deb5	ATK Up 11%
+description	69664f90ad	ATK Up 12%
+description	3c3fec2229	ATK Up 13%
+description	54c693e479	ATK Up 14%
+description	84d4d6e62d	ATK Up 15%
+description	3bc0ad2fd5	ATK Up 16%
+description	c79932813e	ATK Up 17%
+description	e148a8a598	ATK Up 18%
+description	d0268a1b8e	ATK Up 20%
+description	eb0ff38309	Crit Rate Up 10%
+description	2b19e3147e	Crit Rate Up 11%
+description	67bb49bc9d	Crit Rate Up 12%
+description	a601cca30f	Crit Rate Up 13%
+description	647b0f29d8	Crit Rate Up 14%
+description	cfea988e92	Crit Rate Up 15%
+description	27884a0df5	Crit Rate Up 16%
+description	0c1aa85a71	Crit Rate Up 17%
+description	b13109f15a	Crit Rate Up 18%
+description	02d96ad31b	Crit Rate Up 19%
+description	9a4df57eba	Crit Rate Up 20%
+description	a69b211567	Crit Rate Up 21%
+description	4d47390f85	Crit Rate Up 22%
+description	e404249c1f	Crit Rate Up 23%
+description	621f76fbfe	Crit Rate Up 24%
+description	97984b7578	Crit Rate Up 25%
+description	4d83166d5a	Crit Rate Up 26%
+description	0f5f7d3aff	Crit Rate Up 27%
+description	bdcec5718b	Crit Rate Up 28%
+description	0f4e8e6c88	Crit Rate Up 30%
+description	4e4b03748e	Crit Rate Up 31%
+description	704224091a	Crit Rate Up 32%
+description	a4f7ad5d6a	Crit Rate Up 33%
+description	2805bb67e4	Crit Rate Up 34%
+description	67a9b2dc72	Crit Rate Up 35%
+description	d975731e6e	ATK Speed Up 10%
+description	ec25c64d6b	ATK Speed Up 11%
+description	f85eed97dc	ATK Speed Up 12%
+description	ad0d0f93fd	ATK Speed Up 13%
+description	c30c5076f5	ATK Speed Up 14%
+description	a45e80d80f	ATK Speed Up 15%
+description	5efde8b5f9	ATK Speed Up 16%
+description	6d69e88e18	ATK Speed Up 17%
+description	e836b4e2e9	ATK Speed Up 18%
+description	3eecba72eb	ATK Speed Up 19%
+description	db37154218	ATK Speed Up 20%
+description	cc3e6ae43b	ATK Speed Up 21%
+description	9b7e9e63c9	ATK Speed Up 22%
+description	80fdd6afaa	ATK Speed Up 23%
+description	a3d5ae4cad	ATK Speed Up 24%
+description	b29c14f1a7	ATK Speed Up 25%
+description	d2172303fe	ATK Speed Up 26%
+description	85e5c2fc43	ATK Speed Up 27%
+description	ffded76c43	ATK Speed Up 28%
+description	f63cbcc0ec	ATK Speed Up 30%
+description	cda32d652c	ATK Speed Up 31%
+description	a6ffb8cd51	ATK Speed Up 32%
+description	3f60046843	ATK Speed Up 33%
+description	120a04b261	ATK Speed Up 34%
+description	6928f2e1ef	ATK Speed Up 35%

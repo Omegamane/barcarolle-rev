@@ -58,6 +58,7 @@ downloaded. Buying with real money is turned off. [Full list](docs/status.md).
      4. Phone: open the admin page
      5. Emulator: make the app and install it, then start the server
      6. Start the server (for the emulator)
+     7. Translate the game into English (an editor in your browser)
      0. Quit
    ```
 
@@ -102,6 +103,7 @@ Good to know:
 | [docs/setup.md](docs/setup.md) | What the menu does, step by step by hand, and the development server |
 | [docs/desktop.md](docs/desktop.md) | The `barcarolle` program: the menu, every command, data folders, Windows + WSL, LAN play, packages and releases |
 | [docs/phone.md](docs/phone.md) | The server inside the app: how it works, security notes, troubleshooting |
+| [docs/translation.md](docs/translation.md) | Translating the game: the editor, seeing it in the game, working together |
 | [docs/admin.md](docs/admin.md) | The admin page, account export/import and transfer |
 | [docs/development.md](docs/development.md) | Code layout, tests, regression replays, reverse-engineering tools |
 | [notes/protocol.md](notes/protocol.md) | How the game talks to its server, every client patch, how each game area works |
