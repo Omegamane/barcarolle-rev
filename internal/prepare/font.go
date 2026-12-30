@@ -163,14 +163,17 @@ func (f *font) glyph(r rune) int {
 	return g
 }
 
-// cmap12 rewrites a character table of format 4 (16-bit characters) as one of format 12, a group per character.
+// cmap12 rewrites a character table of format 4 (16-bit characters) as one of format 12, a group per character. The
+// segments are in order and don't overlap; in a damaged font each character still counts once, or a few KB could ask
+// for gigabytes.
 func cmap12(s []byte) []byte {
 	n := be16(s, 6) // segments, twice: the size of each of the four lists
 	var groups []byte
+	next := 0 // the first character no segment had yet
 	for i := 0; i < n; i += 2 {
 		end, start, delta := be16(s, 14+i), be16(s, 16+n+i), be16(s, 16+2*n+i)
 		at := 16 + 3*n + i
-		for r := start; r <= end && r < 0xffff; r++ {
+		for r := max(start, next); r <= end && r < 0xffff; r++ {
 			g := r
 			if off := be16(s, at); off != 0 {
 				if g = be16(s, at+off+2*(r-start)); g == 0 {
@@ -183,6 +186,7 @@ func cmap12(s []byte) []byte {
 				}
 			}
 		}
+		next = max(next, end+1)
 	}
 	return append(binary.BigEndian.AppendUint32(make([]byte, 12), uint32(len(groups)/12)), groups...)
 }

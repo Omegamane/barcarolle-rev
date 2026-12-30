@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"strings"
 	"testing"
+
+	"barcarolle-rev/internal/unity"
 )
 
 // plainFont has every letter from the space up, each half as wide as it is high.
@@ -52,5 +54,42 @@ func TestCmap12(t *testing.T) {
 		if g, ok := f.lookup(r); g != want || ok != (want != 0) {
 			t.Errorf("%q: glyph %d, %v; want %d", r, g, ok, want)
 		}
+	}
+}
+
+// Damaged font: segments that all cover every character must not make a table for each of them.
+func TestCmap12Overlap(t *testing.T) {
+	const n = 50
+	b := make([]byte, 16+8*n)
+	binary.BigEndian.PutUint16(b[6:], 2*n)
+	for i := range n {
+		binary.BigEndian.PutUint16(b[14+2*i:], 0xffff) // to
+		binary.BigEndian.PutUint16(b[16+4*n+2*i:], 1)  // glyph = character + 1
+	}
+	if got := len(cmap12(b)); got > 16+12*0x10000 {
+		t.Errorf("%d bytes for a font of %d", got, len(b))
+	}
+}
+
+func TestRectSize(t *testing.T) {
+	v := func(x, y float64) M { return M{"x": x, "y": y} }
+	rect := &unity.Type{ClassID: 224}
+	if classNames[rect.ClassID] != "RectTransform" {
+		t.Fatal("class 224 isn't RectTransform")
+	}
+	c := &clone{obj: map[int64]*unity.Object{}, trees: map[int64]M{}}
+	add := func(id, father int64, lo, hi, delta M) {
+		c.obj[id] = &unity.Object{PathID: id, Type: rect}
+		c.trees[id] = M{"m_Father": pp(father), "m_AnchorMin": lo, "m_AnchorMax": hi, "m_SizeDelta": delta}
+	}
+	add(1, 0, v(0, 0), v(1, 1), v(0, 0))
+	add(2, 1, v(0, 0), v(0.5, 1), v(-8, -40))
+	add(3, 2, v(0, 0), v(1, 0), v(-60, 30))
+	if w, h := c.rectSize(3); w != 500 || h != 30 {
+		t.Errorf("%v x %v", w, h)
+	}
+	add(1, 3, v(0, 0), v(1, 1), v(0, 0)) // a damaged file: 1 in 3 in 2 in 1
+	if err := attempt(func() { c.rectSize(3) }); err == nil || !strings.Contains(err.Error(), "inside itself") {
+		t.Errorf("a loop: %v", err)
 	}
 }

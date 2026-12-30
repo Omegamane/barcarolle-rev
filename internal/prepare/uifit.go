@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -33,18 +34,28 @@ func float(v any) float64 {
 	return float64(num(v))
 }
 
+const maxNesting = 1000 // boxes inside each other; the game's screens have a few dozen
+
 // rectSize is a RectTransform's size: its part of its father's plus its own.
 func (c *clone) rectSize(rt int64) (w, h float64) {
-	if rt == 0 {
-		return canvasWidth, canvasHeight
+	var chain []int64 // from the box outwards
+	for ; rt != 0; rt = target(c.t(rt)["m_Father"]) {
+		if len(chain) == maxNesting {
+			failf("%s: a box inside itself", c.src) // a damaged file: following it would never end
+		}
+		chain = append(chain, rt)
 	}
-	t := c.t(rt)
-	w, h = c.rectSize(target(t["m_Father"]))
-	if c.kind(rt) != "RectTransform" {
-		return w, h
+	w, h = canvasWidth, canvasHeight
+	for _, id := range slices.Backward(chain) {
+		if c.kind(id) != "RectTransform" {
+			continue
+		}
+		t := c.t(id)
+		d, lo, hi := sub(t, "m_SizeDelta"), sub(t, "m_AnchorMin"), sub(t, "m_AnchorMax")
+		w = w*(float(hi["x"])-float(lo["x"])) + float(d["x"])
+		h = h*(float(hi["y"])-float(lo["y"])) + float(d["y"])
 	}
-	d, lo, hi := sub(t, "m_SizeDelta"), sub(t, "m_AnchorMin"), sub(t, "m_AnchorMax")
-	return w*(float(hi["x"])-float(lo["x"])) + float(d["x"]), h*(float(hi["y"])-float(lo["y"])) + float(d["y"])
+	return w, h
 }
 
 // uiBox is the box of a UIText component.

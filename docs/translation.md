@@ -1,7 +1,7 @@
 # Translating the game
 
 The game is in Japanese. The program has an **editor for translators**: it shows the original beside the English, and the text box as the
-game will draw it. It starts from a draft of the prologue, chapter 1 and some game terms.
+game will draw it.
 
 **The draft was made by a machine and checked by nobody.** It is marked that way until a person corrects it or keeps it. The editor itself
 has no machine translation: everything else is yours to write.
